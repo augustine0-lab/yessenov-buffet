@@ -1,0 +1,914 @@
+import { useCallback, useEffect, useState } from "react";
+import { ArrowLeft, Flame, LogOut, Plus, Trash2 } from "lucide-react";
+import { t, setLang, useLang } from "../i18n";
+import { CATEGORIES, DELIVERY_STEPS, VENUES } from "../data/menu";
+import type { DeliveryStatus, MenuItem, Order, PromoCode, Review } from "../data/menu";
+
+const TOKEN_KEY = "silo-admin-token";
+
+type Tab = "orders" | "menu" | "promos" | "reviews" | "stats";
+
+interface Stats {
+  totalOrders: number;
+  revenue: number;
+  avgCheck: number;
+  byStatus: Record<string, number>;
+  byVenue: Record<string, number>;
+  topDishes: { dishId: string; name: string; quantity: number; revenue: number }[];
+}
+
+function readToken(): string {
+  try {
+    return sessionStorage.getItem(TOKEN_KEY) || "";
+  } catch {
+    return "";
+  }
+}
+
+function formatMoney(n: number): string {
+  return `${n.toLocaleString("ru-RU")} ₸`;
+}
+
+export function AdminPanel() {
+  useLang();
+  const lang = useLang();
+  const [token, setToken] = useState<string>(readToken);
+  const [password, setPassword] = useState("");
+  const [loginError, setLoginError] = useState<string | null>(null);
+  const [tab, setTab] = useState<Tab>("orders");
+
+  const [orders, setOrders] = useState<Order[]>([]);
+  const [menu, setMenu] = useState<MenuItem[]>([]);
+  const [stats, setStats] = useState<Stats | null>(null);
+  const [promos, setPromos] = useState<PromoCode[]>([]);
+  const [reviews, setReviews] = useState<(Review & { dishName: string })[]>([]);
+  const [notice, setNotice] = useState<string | null>(null);
+
+  const api = useCallback(
+    async (path: string, init?: RequestInit) => {
+      const res = await fetch(path, {
+        ...init,
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${token}`,
+          ...(init?.headers || {}),
+        },
+      });
+      const data = await res.json().catch(() => ({}));
+      if (res.status === 401) {
+        try {
+          sessionStorage.removeItem(TOKEN_KEY);
+        } catch {
+          // ignore
+        }
+        setToken("");
+      }
+      if (!res.ok) throw new Error(t(data.error || "") || t("Сұраныс сәтсіз аяқталды."));
+      return data;
+    },
+    [token]
+  );
+
+  const flash = useCallback((msg: string) => {
+    setNotice(msg);
+    setTimeout(() => setNotice((cur) => (cur === msg ? null : cur)), 3000);
+  }, []);
+
+  const loadAll = useCallback(async () => {
+    try {
+      const [o, m, s, pr, rv] = await Promise.all([
+        api("/api/admin/orders"),
+        fetch("/api/menu").then((r) => r.json()),
+        api("/api/admin/stats"),
+        api("/api/admin/promos"),
+        api("/api/admin/reviews"),
+      ]);
+      setOrders(o.orders);
+      setMenu(m.items);
+      setStats(s);
+      setPromos(pr.promos);
+      setReviews(rv.reviews);
+    } catch {
+      // 401 is handled in api(); other errors retry on next poll
+    }
+  }, [api]);
+
+  useEffect(() => {
+    if (!token) return;
+    void loadAll();
+    const id = setInterval(() => void loadAll(), 5000);
+    return () => clearInterval(id);
+  }, [token, loadAll]);
+
+  async function handleLogin(e: React.FormEvent) {
+    e.preventDefault();
+    setLoginError(null);
+    try {
+      const res = await fetch("/api/admin/login", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ password }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(t(data.error || "") || t("Кіру мүмкін болмады."));
+      try {
+        sessionStorage.setItem(TOKEN_KEY, data.token);
+      } catch {
+        // ignore
+      }
+      setToken(data.token);
+      setPassword("");
+    } catch (err) {
+      setLoginError(err instanceof Error ? err.message : t("Кіру мүмкін болмады."));
+    }
+  }
+
+  async function handleLogout() {
+    try {
+      await api("/api/admin/logout", { method: "POST" });
+    } catch {
+      // token may already be expired
+    }
+    try {
+      sessionStorage.removeItem(TOKEN_KEY);
+    } catch {
+      // ignore
+    }
+    setToken("");
+  }
+
+  async function setOrderStatus(id: string, status: DeliveryStatus) {
+    try {
+      await api(`/api/admin/orders/${encodeURIComponent(id)}/status`, {
+        method: "POST",
+        body: JSON.stringify({ status }),
+      });
+      await loadAll();
+    } catch (err) {
+      flash(err instanceof Error ? err.message : "");
+    }
+  }
+
+  async function saveItem(id: string, patch: Record<string, unknown>) {
+    try {
+      await api(`/api/admin/menu/${encodeURIComponent(id)}`, {
+        method: "PUT",
+        body: JSON.stringify(patch),
+      });
+      flash(t("Сақталды"));
+      await loadAll();
+    } catch (err) {
+      flash(err instanceof Error ? err.message : "");
+    }
+  }
+
+  async function announceFresh(id: string) {
+    try {
+      await api(`/api/menu/${encodeURIComponent(id)}/fresh-batch`, {
+        method: "POST",
+        body: JSON.stringify({ quantity: 16 }),
+      });
+      flash(t("Жаңа партия жарияланды"));
+      await loadAll();
+    } catch (err) {
+      flash(err instanceof Error ? err.message : "");
+    }
+  }
+
+  const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
+  async function deleteItem(id: string) {
+    try {
+      await api(`/api/admin/menu/${encodeURIComponent(id)}`, { method: "DELETE" });
+      setConfirmDeleteId(null);
+      flash(t("Өнім жойылды"));
+      await loadAll();
+    } catch (err) {
+      flash(err instanceof Error ? err.message : "");
+    }
+  }
+
+  // ---- new item form ----
+  const [newItem, setNewItem] = useState({
+    name: "",
+    price: "",
+    venue: "CANTEEN",
+    category: "Пісірмелер & Сэндвичтер",
+    weight: "",
+    calories: "",
+    image: "",
+  });
+  async function createItem(e: React.FormEvent) {
+    e.preventDefault();
+    try {
+      await api("/api/admin/menu", {
+        method: "POST",
+        body: JSON.stringify({
+          ...newItem,
+          price: Number(newItem.price),
+          calories: newItem.calories === "" ? 0 : Number(newItem.calories),
+          image: newItem.image || undefined,
+        }),
+      });
+      setNewItem({ ...newItem, name: "", price: "", weight: "", calories: "", image: "" });
+      flash(t("Өнім қосылды"));
+      await loadAll();
+    } catch (err) {
+      flash(err instanceof Error ? err.message : "");
+    }
+  }
+
+  // ---- promo codes ----
+  const [newPromo, setNewPromo] = useState({ code: "", kind: "percent", value: "", minTotal: "" });
+  async function createPromo(e: React.FormEvent) {
+    e.preventDefault();
+    try {
+      await api("/api/admin/promos", {
+        method: "POST",
+        body: JSON.stringify({
+          code: newPromo.code,
+          percent: newPromo.kind === "percent" ? Number(newPromo.value) : null,
+          amount: newPromo.kind === "amount" ? Number(newPromo.value) : null,
+          minTotal: Number(newPromo.minTotal) || 0,
+        }),
+      });
+      setNewPromo({ code: "", kind: newPromo.kind, value: "", minTotal: "" });
+      flash(t("Промокод қосылды"));
+      await loadAll();
+    } catch (err) {
+      flash(err instanceof Error ? err.message : "");
+    }
+  }
+  async function togglePromo(code: string, active: boolean) {
+    try {
+      await api(`/api/admin/promos/${encodeURIComponent(code)}`, {
+        method: "PUT",
+        body: JSON.stringify({ active }),
+      });
+      await loadAll();
+    } catch (err) {
+      flash(err instanceof Error ? err.message : "");
+    }
+  }
+  async function deletePromo(code: string) {
+    try {
+      await api(`/api/admin/promos/${encodeURIComponent(code)}`, { method: "DELETE" });
+      await loadAll();
+    } catch (err) {
+      flash(err instanceof Error ? err.message : "");
+    }
+  }
+  async function deleteReview(id: string) {
+    try {
+      await api(`/api/admin/reviews/${encodeURIComponent(id)}`, { method: "DELETE" });
+      flash(t("Пікір жойылды"));
+      await loadAll();
+    } catch (err) {
+      flash(err instanceof Error ? err.message : "");
+    }
+  }
+
+  const inputCls =
+    "px-3 py-2 text-sm bg-white border border-stone-200 rounded-lg focus:outline-none focus:border-[#6B1D2F]";
+
+  // ---------------- Login screen ----------------
+  if (!token) {
+    return (
+      <div className="min-h-screen bg-[#F7F5F4] flex items-center justify-center px-4">
+        <form
+          onSubmit={handleLogin}
+          className="w-full max-w-sm bg-white border border-stone-200 rounded-xl p-6 shadow-sm"
+        >
+          <h1 className="font-display text-xl font-semibold text-[#181416]">
+            {t("Қызметкерлерге арналған панель")}
+          </h1>
+          <p className="mt-1 text-sm text-stone-500">
+            {t("Мәзірді, бағаны және тапсырыстарды басқару.")}
+          </p>
+          <label className="mt-5 block text-xs font-semibold text-stone-600">
+            {t("Құпия сөз")}
+            <input
+              type="password"
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              autoFocus
+              className={`${inputCls} mt-1.5 w-full`}
+            />
+          </label>
+          {loginError && (
+            <p className="mt-3 text-sm text-red-700 bg-red-50 border border-red-200 rounded-lg px-3 py-2">
+              {loginError}
+            </p>
+          )}
+          <button
+            type="submit"
+            className="mt-5 w-full px-4 py-2.5 text-sm font-semibold text-white bg-[#6B1D2F] hover:bg-[#521422] rounded-lg cursor-pointer"
+          >
+            {t("Кіру")}
+          </button>
+          <a
+            href="#top"
+            onClick={() => {
+              window.location.hash = "";
+            }}
+            className="mt-4 inline-flex items-center gap-1.5 text-xs text-stone-500 hover:text-[#6B1D2F]"
+          >
+            <ArrowLeft className="w-3.5 h-3.5" />
+            {t("Сайтқа оралу")}
+          </a>
+        </form>
+      </div>
+    );
+  }
+
+  // ---------------- Panel ----------------
+  const tabs: { id: Tab; label: string }[] = [
+    { id: "orders", label: t("Тапсырыстар") },
+    { id: "menu", label: t("Мәзір") },
+    { id: "promos", label: t("Промокодтар") },
+    { id: "reviews", label: t("Пікірлер") },
+    { id: "stats", label: t("Статистика") },
+  ];
+
+  return (
+    <div className="min-h-screen bg-[#F7F5F4] text-[#181416]">
+      <header className="bg-white border-b border-stone-200">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-4">
+          <h1 className="font-display text-base sm:text-lg font-semibold">
+            {t("Басқару панелі")}
+          </h1>
+          <div className="flex items-center gap-3">
+            <div className="inline-flex rounded-lg border border-stone-200 overflow-hidden text-xs font-semibold">
+              {(["kk", "ru"] as const).map((l) => (
+                <button
+                  key={l}
+                  type="button"
+                  onClick={() => setLang(l)}
+                  className={`px-2.5 py-1.5 cursor-pointer ${
+                    lang === l ? "bg-[#6B1D2F] text-white" : "bg-white text-stone-600"
+                  }`}
+                >
+                  {l === "kk" ? "ҚАЗ" : "РУС"}
+                </button>
+              ))}
+            </div>
+            <a
+              href="#top"
+              onClick={() => {
+                window.location.hash = "";
+              }}
+              className="text-xs sm:text-sm text-stone-600 hover:text-[#6B1D2F] inline-flex items-center gap-1.5"
+            >
+              <ArrowLeft className="w-4 h-4" />
+              <span className="hidden sm:inline">{t("Сайтқа оралу")}</span>
+            </a>
+            <button
+              type="button"
+              onClick={() => void handleLogout()}
+              className="text-xs sm:text-sm text-stone-600 hover:text-[#6B1D2F] inline-flex items-center gap-1.5 cursor-pointer"
+            >
+              <LogOut className="w-4 h-4" />
+              <span className="hidden sm:inline">{t("Шығу")}</span>
+            </button>
+          </div>
+        </div>
+      </header>
+
+      <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6">
+        <div role="tablist" className="flex gap-2 mb-6 overflow-x-auto">
+          {tabs.map((tb) => (
+            <button
+              key={tb.id}
+              role="tab"
+              aria-selected={tab === tb.id}
+              type="button"
+              onClick={() => setTab(tb.id)}
+              className={`px-4 py-2 text-sm font-semibold rounded-lg border whitespace-nowrap cursor-pointer ${
+                tab === tb.id
+                  ? "bg-[#6B1D2F] text-white border-[#6B1D2F]"
+                  : "bg-white text-stone-700 border-stone-200 hover:border-stone-300"
+              }`}
+            >
+              {tb.label}
+            </button>
+          ))}
+        </div>
+
+        {notice && (
+          <div
+            role="status"
+            className="fixed bottom-5 left-1/2 -translate-x-1/2 z-50 px-4 py-2.5 text-sm bg-[#181416] text-white rounded-lg shadow-lg"
+          >
+            {notice}
+          </div>
+        )}
+
+        {/* ---------------- Orders ---------------- */}
+        {tab === "orders" && (
+          <div className="space-y-4">
+            {orders.length === 0 && (
+              <p className="text-sm text-stone-500">{t("Тапсырыс әзірге жоқ.")}</p>
+            )}
+            {orders.map((o) => (
+              <article
+                key={o.id}
+                className="bg-white border border-stone-200 rounded-xl p-5"
+              >
+                <div className="flex flex-wrap items-start justify-between gap-3">
+                  <div>
+                    <p className="font-mono text-sm font-semibold">#{o.id}</p>
+                    <p className="text-sm text-stone-700 mt-0.5">
+                      {o.customerName} ·{" "}
+                      <span className="font-mono">{o.phone}</span>
+                    </p>
+                    <p className="text-xs text-stone-500 mt-0.5">{o.address}</p>
+                    {o.comment && (
+                      <p className="text-xs text-stone-500 mt-1 italic">«{o.comment}»</p>
+                    )}
+                  </div>
+                  <div className="text-right">
+                    <p className="font-mono font-semibold">{formatMoney(o.total)}</p>
+                    <p className="text-xs text-stone-500">
+                      {new Date(o.createdAt).toLocaleString(lang === "ru" ? "ru-RU" : "kk-KZ", {
+                        hour: "2-digit",
+                        minute: "2-digit",
+                        day: "2-digit",
+                        month: "2-digit",
+                      })}
+                    </p>
+                  </div>
+                </div>
+                <ul className="mt-3 text-sm text-stone-700 space-y-0.5">
+                  {o.items.map((it) => (
+                    <li key={it.dishId}>
+                      {t(it.name)} <span className="font-mono text-xs text-stone-500">×{it.quantity}</span>
+                    </li>
+                  ))}
+                </ul>
+                <div className="mt-4 flex flex-wrap gap-2">
+                  {DELIVERY_STEPS.map((step) => {
+                    const active = o.status === step.key;
+                    return (
+                      <button
+                        key={step.key}
+                        type="button"
+                        onClick={() => void setOrderStatus(o.id, step.key)}
+                        className={`px-3 py-1.5 text-xs font-semibold rounded-full border cursor-pointer ${
+                          active
+                            ? "bg-[#6B1D2F] text-white border-[#6B1D2F]"
+                            : "bg-white text-stone-600 border-stone-200 hover:border-stone-400"
+                        }`}
+                      >
+                        {t(step.title)}
+                      </button>
+                    );
+                  })}
+                </div>
+              </article>
+            ))}
+          </div>
+        )}
+
+        {/* ---------------- Menu ---------------- */}
+        {tab === "menu" && (
+          <div className="space-y-6">
+            <form
+              onSubmit={createItem}
+              className="bg-white border border-stone-200 rounded-xl p-5 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3"
+            >
+              <h2 className="sm:col-span-2 lg:col-span-4 text-sm font-semibold inline-flex items-center gap-2">
+                <Plus className="w-4 h-4 text-[#6B1D2F]" />
+                {t("Жаңа өнім қосу")}
+              </h2>
+              <input
+                required
+                placeholder={t("Атауы")}
+                value={newItem.name}
+                onChange={(e) => setNewItem({ ...newItem, name: e.target.value })}
+                className={inputCls}
+              />
+              <input
+                required
+                type="number"
+                min={0}
+                placeholder={t("Бағасы, ₸")}
+                value={newItem.price}
+                onChange={(e) => setNewItem({ ...newItem, price: e.target.value })}
+                className={inputCls}
+              />
+              <select
+                value={newItem.venue}
+                onChange={(e) => setNewItem({ ...newItem, venue: e.target.value })}
+                className={inputCls}
+              >
+                {VENUES.filter((v) => v !== "Барлығы").map((v) => (
+                  <option key={v} value={v}>
+                    {v}
+                  </option>
+                ))}
+              </select>
+              <select
+                value={newItem.category}
+                onChange={(e) => setNewItem({ ...newItem, category: e.target.value })}
+                className={inputCls}
+              >
+                {CATEGORIES.filter((c) => c !== "Барлығы").map((c) => (
+                  <option key={c} value={c}>
+                    {t(c)}
+                  </option>
+                ))}
+              </select>
+              <input
+                placeholder={t("Салмағы (мыс: 150 г)")}
+                value={newItem.weight}
+                onChange={(e) => setNewItem({ ...newItem, weight: e.target.value })}
+                className={inputCls}
+              />
+              <input
+                type="number"
+                min={0}
+                placeholder={t("Калория, ккал")}
+                value={newItem.calories}
+                onChange={(e) => setNewItem({ ...newItem, calories: e.target.value })}
+                className={inputCls}
+              />
+              <input
+                placeholder={t("Сурет сілтемесі (міндетті емес)")}
+                value={newItem.image}
+                onChange={(e) => setNewItem({ ...newItem, image: e.target.value })}
+                className={`${inputCls} sm:col-span-2`}
+              />
+              <button
+                type="submit"
+                className="sm:col-span-2 lg:col-span-4 px-4 py-2.5 text-sm font-semibold text-white bg-[#6B1D2F] hover:bg-[#521422] rounded-lg cursor-pointer"
+              >
+                {t("Өнімді қосу")}
+              </button>
+            </form>
+
+            <div className="bg-white border border-stone-200 rounded-xl overflow-x-auto">
+              <table className="w-full text-sm">
+                <thead className="text-xs text-stone-500 text-left">
+                  <tr className="border-b border-stone-200">
+                    <th className="p-3">{t("Атауы")}</th>
+                    <th className="p-3">{t("Бағасы, ₸")}</th>
+                    <th className="p-3">{t("Қалдық")}</th>
+                    <th className="p-3">{t("Күн ұсынысы, %")}</th>
+                    <th className="p-3">{t("Қолжетімді")}</th>
+                    <th className="p-3" />
+                  </tr>
+                </thead>
+                <tbody>
+                  {menu.map((item) => (
+                    <MenuRow
+                      key={`${item.id}-${item.price}-${item.stockCount}-${item.available}-${item.dailyDiscountPercent ?? 0}`}
+                      item={item}
+                      inputCls={inputCls}
+                      onSave={saveItem}
+                      onFresh={announceFresh}
+                      onDelete={deleteItem}
+                      confirmingDelete={confirmDeleteId === item.id}
+                      onAskDelete={() => setConfirmDeleteId(item.id)}
+                      onCancelDelete={() => setConfirmDeleteId(null)}
+                    />
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        )}
+
+        {/* ---------------- Promo codes ---------------- */}
+        {tab === "promos" && (
+          <div className="space-y-6">
+            <form
+              onSubmit={createPromo}
+              className="bg-white border border-stone-200 rounded-xl p-5 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3"
+            >
+              <input
+                required
+                placeholder={t("Код (мыс: SESSION15)")}
+                value={newPromo.code}
+                onChange={(e) => setNewPromo({ ...newPromo, code: e.target.value.toUpperCase() })}
+                className={`${inputCls} font-mono`}
+              />
+              <select
+                value={newPromo.kind}
+                onChange={(e) => setNewPromo({ ...newPromo, kind: e.target.value })}
+                className={inputCls}
+              >
+                <option value="percent">{t("Жеңілдік, %")}</option>
+                <option value="amount">{t("Жеңілдік, ₸")}</option>
+              </select>
+              <input
+                required
+                type="number"
+                min={1}
+                placeholder={t("Мәні")}
+                value={newPromo.value}
+                onChange={(e) => setNewPromo({ ...newPromo, value: e.target.value })}
+                className={inputCls}
+              />
+              <input
+                type="number"
+                min={0}
+                placeholder={t("Ең аз тапсырыс, ₸")}
+                value={newPromo.minTotal}
+                onChange={(e) => setNewPromo({ ...newPromo, minTotal: e.target.value })}
+                className={inputCls}
+              />
+              <button
+                type="submit"
+                className="px-4 py-2 text-sm font-semibold text-white bg-[#6B1D2F] hover:bg-[#521422] rounded-lg cursor-pointer"
+              >
+                {t("Қосу")}
+              </button>
+            </form>
+            <div className="bg-white border border-stone-200 rounded-xl divide-y divide-stone-100">
+              {promos.length === 0 && (
+                <p className="p-5 text-sm text-stone-500">{t("Промокод жоқ.")}</p>
+              )}
+              {promos.map((pr) => (
+                <div key={pr.code} className="flex flex-wrap items-center justify-between gap-3 p-4">
+                  <div>
+                    <p className="font-mono font-semibold">{pr.code}</p>
+                    <p className="text-xs text-stone-500">
+                      {pr.percent !== null ? `−${pr.percent}%` : `−${pr.amount} ₸`}
+                      {pr.minTotal > 0 && ` · ${t("{n} ₸-ден бастап", { n: pr.minTotal })}`}
+                    </p>
+                  </div>
+                  <div className="flex items-center gap-3">
+                    <button
+                      type="button"
+                      role="switch"
+                      aria-checked={pr.active}
+                      onClick={() => void togglePromo(pr.code, !pr.active)}
+                      className={`relative w-11 h-6 rounded-full transition-colors cursor-pointer ${
+                        pr.active ? "bg-emerald-500" : "bg-stone-300"
+                      }`}
+                    >
+                      <span
+                        className={`absolute top-0.5 left-0.5 w-5 h-5 bg-white rounded-full transition-transform ${
+                          pr.active ? "translate-x-5" : ""
+                        }`}
+                      />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => void deletePromo(pr.code)}
+                      aria-label={t("Жою")}
+                      className="p-2 text-stone-400 hover:text-red-600 cursor-pointer"
+                    >
+                      <Trash2 className="w-4 h-4" />
+                    </button>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {/* ---------------- Reviews ---------------- */}
+        {tab === "reviews" && (
+          <div className="bg-white border border-stone-200 rounded-xl divide-y divide-stone-100">
+            {reviews.length === 0 && (
+              <p className="p-5 text-sm text-stone-500">{t("Әзірге пікір жоқ.")}</p>
+            )}
+            {reviews.map((r) => (
+              <div key={r.id} className="flex items-start justify-between gap-3 p-4">
+                <div className="min-w-0">
+                  <p className="text-sm">
+                    <span className="font-semibold">{r.author}</span> ·{" "}
+                    <span className="text-stone-600">{t(r.dishName)}</span> ·{" "}
+                    <span className="text-amber-600">{"★".repeat(r.rating)}</span>
+                  </p>
+                  {r.text && <p className="text-sm text-stone-600 mt-0.5">{r.text}</p>}
+                </div>
+                <button
+                  type="button"
+                  onClick={() => void deleteReview(r.id)}
+                  aria-label={t("Жою")}
+                  className="p-2 text-stone-400 hover:text-red-600 cursor-pointer shrink-0"
+                >
+                  <Trash2 className="w-4 h-4" />
+                </button>
+              </div>
+            ))}
+          </div>
+        )}
+
+        {/* ---------------- Stats ---------------- */}
+        {tab === "stats" && stats && (
+          <div className="space-y-6">
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+              {[
+                { label: t("Тапсырыс саны"), value: String(stats.totalOrders) },
+                { label: t("Түсім"), value: formatMoney(stats.revenue) },
+                { label: t("Орташа чек"), value: formatMoney(stats.avgCheck) },
+              ].map((c) => (
+                <div key={c.label} className="bg-white border border-stone-200 rounded-xl p-5">
+                  <p className="text-xs text-stone-500">{c.label}</p>
+                  <p className="mt-1 font-display text-2xl font-semibold">{c.value}</p>
+                </div>
+              ))}
+            </div>
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+              <div className="bg-white border border-stone-200 rounded-xl p-5">
+                <h2 className="text-sm font-semibold mb-3">{t("Ең көп сатылатын өнімдер")}</h2>
+                {stats.topDishes.length === 0 && (
+                  <p className="text-sm text-stone-500">{t("Деректер жоқ.")}</p>
+                )}
+                <ul className="space-y-2">
+                  {stats.topDishes.map((d) => (
+                    <li key={d.dishId} className="flex justify-between gap-3 text-sm">
+                      <span className="truncate">{t(d.name)}</span>
+                      <span className="font-mono text-stone-600 shrink-0">
+                        ×{d.quantity} · {formatMoney(d.revenue)}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+              <div className="bg-white border border-stone-200 rounded-xl p-5">
+                <h2 className="text-sm font-semibold mb-3">{t("Бөлімдер бойынша түсім")}</h2>
+                <ul className="space-y-2">
+                  {Object.entries(stats.byVenue).map(([venue, sum]) => {
+                    const max = Math.max(...Object.values(stats.byVenue), 1);
+                    return (
+                      <li key={venue} className="text-sm">
+                        <div className="flex justify-between">
+                          <span>{venue}</span>
+                          <span className="font-mono text-stone-600">{formatMoney(sum)}</span>
+                        </div>
+                        <div className="mt-1 h-1.5 bg-stone-100 rounded">
+                          <div
+                            className="h-full bg-[#6B1D2F] rounded"
+                            style={{ width: `${(sum / max) * 100}%` }}
+                          />
+                        </div>
+                      </li>
+                    );
+                  })}
+                </ul>
+                <h2 className="text-sm font-semibold mt-6 mb-3">{t("Мәртебелер бойынша")}</h2>
+                <ul className="space-y-1 text-sm">
+                  {DELIVERY_STEPS.map((s) => (
+                    <li key={s.key} className="flex justify-between">
+                      <span>{t(s.title)}</span>
+                      <span className="font-mono text-stone-600">{stats.byStatus[s.key] ?? 0}</span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            </div>
+          </div>
+        )}
+      </main>
+    </div>
+  );
+}
+
+interface MenuRowProps {
+  item: MenuItem;
+  inputCls: string;
+  onSave: (id: string, patch: Record<string, unknown>) => Promise<void>;
+  onFresh: (id: string) => Promise<void>;
+  onDelete: (id: string) => Promise<void>;
+  confirmingDelete: boolean;
+  onAskDelete: () => void;
+  onCancelDelete: () => void;
+}
+
+function MenuRow({
+  item,
+  inputCls,
+  onSave,
+  onFresh,
+  onDelete,
+  confirmingDelete,
+  onAskDelete,
+  onCancelDelete,
+}: MenuRowProps) {
+  const [price, setPrice] = useState(String(item.price));
+  const [stock, setStock] = useState(String(item.stockCount ?? 0));
+  const [daily, setDaily] = useState(String(item.dailyDiscountPercent ?? 0));
+  const dirty =
+    price !== String(item.price) ||
+    stock !== String(item.stockCount ?? 0) ||
+    daily !== String(item.dailyDiscountPercent ?? 0);
+  const available = item.available !== false;
+
+  return (
+    <tr className="border-b border-stone-100 last:border-0 align-middle">
+      <td className="p-3">
+        <p className="font-semibold">{t(item.name)}</p>
+        <p className="text-xs text-stone-500">
+          {item.venue} · {t(item.category)}
+        </p>
+      </td>
+      <td className="p-3">
+        <input
+          type="number"
+          min={0}
+          value={price}
+          onChange={(e) => setPrice(e.target.value)}
+          className={`${inputCls} w-24`}
+          aria-label={t("Бағасы, ₸")}
+        />
+      </td>
+      <td className="p-3">
+        <input
+          type="number"
+          min={0}
+          value={stock}
+          onChange={(e) => setStock(e.target.value)}
+          className={`${inputCls} w-20`}
+          aria-label={t("Қалдық")}
+        />
+      </td>
+      <td className="p-3">
+        <input
+          type="number"
+          min={0}
+          max={50}
+          value={daily}
+          onChange={(e) => setDaily(e.target.value)}
+          className={`${inputCls} w-20`}
+          aria-label={t("Күн ұсынысы, %")}
+        />
+      </td>
+      <td className="p-3">
+        <button
+          type="button"
+          role="switch"
+          aria-checked={available}
+          onClick={() => void onSave(item.id, { available: !available })}
+          className={`relative w-11 h-6 rounded-full transition-colors cursor-pointer ${
+            available ? "bg-emerald-500" : "bg-stone-300"
+          }`}
+        >
+          <span
+            className={`absolute top-0.5 left-0.5 w-5 h-5 bg-white rounded-full transition-transform ${
+              available ? "translate-x-5" : ""
+            }`}
+          />
+        </button>
+      </td>
+      <td className="p-3">
+        <div className="flex flex-wrap items-center justify-end gap-2">
+          {dirty && (
+            <button
+              type="button"
+              onClick={() =>
+                void onSave(item.id, {
+                  price: Number(price),
+                  stockCount: Number(stock),
+                  dailyDiscountPercent: Number(daily),
+                })
+              }
+              className="px-3 py-1.5 text-xs font-semibold text-white bg-[#6B1D2F] rounded-lg cursor-pointer"
+            >
+              {t("Сақтау")}
+            </button>
+          )}
+          {item.venue === "CANTEEN" && !item.isMadeToOrder && (
+            <button
+              type="button"
+              onClick={() => void onFresh(item.id)}
+              className="inline-flex items-center gap-1 px-3 py-1.5 text-xs font-semibold text-[#6B1D2F] border border-[#6B1D2F]/30 rounded-lg hover:bg-[#6B1D2F] hover:text-white cursor-pointer"
+            >
+              <Flame className="w-3.5 h-3.5" />
+              {t("Жаңа пісті")}
+            </button>
+          )}
+          {confirmingDelete ? (
+            <>
+              <button
+                type="button"
+                onClick={() => void onDelete(item.id)}
+                className="px-3 py-1.5 text-xs font-semibold text-white bg-red-600 rounded-lg cursor-pointer"
+              >
+                {t("Иә, жою")}
+              </button>
+              <button
+                type="button"
+                onClick={onCancelDelete}
+                className="px-3 py-1.5 text-xs font-semibold text-stone-600 cursor-pointer"
+              >
+                {t("Бас тарту")}
+              </button>
+            </>
+          ) : (
+            <button
+              type="button"
+              onClick={onAskDelete}
+              aria-label={t("Жою")}
+              className="p-2 text-stone-400 hover:text-red-600 cursor-pointer"
+            >
+              <Trash2 className="w-4 h-4" />
+            </button>
+          )}
+        </div>
+      </td>
+    </tr>
+  );
+}

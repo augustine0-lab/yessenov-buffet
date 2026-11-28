@@ -1,0 +1,179 @@
+// Интеграционные тесты API: запускают настоящий сервер на свободном порту
+// с пустой временной папкой данных. Запуск: npm test
+import { test, before, after } from "node:test";
+import assert from "node:assert/strict";
+import { spawn, type ChildProcess } from "node:child_process";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+
+const PORT = 3900 + Math.floor(Math.random() * 90);
+const BASE = `http://localhost:${PORT}`;
+let server: ChildProcess;
+let dataDir: string;
+let token = "";
+
+const json = (body: unknown) => ({
+  method: "POST",
+  headers: { "Content-Type": "application/json" },
+  body: JSON.stringify(body),
+});
+const auth = () => ({ Authorization: `Bearer ${token}` });
+
+before(async () => {
+  dataDir = fs.mkdtempSync(path.join(os.tmpdir(), "buffet-test-"));
+  server = spawn(process.execPath, ["--import", "tsx", "server.ts"], {
+    env: { ...process.env, PORT: String(PORT), DATA_DIR: dataDir, ADMIN_PASSWORD: "test-pass", NODE_ENV: "development" },
+    stdio: "ignore",
+  });
+  for (let i = 0; i < 60; i++) {
+    try {
+      if ((await fetch(`${BASE}/api/menu`)).ok) return;
+    } catch {
+      /* server not up yet */
+    }
+    await new Promise((r) => setTimeout(r, 500));
+  }
+  throw new Error("server did not start");
+});
+
+after(async () => {
+  if (server && server.exitCode === null) {
+    const exited = new Promise((r) => server.once("exit", r));
+    server.kill();
+    await Promise.race([exited, new Promise((r) => setTimeout(r, 3000))]);
+  }
+  fs.rmSync(dataDir, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
+});
+
+test("меню отдаёт товары", async () => {
+  const data = await (await fetch(`${BASE}/api/menu`)).json();
+  assert.ok(data.items.length >= 20);
+});
+
+test("заказ: валидация и создание", async () => {
+  const bad = await fetch(`${BASE}/api/orders`, json({ customerName: "", items: [] }));
+  assert.equal(bad.status, 400);
+  const ok = await fetch(
+    `${BASE}/api/orders`,
+    json({ customerName: "Тест", phone: "+77011234567", address: "Зал", items: [{ dishId: "canteen-samsa", quantity: 2 }] })
+  );
+  assert.equal(ok.status, 201);
+  const { order } = await ok.json();
+  assert.match(order.id, /^YU-\d+$/);
+  assert.match(order.phone, /\*\*\*/, "телефон должен быть скрыт в публичном ответе");
+});
+
+test("список всех заказов недоступен публично", async () => {
+  const res = await fetch(`${BASE}/api/admin/orders`);
+  assert.equal(res.status, 401);
+});
+
+test("админ: неверный пароль отклоняется, верный даёт токен", async () => {
+  assert.equal((await fetch(`${BASE}/api/admin/login`, json({ password: "nope" }))).status, 401);
+  const res = await fetch(`${BASE}/api/admin/login`, json({ password: "test-pass" }));
+  assert.equal(res.status, 200);
+  token = (await res.json()).token;
+  assert.ok(token.length > 20);
+});
+
+test("админ: правка цены сохраняется на диск", async () => {
+  const res = await fetch(`${BASE}/api/admin/menu/canteen-samsa`, {
+    method: "PUT",
+    headers: { "Content-Type": "application/json", ...auth() },
+    body: JSON.stringify({ price: 777 }),
+  });
+  assert.equal(res.status, 200);
+  await new Promise((r) => setTimeout(r, 700)); // отложенная запись
+  const saved = JSON.parse(fs.readFileSync(path.join(dataDir, "store.json"), "utf8"));
+  assert.equal(saved.menu.find((m: { id: string }) => m.id === "canteen-samsa").price, 777);
+});
+
+test("товар «нет в наличии» нельзя заказать", async () => {
+  await fetch(`${BASE}/api/admin/menu/canteen-samsa`, {
+    method: "PUT",
+    headers: { "Content-Type": "application/json", ...auth() },
+    body: JSON.stringify({ available: false }),
+  });
+  const res = await fetch(
+    `${BASE}/api/orders`,
+    json({ customerName: "Тест", phone: "+77011234567", address: "Зал", items: [{ dishId: "canteen-samsa", quantity: 1 }] })
+  );
+  assert.equal(res.status, 409);
+});
+
+test("админ: смена статуса заказа и статистика", async () => {
+  const lookup = await (await fetch(`${BASE}/api/orders/lookup`, json({ ids: ["YU-1043"] }))).json();
+  assert.equal(lookup.orders.length, 1);
+  const res = await fetch(`${BASE}/api/admin/orders/YU-1043/status`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...auth() },
+    body: JSON.stringify({ status: "delivered" }),
+  });
+  assert.equal((await res.json()).order.status, "delivered");
+  const stats = await (await fetch(`${BASE}/api/admin/stats`, { headers: auth() })).json();
+  assert.ok(stats.totalOrders >= 2 && stats.revenue > 0);
+});
+
+test("отзывы: добавление, валидация и средний рейтинг", async () => {
+  const bad = await fetch(`${BASE}/api/menu/canteen-croissant/reviews`, json({ author: "А", rating: 9 }));
+  assert.equal(bad.status, 400);
+  const ok = await fetch(`${BASE}/api/menu/canteen-croissant/reviews`, json({ author: "Дана", rating: 5, text: "Вкусно" }));
+  assert.equal(ok.status, 201);
+  const menu = await (await fetch(`${BASE}/api/menu`)).json();
+  const item = menu.items.find((i: { id: string }) => i.id === "canteen-croissant");
+  assert.deepEqual(item.rating, { avg: 5, count: 1 });
+});
+
+test("промокод: проверка и применение в заказе", async () => {
+  const missing = await fetch(`${BASE}/api/promo/validate`, json({ code: "NOPE", subtotal: 2000 }));
+  assert.equal(missing.status, 404);
+  const tooSmall = await fetch(`${BASE}/api/promo/validate`, json({ code: "WELCOME", subtotal: 500 }));
+  assert.equal(tooSmall.status, 400);
+  const ok = await (await fetch(`${BASE}/api/promo/validate`, json({ code: "student10", subtotal: 1000 }))).json();
+  assert.equal(ok.discount, 100);
+  const res = await fetch(
+    `${BASE}/api/orders`,
+    json({ customerName: "Тест", phone: "+77015550000", address: "Зал", promoCode: "STUDENT10", items: [{ dishId: "canteen-croissant", quantity: 2 }] })
+  );
+  const { order } = await res.json();
+  assert.equal(order.subtotal, 900);
+  assert.equal(order.discount, 90);
+  assert.equal(order.total, 810);
+});
+
+test("баллы: начисляются при выдаче и списываются (до 30%)", async () => {
+  const phone = "+7 702 000 11 22";
+  const create = async (usePoints: boolean) =>
+    (await (await fetch(`${BASE}/api/orders`, json({
+      customerName: "Баллы", phone, address: "Зал", usePoints,
+      items: [{ dishId: "canteen-croissant", quantity: 4 }],
+    }))).json()).order;
+  const first = await create(false); // 4 × 450 = 1800
+  await fetch(`${BASE}/api/admin/orders/${first.id}/status`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...auth() },
+    body: JSON.stringify({ status: "delivered" }),
+  });
+  const bal = await (await fetch(`${BASE}/api/loyalty?phone=${encodeURIComponent(phone)}`)).json();
+  assert.equal(bal.points, 90); // 5% от 1800
+  const second = await create(true);
+  assert.equal(second.pointsUsed, 90);
+  assert.equal(second.total, 1800 - 90);
+  const after = await (await fetch(`${BASE}/api/loyalty?phone=${encodeURIComponent(phone)}`)).json();
+  assert.equal(after.points, 0);
+});
+
+test("блюдо дня: скидка применяется к цене в заказе", async () => {
+  await fetch(`${BASE}/api/admin/menu/canteen-croissant`, {
+    method: "PUT",
+    headers: { "Content-Type": "application/json", ...auth() },
+    body: JSON.stringify({ dailyDiscountPercent: 20 }),
+  });
+  const res = await fetch(
+    `${BASE}/api/orders`,
+    json({ customerName: "Тест", phone: "+77015551111", address: "Зал", items: [{ dishId: "canteen-croissant", quantity: 1 }] })
+  );
+  const { order } = await res.json();
+  assert.equal(order.items[0].price, 360); // 450 − 20%
+});

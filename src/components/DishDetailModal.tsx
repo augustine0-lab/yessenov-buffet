@@ -1,0 +1,267 @@
+import { t } from "../i18n";
+import { useState } from "react";
+import { Clock, Flame, Minus, Plus, X } from "lucide-react";
+import { getEffectiveDishPrice } from "../data/menu";
+import type { MenuItem } from "../data/menu";
+import { SafeImage } from "./SafeImage";
+import { DishReviews, Stars } from "./DishReviews";
+
+interface DishDetailModalProps {
+  dish: MenuItem | null;
+  onClose: () => void;
+  onAddToCart: (dish: MenuItem, quantity: number) => void;
+  onReviewPosted: () => void;
+}
+
+function formatClock(iso?: string): string {
+  if (!iso) return "—";
+  return new Date(iso).toLocaleTimeString("kk-KZ", {
+    hour: "2-digit",
+    minute: "2-digit",
+  });
+}
+
+function formatRemainingTime(minutes: number): string {
+  if (minutes <= 0) return t("Мерзімі өтті");
+  const hrs = Math.floor(minutes / 60);
+  const mins = minutes % 60;
+  if (hrs > 0) {
+    return t("{hrs} сағ {mins} мин", { hrs, mins });
+  }
+  return t("{mins} мин", { mins });
+}
+
+export function DishDetailModal({
+  dish,
+  onClose,
+  onAddToCart,
+  onReviewPosted,
+}: DishDetailModalProps) {
+  const [quantity, setQuantity] = useState(1);
+
+  if (!dish) return null;
+
+  const pricing = getEffectiveDishPrice(dish);
+
+  function handleAdd() {
+    if (!dish) return;
+    onAddToCart(dish, quantity);
+    setQuantity(1);
+    onClose();
+  }
+
+  return (
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-6 bg-[#181416]/55 backdrop-blur-[2px]"
+      onClick={onClose}
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="dish-modal-title"
+    >
+      <div
+        className="bg-white border border-stone-200 rounded-xl max-w-4xl w-full max-h-[90vh] overflow-y-auto shadow-xl grid grid-cols-1 md:grid-cols-12"
+        onClick={(e) => e.stopPropagation()}
+      >
+        {/* Left: Product Visual */}
+        <div className="md:col-span-5 bg-stone-100 relative min-h-[260px]">
+          <SafeImage
+            src={dish.image}
+            alt={t(dish.name)}
+            fallbackTitle={t(dish.name)}
+            className="w-full h-full object-cover"
+          />
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label={t("Терезені жабу")}
+            className="md:hidden absolute top-3 right-3 w-9 h-9 rounded-lg bg-white/95 text-[#181416] flex items-center justify-center shadow-sm cursor-pointer"
+          >
+            <X className="w-5 h-5" />
+          </button>
+        </div>
+
+        {/* Right: Contiguous Purchase, Freshness & Nutrition Module */}
+        <div className="md:col-span-7 p-6 sm:p-8 flex flex-col justify-between">
+          <div>
+            <div className="flex items-start justify-between gap-4">
+              <div className="flex flex-wrap items-center gap-2 text-xs text-stone-500">
+                <span className="font-semibold text-[#6B1D2F]">
+                  {dish.venue}
+                </span>
+                <span aria-hidden="true">·</span>
+                <span>{t(dish.category)}</span>
+                <span aria-hidden="true">·</span>
+                <span className="tabular-nums">{dish.weight}</span>
+              </div>
+              <button
+                type="button"
+                onClick={onClose}
+                aria-label={t("Терезені жабу")}
+                className="hidden md:flex w-8 h-8 rounded-lg text-stone-500 hover:text-[#181416] hover:bg-stone-100 items-center justify-center transition-colors cursor-pointer"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <h2
+              id="dish-modal-title"
+              className="mt-2 font-display text-xl sm:text-2xl font-semibold text-[#181416]"
+            >
+              {t(dish.name)}
+            </h2>
+            {dish.rating && (
+              <p className="mt-1.5 inline-flex items-center gap-2 text-xs text-stone-600">
+                <Stars value={dish.rating.avg} />
+                <span className="font-semibold tabular-nums">{dish.rating.avg}</span>
+                <span>({dish.rating.count})</span>
+              </p>
+            )}
+
+            <p className="mt-3 text-sm text-stone-600 leading-relaxed">
+              {t(dish.description)}
+            </p>
+
+            {/* Prepared Time, Expiry & Microwave Status */}
+            <div className="mt-4 bg-[#F7F5F4] border border-stone-200 rounded-lg p-3.5 space-y-2 text-xs">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="inline-flex items-center gap-1.5 font-semibold text-[#181416]">
+                  <Clock className="w-3.5 h-3.5 text-[#6B1D2F]" />
+                  <span>
+                    {dish.isMadeToOrder
+                      ? t("Тапсырыс бойынша жаңа дайындалады (~{prepMinutes} мин)", { prepMinutes: dish.prepMinutes })
+                      : t("Дайындалды: {formatClock} · Срок: {formatClock2} дейін", { formatClock: formatClock(dish.preparedAt), formatClock2: formatClock(dish.expiresAt) })}
+                  </span>
+                </span>
+                {!dish.isMadeToOrder && (
+                  <span
+                    className={`font-mono tabular-nums font-semibold ${
+                      pricing.isDiscounted ? "text-[#6B1D2F]" : "text-stone-700"
+                    }`}
+                  >
+                    {t("Қалды:")} {formatRemainingTime(pricing.remainingMinutes)}
+                    {pricing.isDailySpecial
+                      ? t(" · Күн ұсынысы −{p}%", { p: dish.dailyDiscountPercent ?? 0 })
+                      : pricing.isDiscounted
+                        ? t(" (-30% жеңілдік)")
+                        : ""}
+                  </span>
+                )}
+              </div>
+
+              {(dish.batchCode || dish.canMicrowave) && (
+                <div className="flex flex-wrap items-center justify-between gap-2 text-stone-600 pt-1.5 border-t border-stone-200">
+                  {dish.batchCode && (
+                    <span className="font-mono tabular-nums">
+                      {t("Партия #")}{dish.batchCode}
+                      {typeof dish.stockCount === "number" && !dish.isMadeToOrder
+                        ? t(" · Қалдық: {stockCount} дана", { stockCount: dish.stockCount })
+                        : ""}
+                    </span>
+                  )}
+                  {dish.canMicrowave && (
+                    <span className="inline-flex items-center gap-1 text-[#6B1D2F] font-semibold">
+                      <Flame className="w-3.5 h-3.5" />
+                      <span>{t("Терезе алдындағы микротолқында жылытуға болады")}</span>
+                    </span>
+                  )}
+                </div>
+              )}
+            </div>
+
+            {/* Calories & Macros */}
+            <div className="mt-4 grid grid-cols-4 gap-3 bg-[#F7F5F4] border border-stone-200 rounded-lg p-4">
+              <div>
+                <p className="text-xs text-stone-500">{t("Калория")}</p>
+                <p className="mt-0.5 font-mono tabular-nums text-base font-semibold text-[#181416]">
+                  {dish.nutrition.calories} {t("ккал")}
+                </p>
+              </div>
+              <div>
+                <p className="text-xs text-stone-500">{t("Ақуыз")}</p>
+                <p className="mt-0.5 font-mono tabular-nums text-base font-semibold text-[#181416]">
+                  {dish.nutrition.protein} {t("г")}
+                </p>
+              </div>
+              <div>
+                <p className="text-xs text-stone-500">{t("Май")}</p>
+                <p className="mt-0.5 font-mono tabular-nums text-base font-semibold text-[#181416]">
+                  {dish.nutrition.fat} {t("г")}
+                </p>
+              </div>
+              <div>
+                <p className="text-xs text-stone-500">{t("Көмірсу")}</p>
+                <p className="mt-0.5 font-mono tabular-nums text-base font-semibold text-[#181416]">
+                  {dish.nutrition.carbs} {t("г")}
+                </p>
+              </div>
+            </div>
+
+            {/* Ingredients */}
+            <div className="mt-5">
+              <h3 className="text-xs font-semibold text-[#181416] mb-2">
+                {t("Құрамы")}
+              </h3>
+              <ul className="grid grid-cols-1 sm:grid-cols-2 gap-x-4 gap-y-1.5 text-sm text-stone-700">
+                {dish.ingredients.map((ing, idx) => (
+                  <li key={idx} className="flex items-start gap-2">
+                    <span className="text-[#6B1D2F] font-mono text-xs mt-0.5">
+                      —
+                    </span>
+                    <span>{t(ing)}</span>
+                  </li>
+                ))}
+              </ul>
+              {dish.allergens.length > 0 && (
+                <p className="mt-3 text-xs text-stone-500">
+                  {t("Аллергендер:")}{" "}
+                  <span className="text-stone-700 font-semibold">
+                    {dish.allergens.map((a) => t(a)).join(", ")}
+                  </span>
+                </p>
+              )}
+            </div>
+          </div>
+
+          <DishReviews dishId={dish.id} onPosted={onReviewPosted} />
+
+          {/* Sticky Purchase Bar */}
+          <div className="mt-7 pt-5 border-t border-stone-200 flex flex-wrap items-center justify-between gap-4">
+            <div className="flex items-center border border-stone-200 rounded-lg bg-white">
+              <button
+                type="button"
+                onClick={() => setQuantity((q) => Math.max(1, q - 1))}
+                aria-label={t("Санын азайту")}
+                className="w-10 h-10 flex items-center justify-center text-stone-600 hover:text-[#181416] cursor-pointer"
+              >
+                <Minus className="w-4 h-4" />
+              </button>
+              <span className="w-10 text-center font-mono tabular-nums text-sm font-semibold text-[#181416]">
+                {quantity}
+              </span>
+              <button
+                type="button"
+                onClick={() => setQuantity((q) => Math.min(20, q + 1))}
+                aria-label={t("Санын көбейту")}
+                className="w-10 h-10 flex items-center justify-center text-stone-600 hover:text-[#181416] cursor-pointer"
+              >
+                <Plus className="w-4 h-4" />
+              </button>
+            </div>
+
+            <button
+              type="button"
+              onClick={handleAdd}
+              className="flex-1 sm:flex-initial inline-flex items-center justify-center gap-2 px-6 py-3 text-sm font-semibold text-white bg-[#6B1D2F] hover:bg-[#521422] rounded-lg transition-colors cursor-pointer whitespace-nowrap"
+            >
+              <span>{t("Себетке қосу")}</span>
+              <span aria-hidden="true">·</span>
+              <span className="font-mono tabular-nums">
+                {(pricing.price * quantity).toLocaleString("ru-RU")} ₸
+              </span>
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}

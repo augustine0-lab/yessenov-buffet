@@ -1,0 +1,6 @@
+{
+  "name": "Алаша — Онлайн Тапсырыс Жүйесі",
+  "description": "Мейрамхана мәзірі, тағам фотосы арқылы құрамы мен калориясын анықтау, онлайн тапсырыс беру және жеткізу мәртебесін бақылау жүйесі.",
+  "requestFramePermissions": ["camera"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

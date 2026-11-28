@@ -1,0 +1,653 @@
+import { t } from "../i18n";
+import { useEffect, useState } from "react";
+import { Loader2, Minus, Plus, Trash2, X, AlertCircle } from "lucide-react";
+import {
+  FREE_DELIVERY_THRESHOLD,
+  LOYALTY_MAX_SHARE,
+  STANDARD_DELIVERY_FEE,
+  getEffectiveDishPrice,
+} from "../data/menu";
+import type { DiningSeat, MenuItem, Order, ServiceMode } from "../data/menu";
+import { SafeImage } from "./SafeImage";
+import { getOpenStatus } from "../data/hours";
+
+export interface CartEntry {
+  dish: MenuItem;
+  quantity: number;
+}
+
+interface CartDrawerProps {
+  isOpen: boolean;
+  items: CartEntry[];
+  seats: DiningSeat[];
+  initialSeatId?: string | null;
+  onClose: () => void;
+  onUpdateQuantity: (dishId: string, delta: number) => void;
+  onRemoveItem: (dishId: string) => void;
+  onOrderCreated: (order: Order) => void;
+}
+
+export function CartDrawer({
+  isOpen,
+  items,
+  seats,
+  initialSeatId,
+  onClose,
+  onUpdateQuantity,
+  onRemoveItem,
+  onOrderCreated,
+}: CartDrawerProps) {
+  const [customerName, setCustomerName] = useState("");
+  const [phone, setPhone] = useState("");
+  const [serviceMode, setServiceMode] = useState<ServiceMode>("dine_in");
+  const [selectedTableId, setSelectedTableId] = useState<string>(
+    initialSeatId || seats[0]?.id || "T-01"
+  );
+  const [campusAddress, setCampusAddress] = useState("");
+  const [paymentMethod, setPaymentMethod] = useState<
+    "card_courier" | "online" | "cash"
+  >("online");
+  const [comment, setComment] = useState("");
+  const [submitting, setSubmitting] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (initialSeatId) {
+      setSelectedTableId(initialSeatId);
+      setServiceMode("dine_in");
+    }
+  }, [initialSeatId, isOpen]);
+
+  const subtotal = items.reduce((sum, entry) => {
+    const { price } = getEffectiveDishPrice(entry.dish);
+    return sum + price * entry.quantity;
+  }, 0);
+
+  // Promo code + loyalty points
+  const [promoInput, setPromoInput] = useState("");
+  const [promo, setPromo] = useState<{ code: string; discount: number } | null>(null);
+  const [promoError, setPromoError] = useState<string | null>(null);
+  const [balance, setBalance] = useState(0);
+  const [usePoints, setUsePoints] = useState(false);
+
+  async function validatePromo(code: string): Promise<boolean> {
+    setPromoError(null);
+    try {
+      const res = await fetch("/api/promo/validate", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ code, subtotal }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setPromo(null);
+        setPromoError(t(data.error || "") || t("Промокодты тексеру мүмкін болмады."));
+        return false;
+      }
+      setPromo({ code: data.code, discount: data.discount });
+      return true;
+    } catch {
+      setPromoError(t("Промокодты тексеру мүмкін болмады."));
+      return false;
+    }
+  }
+
+  // Re-check the applied promo when the cart total changes
+  useEffect(() => {
+    if (promo) void validatePromo(promo.code);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [subtotal]);
+
+  // Look up loyalty points for the entered phone number
+  useEffect(() => {
+    const digits = phone.replace(/\D/g, "");
+    if (digits.length < 10) {
+      setBalance(0);
+      setUsePoints(false);
+      return;
+    }
+    const timer = setTimeout(async () => {
+      try {
+        const res = await fetch(`/api/loyalty?phone=${encodeURIComponent(phone)}`);
+        if (res.ok) setBalance((await res.json()).points ?? 0);
+      } catch {
+        // ignore
+      }
+    }, 400);
+    return () => clearTimeout(timer);
+  }, [phone]);
+
+  if (!isOpen) return null;
+
+  const isDineInOrPickup =
+    serviceMode === "dine_in" || serviceMode === "pickup";
+  const deliveryFee =
+    subtotal === 0 || isDineInOrPickup || subtotal >= FREE_DELIVERY_THRESHOLD
+      ? 0
+      : STANDARD_DELIVERY_FEE;
+  const promoDiscount = promo?.discount ?? 0;
+  const pointsUsed = usePoints
+    ? Math.max(0, Math.min(balance, Math.floor((subtotal - promoDiscount) * LOYALTY_MAX_SHARE)))
+    : 0;
+  const total = subtotal - promoDiscount - pointsUsed + deliveryFee;
+  const remainingForFree = Math.max(0, FREE_DELIVERY_THRESHOLD - subtotal);
+
+  const selectedSeatObj =
+    seats.find((s) => s.id === selectedTableId) ?? seats[0] ?? null;
+
+  function resolveAddress(): string {
+    if (serviceMode === "dine_in") {
+      if (selectedSeatObj) {
+        return t("Yessenov University, 2-қабат · {label} ({zone})", { label: t(selectedSeatObj.label), zone: t(selectedSeatObj.zone) });
+      }
+      return t("Yessenov University, 2-қабат залы");
+    }
+    if (serviceMode === "pickup") {
+      return t("Yessenov University, 2-қабат · CANTEEN / URBO / YoGood сөресі (Өзім аламын)");
+    }
+    return campusAddress.trim();
+  }
+
+  async function handleSubmitOrder(e: React.FormEvent) {
+    e.preventDefault();
+    setError(null);
+
+    if (items.length === 0) {
+      setError(t("Себет бос. Алдымен өнім таңдаңыз."));
+      return;
+    }
+
+    const addressToSend = resolveAddress();
+    if (serviceMode === "delivery" && addressToSend.length < 3) {
+      setError(t("Корпус пен аудитория нөмірін енгізіңіз."));
+      return;
+    }
+
+    setSubmitting(true);
+    try {
+      const response = await fetch("/api/orders", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          customerName,
+          phone,
+          address: addressToSend,
+          serviceMode,
+          paymentMethod,
+          comment,
+          promoCode: promo?.code,
+          usePoints,
+          items: items.map((entry) => ({
+            dishId: entry.dish.id,
+            quantity: entry.quantity,
+          })),
+        }),
+      });
+
+      const data = await response.json();
+      if (!response.ok) {
+        throw new Error(t(data.error || "") || t("Тапсырысты рәсімдеу сәтсіз аяқталды."));
+      }
+
+      setCustomerName("");
+      setPhone("");
+      setCampusAddress("");
+      setComment("");
+      setPromo(null);
+      setPromoInput("");
+      setUsePoints(false);
+      onOrderCreated(data.order as Order);
+    } catch (err) {
+      setError(
+        err instanceof Error
+          ? err.message
+          : t("Тапсырысты жіберу кезінде қате орын алды.")
+      );
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
+  return (
+    <div
+      className="fixed inset-0 z-50 flex justify-end bg-[#181416]/50 backdrop-blur-[2px]"
+      onClick={onClose}
+      role="dialog"
+      aria-modal="true"
+      aria-label={t("Себет және тапсырысты рәсімдеу")}
+    >
+      <div
+        className="bg-[#F7F5F4] w-full max-w-lg h-full flex flex-col border-l border-stone-200 shadow-2xl"
+        onClick={(e) => e.stopPropagation()}
+      >
+        {/* Header */}
+        <div className="px-6 py-5 bg-white border-b border-stone-200 flex items-center justify-between">
+          <div>
+            <h2 className="font-display text-lg font-semibold text-[#181416]">
+              {t("Сіздің тапсырысыңыз")}
+            </h2>
+            <p className="text-xs text-stone-500 mt-0.5 tabular-nums">
+              {items.reduce((acc, i) => acc + i.quantity, 0)} {t("өнім таңдалды")}
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label={t("Себетті жабу")}
+            className="w-9 h-9 rounded-lg text-stone-500 hover:text-[#181416] hover:bg-stone-100 flex items-center justify-center transition-colors cursor-pointer"
+          >
+            <X className="w-5 h-5" />
+          </button>
+        </div>
+
+        {/* Scrollable Body */}
+        <div className="flex-1 overflow-y-auto px-6 py-5 space-y-6">
+          {items.length === 0 ? (
+            <div className="bg-white border border-stone-200 rounded-xl py-14 px-6 text-center">
+              <p className="text-base font-semibold text-[#181416]">
+                {t("Себетіңіз әзірге бос")}
+              </p>
+              <p className="mt-1.5 text-sm text-stone-500">
+                {t("Мәзірден немесе фото-сканер арқылы ұнаған өніміңізді қосыңыз.")}
+              </p>
+              <button
+                type="button"
+                onClick={onClose}
+                className="mt-5 px-4 py-2 text-sm font-semibold text-white bg-[#6B1D2F] rounded-lg hover:bg-[#521422] transition-colors cursor-pointer"
+              >
+                {t("Мәзірге өту")}
+              </button>
+            </div>
+          ) : (
+            <>
+              {!getOpenStatus().isOpen && (
+                <p
+                  role="note"
+                  className="text-xs text-amber-900 bg-amber-50 border border-amber-200 rounded-lg px-3.5 py-2.5"
+                >
+                  {t("Қазір буфет жабық. Тапсырыс жұмыс уақыты басталғанда дайындалады.")}
+                </p>
+              )}
+              {serviceMode === "delivery" && (
+                <div className="bg-white border border-stone-200 rounded-lg p-4">
+                  <div className="flex items-center justify-between text-xs">
+                    <span className="text-stone-600">
+                      {remainingForFree === 0
+                        ? t("Кампус ішінде тегін жеткізу қолжетімді")
+                        : t("Тегін жеткізуге тағы {remainingForFree} ₸ қалды", { remainingForFree: remainingForFree.toLocaleString("ru-RU") })}
+                    </span>
+                    <span className="font-mono tabular-nums text-stone-500">
+                      {FREE_DELIVERY_THRESHOLD.toLocaleString("ru-RU")} ₸
+                    </span>
+                  </div>
+                  <div className="mt-2 h-1.5 w-full bg-stone-100 rounded-full overflow-hidden">
+                    <div
+                      className="h-full bg-[#6B1D2F] transition-all duration-300"
+                      style={{
+                        width: `${Math.min(
+                          100,
+                          (subtotal / FREE_DELIVERY_THRESHOLD) * 100
+                        )}%`,
+                      }}
+                    />
+                  </div>
+                </div>
+              )}
+
+              {/* Cart Items */}
+              <div className="space-y-3">
+                {items.map((entry) => {
+                  const pricing = getEffectiveDishPrice(entry.dish);
+                  return (
+                    <div
+                      key={entry.dish.id}
+                      className="bg-white border border-stone-200 rounded-lg p-3.5 flex items-center gap-3.5"
+                    >
+                      <div className="w-16 h-16 rounded-md overflow-hidden bg-stone-100 shrink-0">
+                        <SafeImage
+                          src={entry.dish.image}
+                          alt={t(entry.dish.name)}
+                          fallbackTitle={t(entry.dish.name)}
+                          className="w-full h-full object-cover"
+                        />
+                      </div>
+                      <div className="flex-1 min-w-0">
+                        <p className="text-[11px] font-semibold text-[#6B1D2F]">
+                          {entry.dish.venue}
+                        </p>
+                        <h3 className="text-sm font-semibold text-[#181416] truncate">
+                          {t(entry.dish.name)}
+                        </h3>
+                        <p className="text-xs text-stone-500 mt-0.5 tabular-nums">
+                          {entry.dish.weight} · {entry.dish.nutrition.calories}{" "}
+                          {t("ккал")}
+                        </p>
+                        <p className="font-mono tabular-nums text-sm font-semibold text-[#6B1D2F] mt-1">
+                          {(pricing.price * entry.quantity).toLocaleString(
+                            "ru-RU"
+                          )}{" "}
+                          ₸
+                          {pricing.isDiscounted && (
+                            <span className="ml-2 text-xs text-stone-400 line-through font-normal">
+                              {(
+                                entry.dish.price * entry.quantity
+                              ).toLocaleString("ru-RU")}{" "}
+                              ₸
+                            </span>
+                          )}
+                        </p>
+                      </div>
+                      <div className="flex flex-col items-end gap-2 shrink-0">
+                        <button
+                          type="button"
+                          onClick={() => onRemoveItem(entry.dish.id)}
+                          aria-label={t("{name} өшіру", { name: entry.dish.name })}
+                          className="text-stone-400 hover:text-red-600 transition-colors cursor-pointer"
+                        >
+                          <Trash2 className="w-4 h-4" />
+                        </button>
+                        <div className="flex items-center border border-stone-200 rounded-md">
+                          <button
+                            type="button"
+                            onClick={() => onUpdateQuantity(entry.dish.id, -1)}
+                            aria-label={t("Санын азайту")}
+                            className="w-7 h-7 flex items-center justify-center text-stone-600 hover:text-[#181416] cursor-pointer"
+                          >
+                            <Minus className="w-3.5 h-3.5" />
+                          </button>
+                          <span className="w-7 text-center font-mono tabular-nums text-xs font-semibold">
+                            {entry.quantity}
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() => onUpdateQuantity(entry.dish.id, 1)}
+                            aria-label={t("Санын көбейту")}
+                            className="w-7 h-7 flex items-center justify-center text-stone-600 hover:text-[#181416] cursor-pointer"
+                          >
+                            <Plus className="w-3.5 h-3.5" />
+                          </button>
+                        </div>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+
+              {/* Checkout Form */}
+              <form
+                id="checkout-form"
+                onSubmit={handleSubmitOrder}
+                className="bg-white border border-stone-200 rounded-xl p-5 space-y-4"
+              >
+                <h3 className="text-sm font-semibold text-[#181416]">
+                  {t("Алу тәсілі және тапсырыс деректері")}
+                </h3>
+
+                {/* Service Mode Selector */}
+                <div className="grid grid-cols-3 gap-2">
+                  {[
+                    { id: "dine_in", label: t("2-қабат залы") },
+                    { id: "pickup", label: t("Өзім аламын") },
+                    { id: "delivery", label: t("Аудиторияға") },
+                  ].map((mode) => (
+                    <button
+                      key={mode.id}
+                      type="button"
+                      onClick={() => setServiceMode(mode.id as ServiceMode)}
+                      className={`px-2.5 py-2 text-xs font-semibold rounded-lg border transition-colors cursor-pointer ${
+                        serviceMode === mode.id
+                          ? "border-[#6B1D2F] bg-[#6B1D2F]/5 text-[#6B1D2F]"
+                          : "border-stone-200 text-stone-600 hover:border-stone-300"
+                      }`}
+                    >
+                      {t(mode.label)}
+                    </button>
+                  ))}
+                </div>
+
+                {serviceMode === "dine_in" && (
+                  <div>
+                    <label
+                      htmlFor="order-seat-select"
+                      className="block text-xs font-semibold text-stone-600 mb-1"
+                    >
+                      {t("2-қабаттағы үстелді таңдаңыз")}
+                    </label>
+                    <select
+                      id="order-seat-select"
+                      value={selectedTableId}
+                      onChange={(e) => setSelectedTableId(e.target.value)}
+                      className="w-full px-3.5 py-2.5 text-sm bg-[#F7F5F4] border border-stone-200 rounded-lg focus:outline-none focus:border-[#6B1D2F]"
+                    >
+                      {seats.map((seat) => (
+                        <option key={seat.id} value={seat.id}>
+                          {t(seat.label)} · {t(seat.zone)} (
+                          {seat.status === "free"
+                            ? t("Бос")
+                            : seat.bookedBy
+                              ? t("Брондаған: {bookedBy}", { bookedBy: seat.bookedBy })
+                              : t("Бос емес")}
+                          )
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                )}
+
+                {serviceMode === "pickup" && (
+                  <div className="text-xs text-stone-600 bg-[#F7F5F4] border border-stone-200 rounded-lg p-3">
+                    {t("Тапсырысыңыз 2-қабаттағы CANTEEN / URBO / YoGood сөресінде дайын тұрады. Кезексіз алып кете аласыз.")}
+                  </div>
+                )}
+
+                {serviceMode === "delivery" && (
+                  <div>
+                    <label
+                      htmlFor="order-address"
+                      className="block text-xs font-semibold text-stone-600 mb-1"
+                    >
+                      {t("Корпус және аудитория / кабинет")}
+                    </label>
+                    <input
+                      id="order-address"
+                      type="text"
+                      required
+                      value={campusAddress}
+                      onChange={(e) => setCampusAddress(e.target.value)}
+                      placeholder={t("Мысалы: Бас корпус, 314-аудитория")}
+                      className="w-full px-3.5 py-2.5 text-sm bg-[#F7F5F4] border border-stone-200 rounded-lg focus:outline-none focus:border-[#6B1D2F]"
+                    />
+                  </div>
+                )}
+
+                <div>
+                  <label
+                    htmlFor="order-name"
+                    className="block text-xs font-semibold text-stone-600 mb-1"
+                  >
+                    {t("Аты-жөніңіз")}
+                  </label>
+                  <input
+                    id="order-name"
+                    type="text"
+                    required
+                    value={customerName}
+                    onChange={(e) => setCustomerName(e.target.value)}
+                    placeholder={t("Мысалы: Арман Серікұлы")}
+                    className="w-full px-3.5 py-2.5 text-sm bg-[#F7F5F4] border border-stone-200 rounded-lg focus:outline-none focus:border-[#6B1D2F]"
+                  />
+                </div>
+
+                <div>
+                  <label
+                    htmlFor="order-phone"
+                    className="block text-xs font-semibold text-stone-600 mb-1"
+                  >
+                    {t("Телефон нөмірі")}
+                  </label>
+                  <input
+                    id="order-phone"
+                    type="tel"
+                    required
+                    value={phone}
+                    onChange={(e) => setPhone(e.target.value)}
+                    placeholder="+7 707 000 00 00"
+                    className="w-full px-3.5 py-2.5 text-sm bg-[#F7F5F4] border border-stone-200 rounded-lg focus:outline-none focus:border-[#6B1D2F]"
+                  />
+                </div>
+
+                <div>
+                  <span className="block text-xs font-semibold text-stone-600 mb-1.5">
+                    {t("Төлем тәсілі")}
+                  </span>
+                  <div className="grid grid-cols-3 gap-2">
+                    {[
+                      { id: "online", label: t("Kaspi / Онлайн") },
+                      { id: "card_courier", label: t("Карта (терминал)") },
+                      { id: "cash", label: t("Қолма-қол") },
+                    ].map((opt) => (
+                      <button
+                        key={opt.id}
+                        type="button"
+                        onClick={() =>
+                          setPaymentMethod(
+                            opt.id as "card_courier" | "online" | "cash"
+                          )
+                        }
+                        className={`px-2.5 py-2 text-xs font-semibold rounded-lg border transition-colors cursor-pointer ${
+                          paymentMethod === opt.id
+                            ? "border-[#6B1D2F] bg-[#6B1D2F]/5 text-[#6B1D2F]"
+                            : "border-stone-200 text-stone-600 hover:border-stone-300"
+                        }`}
+                      >
+                        {t(opt.label)}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                <div>
+                  <label
+                    htmlFor="order-comment"
+                    className="block text-xs font-semibold text-stone-600 mb-1"
+                  >
+                    {t("Түсініктеме (міндетті емес)")}
+                  </label>
+                  <input
+                    id="order-comment"
+                    type="text"
+                    value={comment}
+                    onChange={(e) => setComment(e.target.value)}
+                    placeholder={t("Мысалы: Самсаны микротолқында жылытып беріңіз")}
+                    className="w-full px-3.5 py-2 text-sm bg-[#F7F5F4] border border-stone-200 rounded-lg focus:outline-none focus:border-[#6B1D2F]"
+                  />
+                </div>
+
+                {error && (
+                  <div className="flex items-start gap-2 text-xs text-red-800 bg-red-50 border border-red-200 rounded-lg p-3">
+                    <AlertCircle className="w-4 h-4 shrink-0 mt-0.5 text-red-600" />
+                    <span>{error}</span>
+                  </div>
+                )}
+              </form>
+            </>
+          )}
+        </div>
+
+        {/* Footer Summary & Submit */}
+        {items.length > 0 && (
+          <div className="px-6 py-5 bg-white border-t border-stone-200 space-y-4">
+            <div className="space-y-2">
+              <div className="flex gap-2">
+                <input
+                  value={promoInput}
+                  onChange={(e) => setPromoInput(e.target.value.toUpperCase())}
+                  placeholder={t("Промокод")}
+                  aria-label={t("Промокод")}
+                  className="flex-1 min-w-0 px-3 py-2 text-sm font-mono bg-[#F7F5F4] border border-stone-200 rounded-lg focus:outline-none focus:border-[#6B1D2F]"
+                />
+                <button
+                  type="button"
+                  onClick={() => promoInput.trim() && void validatePromo(promoInput.trim())}
+                  className="px-4 py-2 text-sm font-semibold text-[#6B1D2F] border border-[#6B1D2F]/30 rounded-lg hover:bg-[#6B1D2F] hover:text-white cursor-pointer transition-colors"
+                >
+                  {t("Қолдану")}
+                </button>
+              </div>
+              {promoError && <p className="text-xs text-red-700">{promoError}</p>}
+              {balance > 0 && (
+                <label className="flex items-center gap-2 text-xs text-stone-700 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={usePoints}
+                    onChange={(e) => setUsePoints(e.target.checked)}
+                    className="accent-[#6B1D2F]"
+                  />
+                  <span>
+                    {t("Баллмен төлеу (бар: {n}, ең көбі тапсырыстың 30%)", { n: balance })}
+                  </span>
+                </label>
+              )}
+            </div>
+            <div className="space-y-1.5 text-sm">
+              <div className="flex justify-between text-stone-600">
+                <span>{t("Өнімдер құны")}</span>
+                <span className="font-mono tabular-nums">
+                  {subtotal.toLocaleString("ru-RU")} ₸
+                </span>
+              </div>
+              {promoDiscount > 0 && (
+                <div className="flex justify-between text-emerald-700">
+                  <span>{t("Промокод")} {promo?.code}</span>
+                  <span className="font-mono tabular-nums">
+                    −{promoDiscount.toLocaleString("ru-RU")} ₸
+                  </span>
+                </div>
+              )}
+              {pointsUsed > 0 && (
+                <div className="flex justify-between text-emerald-700">
+                  <span>{t("Баллдар")}</span>
+                  <span className="font-mono tabular-nums">
+                    −{pointsUsed.toLocaleString("ru-RU")} ₸
+                  </span>
+                </div>
+              )}
+              <div className="flex justify-between text-stone-600">
+                <span>
+                  {isDineInOrPickup ? t("2-қабат қызметі") : t("Кампусқа жеткізу")}
+                </span>
+                <span className="font-mono tabular-nums">
+                  {deliveryFee === 0
+                    ? t("Тегін")
+                    : `${deliveryFee.toLocaleString("ru-RU")} ₸`}
+                </span>
+              </div>
+              <div className="flex justify-between text-base font-semibold text-[#181416] pt-2 border-t border-stone-100">
+                <span>{t("Жалпы сомасы")}</span>
+                <span className="font-mono tabular-nums">
+                  {total.toLocaleString("ru-RU")} ₸
+                </span>
+              </div>
+            </div>
+
+            <button
+              type="submit"
+              form="checkout-form"
+              disabled={submitting}
+              className="w-full inline-flex items-center justify-center gap-2 py-3 px-5 text-sm font-semibold text-white bg-[#6B1D2F] hover:bg-[#521422] disabled:opacity-60 rounded-lg transition-colors cursor-pointer"
+            >
+              {submitting ? (
+                <>
+                  <Loader2 className="w-4 h-4 animate-spin" />
+                  <span>{t("Тапсырыс жіберілуде...")}</span>
+                </>
+              ) : (
+                <span>{t("Тапсырыс беру ·")} {total.toLocaleString("ru-RU")} ₸</span>
+              )}
+            </button>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
