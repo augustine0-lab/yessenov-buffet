@@ -70,6 +70,13 @@ export function DishScanner({
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
+  // Sample buttons: only items with their own product photo (not a hall photo
+  // from /assets/aistudio), one button per photo.
+  const sampleItems = menuItems
+    .filter((item) => !item.image.startsWith("/assets/aistudio/"))
+    .filter((item, idx, list) => list.findIndex((o) => o.image === item.image) === idx)
+    .slice(0, 8);
+
   const [cameraActive, setCameraActive] = useState(false);
   const [cameraError, setCameraError] = useState<string | null>(null);
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
@@ -439,7 +446,7 @@ export function DishScanner({
                 {t("Бір басумен тексеру (CANTEEN · URBO · YoGood үлгілері):")}
               </p>
               <div className="grid grid-cols-3 sm:grid-cols-4 gap-2.5">
-                {menuItems.slice(0, 8).map((item) => (
+                {sampleItems.map((item) => (
                   <button
                     key={item.id}
                     type="button"
