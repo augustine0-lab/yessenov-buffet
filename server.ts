@@ -8,6 +8,7 @@ import { GoogleGenAI, ThinkingLevel, Type } from "@google/genai";
 import {
   CATEGORIES,
   DELIVERY_STEPS,
+  VENUES,
   FREE_DELIVERY_THRESHOLD,
   MENU_ITEMS,
   STANDARD_DELIVERY_FEE,
@@ -897,8 +898,8 @@ async function startServer() {
         visualKeywords: item.visualKeywords,
       }));
 
-      const prompt = `Сіз Yessenov University 2-қабатындағы CANTEEN буфеті, URBO Coffee кофеханасы және YoGood балмұздақ-йогурт бөлімінің жасанды интеллект (ЖИ) нутрициологиялық сарапшысысыз.
-Ескерту: Бұл қабатта ыстық мейрамхана тағамдары жоқ — негізінен пісірмелер (самса, круассан, бәліш), сэндвичтер, кофе, шай, балмұздақ, йогурт және жеңіл тіскебасарлар сатылады.
+      const prompt = `Сіз Yessenov University 2-қабатындағы CANTEEN буфеті, URBO Coffee кофеханасы, YoGood балмұздақ-йогурт бөлімі және WeDrink сүтті шай мен балмұздақ бөлімінің жасанды интеллект (ЖИ) нутрициологиялық сарапшысысыз.
+Ескерту: Бұл қабатта ыстық мейрамхана тағамдары жоқ — негізінен пісірмелер (самса, круассан, бәліш), сэндвичтер, кофе, шай, сүтті шай (боба), балмұздақ, сандэ, йогурт және жеңіл тіскебасарлар сатылады.
 
 Төменде 2-қабат мәзірі берілген:
 ${JSON.stringify(menuCatalogSummary, null, 2)}
@@ -1508,7 +1509,7 @@ ${JSON.stringify(menuCatalogSummary, null, 2)}
     res.json({ ok: true });
   });
 
-  const VENUE_VALUES = ["CANTEEN", "URBO coffee", "YoGood"];
+  const VENUE_VALUES: string[] = VENUES.filter((v) => v !== "Барлығы");
   const CATEGORY_VALUES = CATEGORIES.filter((c) => c !== "Барлығы");
 
   function applyMenuFields(

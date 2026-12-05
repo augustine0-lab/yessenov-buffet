@@ -18,6 +18,8 @@ import {
   VENUE_MICROWAVE_IMAGE,
   VENUE_URBO_IMAGE,
   VENUE_URBO_MENU_IMAGE,
+  VENUE_WEDRINK_IMAGE,
+  VENUE_WEDRINK_MENU_IMAGE,
   VENUE_YOGOOD_IMAGE,
   VENUE_YOGOOD_MENU_IMAGE,
   getEffectiveDishPrice,
@@ -85,7 +87,7 @@ export function MenuSection({
   const [onlyDiscount, setOnlyDiscount] = useState(false);
   const [onlyFavs, setOnlyFavs] = useState(false);
   const [showBoardPhoto, setShowBoardPhoto] = useState<
-    null | "urbo" | "yogood"
+    null | "urbo" | "yogood" | "wedrink"
   >(null);
 
   useEffect(() => {
@@ -210,7 +212,7 @@ export function MenuSection({
         </div>
 
         {/* 2nd Floor Real 3 Outlets + Microwave Showcase */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-8">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-4 mb-8">
           <button
             type="button"
             onClick={() =>
@@ -335,6 +337,52 @@ export function MenuSection({
             </div>
           </div>
 
+          <div
+            className={`bg-white rounded-xl border overflow-hidden transition-all flex flex-col justify-between ${
+              activeVenue === "WeDrink"
+                ? "border-[#6B1D2F] ring-1 ring-[#6B1D2F]"
+                : "border-stone-200"
+            }`}
+          >
+            <button
+              type="button"
+              onClick={() =>
+                setActiveVenue(activeVenue === "WeDrink" ? "Барлығы" : "WeDrink")
+              }
+              className="text-left cursor-pointer"
+            >
+              <div className="aspect-[16/10] bg-stone-200 overflow-hidden">
+                <SafeImage
+                  src={VENUE_WEDRINK_IMAGE}
+                  alt={t("WeDrink сүтті шай және балмұздақ бөлімі")}
+                  fallbackTitle="WeDrink"
+                  className="w-full h-full object-cover"
+                />
+              </div>
+              <div className="p-3.5 pb-2">
+                <p className="text-xs font-semibold text-[#6B1D2F]">WeDrink</p>
+                <p className="text-sm font-semibold text-[#181416] mt-0.5">
+                  {t("Сүтті шай, Сандэ & Жеміс шайы")}
+                </p>
+              </div>
+            </button>
+            <div className="px-3.5 pb-3">
+              <button
+                type="button"
+                onClick={() =>
+                  setShowBoardPhoto(
+                    showBoardPhoto === "wedrink" ? null : "wedrink"
+                  )
+                }
+                className="text-xs font-semibold text-[#6B1D2F] hover:underline underline-offset-4 cursor-pointer"
+              >
+                {showBoardPhoto === "wedrink"
+                  ? t("Мәзір фотосын жабу")
+                  : t("WeDrink толық мәзірін көру")}
+              </button>
+            </div>
+          </div>
+
           <div className="bg-white rounded-xl border border-stone-200 overflow-hidden">
             <div className="aspect-[16/10] bg-stone-200 overflow-hidden">
               <SafeImage
@@ -365,7 +413,9 @@ export function MenuSection({
               <h3 className="font-display text-base sm:text-lg font-semibold text-[#181416]">
                 {showBoardPhoto === "urbo"
                   ? t("URBO Coffee — 2-қабат ресми баға мәзірі")
-                  : t("YoGood — Балмұздақ, Йогурт және Жеміс шайы мәзірі")}
+                  : showBoardPhoto === "wedrink"
+                    ? t("WeDrink — Сүтті шай, Балмұздақ және Жеміс шайы мәзірі")
+                    : t("YoGood — Балмұздақ, Йогурт және Жеміс шайы мәзірі")}
               </h3>
               <button
                 type="button"
@@ -375,12 +425,14 @@ export function MenuSection({
                 {t("Жабу")}
               </button>
             </div>
-            <div className="max-w-xl mx-auto rounded-lg overflow-hidden border border-stone-200 bg-stone-100">
+            <div className={`${showBoardPhoto === "wedrink" ? "max-w-4xl" : "max-w-xl"} mx-auto rounded-lg overflow-hidden border border-stone-200 bg-stone-100`}>
               <SafeImage
                 src={
                   showBoardPhoto === "urbo"
                     ? VENUE_URBO_MENU_IMAGE
-                    : VENUE_YOGOOD_MENU_IMAGE
+                    : showBoardPhoto === "wedrink"
+                      ? VENUE_WEDRINK_MENU_IMAGE
+                      : VENUE_YOGOOD_MENU_IMAGE
                 }
                 alt={t("Ресми баға мәзірі")}
                 fallbackTitle={t("Мәзір")}
