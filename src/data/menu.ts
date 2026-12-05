@@ -49,7 +49,7 @@ export const VENUE_MICROWAVE_IMAGE = `${AISTUDIO}/WhatsApp_Image_2026-11-25_at_0
 export const VENUE_ATRIUM_IMAGE = `${AISTUDIO}/WhatsApp_Image_2026-11-25_at_09.46.06_18bad893.jpeg`;
 export const VENUE_URBO_MENU_IMAGE = `${AISTUDIO}/WhatsApp_Image_2026-11-24_at_10.28.24_50e86c56.jpeg`;
 export const VENUE_YOGOOD_MENU_IMAGE = `${AISTUDIO}/WhatsApp_Image_2026-11-25_at_09.48.28_2acbfd5c.jpeg`;
-/** WeDrink: фрагмент «Top Stars» и полное меню (скриншот из Instagram WeDrink, 05.12.2026). */
+/** WeDrink: фрагмент и полное фото доски меню (снято в WeDrink, 05.12.2026). */
 export const VENUE_WEDRINK_IMAGE = `${AISTUDIO}/wedrink_top_stars.jpg`;
 export const VENUE_WEDRINK_MENU_IMAGE = `${AISTUDIO}/wedrink_menu.jpg`;
 
@@ -1064,7 +1064,7 @@ export const MENU_ITEMS: MenuItem[] = [
     ],
   },
 
-  // ===== WeDrink (цены — меню WeDrink из Instagram; вес и БЖУ ориентировочные) =====
+  // ===== WeDrink (цены — фото доски меню в WeDrink, 05.12.2026; вес и БЖУ ориентировочные) =====
   {
     id: "wedrink-milk-tea",
     venue: "WeDrink",
@@ -1073,7 +1073,7 @@ export const MENU_ITEMS: MenuItem[] = [
     price: 700,
     weight: "0.5 л",
     description:
-      "Ыстық немесе салқын сүтті шай: Классикалық — 700 ₸; Тапиокалы, Кокосты және Қос дәмді — 700 ₸ / үлкен стақан 800 ₸.",
+      "Ыстық немесе салқын сүтті шай: Қара қантты тапиока — 700/900 ₸, Кокос және Қос дәмді — 800/900 ₸, Классикалық — 800 ₸.",
     ingredients: ["Қара немесе жасмин шайы", "Сүт", "Тапиока шариктері / кокос"],
     allergens: ["Сүт өнімдері"],
     nutrition: { calories: 290, protein: 4, fat: 8, carbs: 50 },
@@ -1084,10 +1084,13 @@ export const MENU_ITEMS: MenuItem[] = [
     preparedMinutesAgo: 0,
     isMadeToOrder: true,
     options: [
-      { label: "Классикалық сүт шайы", price: 700 },
-      { label: "Тапиокалы сүт шайы", price: 700 },
-      { label: "Кокосты сүт шайы", price: 700 },
-      { label: "Қос дәмді сүт шайы", price: 700 },
+      { label: "Қара қантты тапиока шайы", price: 700 },
+      { label: "Қара қантты тапиока шайы (үлкен)", price: 900 },
+      { label: "Кокос сүт шайы", price: 800 },
+      { label: "Кокос сүт шайы (үлкен)", price: 900 },
+      { label: "Қос дәмді сүт шайы", price: 800 },
+      { label: "Қос дәмді сүт шайы (үлкен)", price: 900 },
+      { label: "Классикалық сүт шайы", price: 800 },
     ],
   },
   {
@@ -1109,11 +1112,38 @@ export const MENU_ITEMS: MenuItem[] = [
     isMadeToOrder: true,
   },
   {
+    id: "wedrink-signature-milk-tea",
+    venue: "WeDrink",
+    name: "Жаңа сүтті шайлар (Шоколад-кокос / Құлпынай-кокос / Орео / Сүтті-Трио)",
+    category: "WeDrink Сүтті шай & Кофе",
+    price: 750,
+    weight: "0.5 л",
+    description:
+      "WeDrink жаңалықтары: Шоколад-кокос және Құлпынай-кокос шайы — 900 ₸, Орео сүтті шайы — 800/900 ₸, Сүтті-Трио — 750/850 ₸.",
+    ingredients: ["Шай негізі", "Сүт", "Кокос / құлпынай / шоколад / Oreo", "Тапиока шариктері"],
+    allergens: ["Сүт өнімдері", "Глютен (Oreo-да)"],
+    nutrition: { calories: 340, protein: 5, fat: 10, carbs: 58 },
+    prepMinutes: 3,
+    image: VENUE_WEDRINK_MENU_IMAGE,
+    visualKeywords: ["oreo milk tea", "strawberry coconut drink", "chocolate milk tea", "milk tea trio"],
+    shelfLifeMinutes: 30,
+    preparedMinutesAgo: 0,
+    isMadeToOrder: true,
+    options: [
+      { label: "Сүтті-Трио", price: 750 },
+      { label: "Сүтті-Трио (үлкен)", price: 850 },
+      { label: "Орео сүтті шайы", price: 800 },
+      { label: "Орео сүтті шайы (үлкен)", price: 900 },
+      { label: "Шоколад-кокос шайы", price: 900 },
+      { label: "Құлпынай-кокос шайы", price: 900 },
+    ],
+  },
+  {
     id: "wedrink-tonton",
     venue: "WeDrink",
     name: "«Тон-тон» сүт патшасы",
     category: "WeDrink Сүтті шай & Кофе",
-    price: 1100,
+    price: 1200,
     weight: "0.7 л",
     description: "WeDrink-тің ең үлкен фирмалық сүтті шайы: тапиока және басқа топпингтермен, ыстық немесе салқын.",
     ingredients: ["Шай негізі", "Сүт", "Тапиока шариктері"],
@@ -1155,7 +1185,7 @@ export const MENU_ITEMS: MenuItem[] = [
     category: "WeDrink Балмұздақ & Сандэ",
     price: 300,
     weight: "100 г",
-    description: "WeDrink-тің ең танымал өнімі: қытырлақ вафли рожоктағы жұмсақ балмұздақ (ваниль немесе матча).",
+    description: "WeDrink-тің ең танымал өнімі: қытырлақ вафли рожоктағы жұмсақ балмұздақ (ваниль, матча немесе жаңа шоколад дәмі) — 300 ₸.",
     ingredients: ["Кілегейлі жұмсақ балмұздақ", "Вафли рожок"],
     allergens: ["Сүт өнімдері", "Глютен (вафли)"],
     nutrition: { calories: 200, protein: 4, fat: 8, carbs: 28 },
@@ -1169,12 +1199,12 @@ export const MENU_ITEMS: MenuItem[] = [
   {
     id: "wedrink-sundae",
     venue: "WeDrink",
-    name: "WeDrink сандэ (Құлпынай / Шабдалы / Көкжидек / Орео / Матча)",
+    name: "WeDrink сандэ (Шоколад / Құлпынай / Шабдалы / Көкжидек / Орео / Про макс)",
     category: "WeDrink Балмұздақ & Сандэ",
     price: 650,
     weight: "200 г",
     description:
-      "Жұмсақ балмұздақ пен топпинг: Құлпынай, Шабдалы, Көкжидек, Шоколадты Орео, Қызыл бұршақ-матча, Қара қантты тапиока — барлығы 650 ₸.",
+      "Жұмсақ балмұздақ пен топпинг: Шоколадты, Құлпынай, Шабдалы, Көкжидек, Шоколадты Орео, Қызыл бұршақ-матча, Қара қантты тапиока және жаңа «Сандэ про макс» — барлығы 650 ₸.",
     ingredients: ["Кілегейлі жұмсақ балмұздақ", "Жидек/Манго топпингі немесе Oreo/Тапиока"],
     allergens: ["Сүт өнімдері", "Глютен (Oreo-да)"],
     nutrition: { calories: 310, protein: 6, fat: 11, carbs: 46 },
@@ -1185,6 +1215,8 @@ export const MENU_ITEMS: MenuItem[] = [
     preparedMinutesAgo: 0,
     isMadeToOrder: true,
     options: [
+      { label: "Шоколадты сандэ", price: 650 },
+      { label: "Сандэ про макс", price: 650 },
       { label: "Құлпынай сандэ", price: 650 },
       { label: "Шабдалы сандэ", price: 650 },
       { label: "Көкжидек сандэ", price: 650 },
@@ -1196,11 +1228,11 @@ export const MENU_ITEMS: MenuItem[] = [
   {
     id: "wedrink-snow-dessert",
     venue: "WeDrink",
-    name: "Қарлы десерт (Кофе / Шоколадты Орео)",
+    name: "Қарлы десерт (Кофе / Шоколадты Орео / Манго)",
     category: "WeDrink Балмұздақ & Сандэ",
     price: 650,
     weight: "0.4 л",
-    description: "Ұсақталған мұз бен балмұздақтан жасалған салқын десерт: Кофе немесе Шоколадты Орео — 650 ₸.",
+    description: "Ұсақталған мұз бен балмұздақтан жасалған салқын десерт: Кофе немесе Шоколадты Орео — 650 ₸, Манго — 800 ₸.",
     ingredients: ["Кілегейлі жұмсақ балмұздақ", "Ұсақталған мұз", "Кофе / шоколад, Oreo"],
     allergens: ["Сүт өнімдері", "Глютен (Oreo-да)"],
     nutrition: { calories: 330, protein: 5, fat: 12, carbs: 50 },
@@ -1213,6 +1245,7 @@ export const MENU_ITEMS: MenuItem[] = [
     options: [
       { label: "Кофе қарлы десерт", price: 650 },
       { label: "Шоколадты Орео қарлы десерт", price: 650 },
+      { label: "Манго-қарлы десерт", price: 800 },
     ],
   },
   {
@@ -1243,9 +1276,9 @@ export const MENU_ITEMS: MenuItem[] = [
     venue: "WeDrink",
     name: "Лимонад & Лимонды шай",
     category: "WeDrink Жеміс шайлары & Шырындар",
-    price: 600,
+    price: 400,
     weight: "0.5 л",
-    description: "Мұздай лимонад, Лимонды қара шай және Мұздай пассифлора шайы — 600 ₸.",
+    description: "Мұздай лимонад — 400 ₸, Лимонды қара шай және Мұздай маракуйя шайы — 600 ₸.",
     ingredients: ["Шай негізі", "Лимон, жалбыз, мұз", "Маракуйя"],
     allergens: [],
     nutrition: { calories: 130, protein: 0, fat: 0, carbs: 32 },
@@ -1256,9 +1289,9 @@ export const MENU_ITEMS: MenuItem[] = [
     preparedMinutesAgo: 0,
     isMadeToOrder: true,
     options: [
-      { label: "Мұздай лимонад", price: 600 },
+      { label: "Мұздай лимонад", price: 400 },
       { label: "Лимонды қара шай", price: 600 },
-      { label: "Мұздай пассифлора шайы", price: 600 },
+      { label: "Мұздай маракуйя шайы", price: 600 },
     ],
   },
   {
@@ -1269,7 +1302,7 @@ export const MENU_ITEMS: MenuItem[] = [
     price: 650,
     weight: "0.5 л",
     description:
-      "Жеміс кесектері бар шайлар: Көкжидек — 650 ₸, Алты жүзім — 700 ₸, Жүзім-лимон және Таңқурай-апельсин — 800 ₸, Супер жеміс шайы — 1 100 ₸.",
+      "Жеміс кесектері бар шайлар: Көкжидек — 650 ₸, Алты жүзім — 700 ₸, Жүзім-лимон және Таңқурай-апельсин — 800 ₸, Супер жеміс шайы — 1 200 ₸.",
     ingredients: ["Көк/жасыл шай", "Жеміс пюресі", "Жидек кесектері"],
     allergens: [],
     nutrition: { calories: 150, protein: 0, fat: 0, carbs: 37 },
@@ -1284,7 +1317,7 @@ export const MENU_ITEMS: MenuItem[] = [
       { label: "Алты жүзім шайы", price: 700 },
       { label: "Жүзім-лимон шайы", price: 800 },
       { label: "Таңқурай-апельсин шайы", price: 800 },
-      { label: "Супер жеміс шайы", price: 1100 },
+      { label: "Супер жеміс шайы", price: 1200 },
     ],
   },
   {
@@ -1292,9 +1325,9 @@ export const MENU_ITEMS: MenuItem[] = [
     venue: "WeDrink",
     name: "Жеміс коктейльдері (Қос маракуйя / Манго-грейпфрут)",
     category: "WeDrink Жеміс шайлары & Шырындар",
-    price: 650,
+    price: 750,
     weight: "0.5 л",
-    description: "Тропикалық коктейльдер: Қос дәмді маракуйя — 650 ₸, Манго-грейпфрут — 800 ₸.",
+    description: "Тропикалық коктейльдер: Қос дәмді маракуйя — 750 ₸, Манго-грейпфрут — 800 ₸.",
     ingredients: ["Шай негізі", "Маракуйя / манго / грейпфрут", "Мұз"],
     allergens: [],
     nutrition: { calories: 170, protein: 1, fat: 0, carbs: 41 },
@@ -1305,31 +1338,30 @@ export const MENU_ITEMS: MenuItem[] = [
     preparedMinutesAgo: 0,
     isMadeToOrder: true,
     options: [
-      { label: "Қос дәмді маракуйя коктейлі", price: 650 },
+      { label: "Қос дәмді маракуйя коктейлі", price: 750 },
       { label: "Манго-грейпфрут коктейлі", price: 800 },
     ],
   },
   {
     id: "wedrink-juice",
     venue: "WeDrink",
-    name: "Шырындар (Апельсин / Қышқыл өрік)",
+    name: "Апельсин шырындары",
     category: "WeDrink Жеміс шайлары & Шырындар",
     price: 500,
     weight: "0.5 л",
-    description: "Қышқыл өрік шырыны және Қуатты апельсин шырыны — 500 ₸, Жаңа апельсин миксі — 900 ₸.",
-    ingredients: ["Жаңа апельсин / алма", "Қышқыл өрік", "Мұз"],
+    description: "Қуатты апельсин шырыны — 500 ₸, Жаңа апельсин миксі — 1 200 ₸.",
+    ingredients: ["Жаңа апельсин / алма", "Мұз"],
     allergens: [],
     nutrition: { calories: 160, protein: 1, fat: 0, carbs: 39 },
     prepMinutes: 2,
     image: VENUE_WEDRINK_MENU_IMAGE,
-    visualKeywords: ["orange juice", "sour plum juice", "dark juice", "fresh orange"],
+    visualKeywords: ["orange juice", "fresh orange", "orange drink cup"],
     shelfLifeMinutes: 30,
     preparedMinutesAgo: 0,
     isMadeToOrder: true,
     options: [
-      { label: "Қышқыл өрік шырыны", price: 500 },
       { label: "Қуатты апельсин шырыны", price: 500 },
-      { label: "Жаңа апельсин миксі", price: 900 },
+      { label: "Жаңа апельсин миксі", price: 1200 },
     ],
   },
 ];
