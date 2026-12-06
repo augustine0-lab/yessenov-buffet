@@ -635,7 +635,7 @@ export default function App() {
               className="h-7 w-auto object-contain"
             />
             <span aria-hidden="true">·</span>
-            <span>{t("32-ші шағын аудан, 1, Ақтау · 2-қабат: CANTEEN · URBO · YoGood")}</span>
+            <span>{t("32-ші шағын аудан, 1, Ақтау · 2-қабат: CANTEEN · URBO · YoGood · 3-қабат: WeDrink")}</span>
           </div>
           <div className="flex flex-wrap items-center justify-center gap-x-6 gap-y-2">
             <a

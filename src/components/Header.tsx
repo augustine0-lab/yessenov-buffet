@@ -14,7 +14,7 @@ export function Header({ cartCount, onOpenCart }: HeaderProps) {
         {/* Zone 1: Official Yessenov University Brand Logo + Floor Context */}
         <a
           href="#top"
-          aria-label={t("Yessenov University — 2-қабат: CANTEEN, URBO coffee, YoGood")}
+          aria-label={t("Yessenov University — 2-қабат: CANTEEN, URBO coffee, YoGood · 3-қабат: WeDrink")}
           className="flex items-center gap-3 shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#6B1D2F] rounded"
         >
           <img
@@ -24,7 +24,7 @@ export function Header({ cartCount, onOpenCart }: HeaderProps) {
           />
           <span className="hidden sm:inline-block h-5 w-px bg-stone-200" aria-hidden="true" />
           <span className="hidden sm:inline-block text-xs font-semibold text-[#6B1D2F] tracking-tight whitespace-nowrap">
-            {t("2-қабат · URBO · CANTEEN · YoGood")}
+            {t("2-қабат · URBO · CANTEEN · YoGood · 3-қабат · WeDrink")}
           </span>
         </a>
 

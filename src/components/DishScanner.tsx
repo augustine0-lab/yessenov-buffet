@@ -371,7 +371,7 @@ export function DishScanner({
                       {t("ЖИ суретті талдап жатыр...")}
                     </p>
                     <p className="mt-1 text-xs text-white/75">
-                      {t("CANTEEN · URBO · YoGood мәзірімен салыстырылуда")}
+                      {t("CANTEEN · URBO · YoGood · WeDrink мәзірімен салыстырылуда")}
                     </p>
                   </div>
                 )}
@@ -443,7 +443,7 @@ export function DishScanner({
             {/* Quick Sample Photos for Instant AI Verification */}
             <div className="mt-6 pt-5 border-t border-stone-200">
               <p className="text-xs font-semibold text-stone-500 mb-3">
-                {t("Бір басумен тексеру (CANTEEN · URBO · YoGood үлгілері):")}
+                {t("Бір басумен тексеру (CANTEEN · URBO · YoGood · WeDrink үлгілері):")}
               </p>
               <div className="grid grid-cols-3 sm:grid-cols-4 gap-2.5">
                 {sampleItems.map((item) => (
@@ -494,7 +494,7 @@ export function DishScanner({
                   {t("Өнім ақпараты осы жерде көрсетіледі")}
                 </h3>
                 <p className="mt-3 text-sm text-stone-600 max-w-md mx-auto leading-relaxed">
-                  {t("Сурет жіберілгеннен кейін ЖИ өнімнің құрамын, калориясын, аллергендерін және CANTEEN, URBO немесе YoGood мәзіріндегі сәйкес бағасы мен дайындалған уақытын көрсетеді.")}
+                  {t("Сурет жіберілгеннен кейін ЖИ өнімнің құрамын, калориясын, аллергендерін және CANTEEN, URBO, YoGood немесе WeDrink мәзіріндегі сәйкес бағасы мен дайындалған уақытын көрсетеді.")}
                 </p>
                 <div className="mt-8 grid grid-cols-3 gap-4 border-t border-stone-200 pt-6 text-left">
                   <div>

@@ -88,7 +88,7 @@ export function DeliveryTracker({
               {t("Тапсырыс және сөре мәртебесі")}
             </p>
             <h2 className="font-display text-2xl sm:text-3xl lg:text-4xl font-semibold text-[#181416] tracking-tight text-balance">
-              {t("CANTEEN, URBO және YoGood тапсырысын бақылаңыз")}
+              {t("CANTEEN, URBO, YoGood және WeDrink тапсырысын бақылаңыз")}
             </h2>
           </div>
 

@@ -143,7 +143,7 @@ export function CartDrawer({
       return t("Yessenov University, 2-қабат залы");
     }
     if (serviceMode === "pickup") {
-      return t("Yessenov University, 2-қабат · CANTEEN / URBO / YoGood сөресі (Өзім аламын)");
+      return t("Yessenov University · 2-қабат: CANTEEN / URBO / YoGood сөресі, 3-қабат: WeDrink (Өзім аламын)");
     }
     return campusAddress.trim();
   }
@@ -436,7 +436,7 @@ export function CartDrawer({
 
                 {serviceMode === "pickup" && (
                   <div className="text-xs text-stone-600 bg-[#F7F5F4] border border-stone-200 rounded-lg p-3">
-                    {t("Тапсырысыңыз 2-қабаттағы CANTEEN / URBO / YoGood сөресінде дайын тұрады. Кезексіз алып кете аласыз.")}
+                    {t("Тапсырысыңыз CANTEEN / URBO / YoGood сөресінде (2-қабат) немесе WeDrink-те (3-қабат) дайын тұрады. Кезексіз алып кете аласыз.")}
                   </div>
                 )}
 

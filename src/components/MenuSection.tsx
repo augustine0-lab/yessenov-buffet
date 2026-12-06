@@ -184,7 +184,7 @@ export function MenuSection({
         <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-6 mb-8">
           <div className="max-w-2xl">
             <p className="text-xs font-semibold tracking-wide text-[#6B1D2F] mb-2">
-              {t("2-қабат: CANTEEN · URBO coffee · YoGood")}
+              {t("2-қабат: CANTEEN · URBO coffee · YoGood · 3-қабат: WeDrink")}
             </p>
             <h2 className="font-display text-2xl sm:text-3xl lg:text-4xl font-semibold text-[#181416] tracking-tight text-balance">
               {t("Тиімді бағадағы пісірмелер, кофе және балмұздақ мәзірі")}
@@ -360,7 +360,7 @@ export function MenuSection({
                 />
               </div>
               <div className="p-3.5 pb-2">
-                <p className="text-xs font-semibold text-[#6B1D2F]">WeDrink</p>
+                <p className="text-xs font-semibold text-[#6B1D2F]">WeDrink · {t("3-қабат")}</p>
                 <p className="text-sm font-semibold text-[#181416] mt-0.5">
                   {t("Сүтті шай, Сандэ & Жеміс шайы")}
                 </p>
