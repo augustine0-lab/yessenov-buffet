@@ -6,25 +6,37 @@ import crypto from "crypto";
 import { fileURLToPath } from "url";
 import { GoogleGenAI, ThinkingLevel, Type } from "@google/genai";
 import {
+  ALLERGEN_FILTER_RULES,
   CATEGORIES,
   DELIVERY_STEPS,
   FREE_DELIVERY_THRESHOLD,
   MENU_ITEMS,
   STANDARD_DELIVERY_FEE,
+  STUDENT_COMBOS,
+  calculateComboSavings,
+  getDefaultMenuOption,
   getEffectiveDishPrice,
 } from "./src/data/menu.ts";
 import { LOYALTY_EARN_RATE, LOYALTY_MAX_SHARE } from "./src/data/menu.ts";
+import { isValidBreakSlot } from "./src/data/hours.ts";
 import type {
+  AllergenKey,
+  BoardOrderEntry,
   PromoCode,
   Review,
   DeliveryStatus,
   DiningSeat,
   DishAnalysisResult,
   FreshBatchAlert,
+  MealGoal,
+  MealPlanItem,
+  MealPlanResponse,
+  MealPlanSuggestion,
   MenuItem,
   Order,
   OrderItem,
   ServiceMode,
+  VenueName,
 } from "./src/data/menu.ts";
 
 dotenv.config({ path: [".env.local", ".env"] });
@@ -371,8 +383,9 @@ function resetSeatToFree(seat: DiningSeat) {
   seat.sensorState = "empty";
 }
 
-function sweepExpiredSeats() {
+function sweepExpiredSeats(): boolean {
   const now = Date.now();
+  let changed = false;
   for (const seat of seatsStore.values()) {
     if (seat.status === "free") continue;
     const expired = seat.expiresAt && new Date(seat.expiresAt).getTime() <= now;
@@ -383,12 +396,13 @@ function sweepExpiredSeats() {
 
     if (expired || departedTimeout) {
       resetSeatToFree(seat);
+      changed = true;
     }
   }
+  return changed;
 }
 
 seedSeats();
-setInterval(sweepExpiredSeats, 1000);
 
 // ---------- Reviews, promo codes, loyalty points ----------
 const reviewsStore: Review[] = [];
@@ -506,6 +520,7 @@ function advanceOrderStatus(order: Order): Order {
 
   order.status = nextStatus;
   order.estimatedMinutes = etaByStatus[nextStatus];
+  order.updatedAt = new Date().toISOString();
   if (nextStatus === "delivered" && order.pointsEarned === undefined) {
     const earned = Math.floor(order.total * LOYALTY_EARN_RATE);
     order.pointsEarned = earned;
@@ -523,6 +538,77 @@ function advanceOrderStatus(order: Order): Order {
   return order;
 }
 
+// ---------- Real-time SSE & Pickup Board Helpers ----------
+const sseClients = new Set<express.Response>();
+
+function broadcastEvent(event: string, data: unknown) {
+  if (sseClients.size === 0) return;
+  const payload = `event: ${event}\ndata: ${JSON.stringify(data)}\n\n`;
+  for (const client of Array.from(sseClients)) {
+    try {
+      client.write(payload);
+    } catch {
+      sseClients.delete(client);
+    }
+  }
+}
+
+const sseHeartbeatTimer = setInterval(() => {
+  if (sseClients.size === 0) return;
+  for (const client of Array.from(sseClients)) {
+    try {
+      client.write(": ping\n\n");
+    } catch {
+      sseClients.delete(client);
+    }
+  }
+}, 25000);
+sseHeartbeatTimer.unref();
+
+function getOrderVenues(order: Order): VenueName[] {
+  const seen = new Set<VenueName>();
+  for (const item of order.items) {
+    const menu = menuStore.get(item.dishId);
+    if (menu) seen.add(menu.venue);
+  }
+  return seen.size > 0 ? Array.from(seen) : ["CANTEEN"];
+}
+
+function toBoardOrder(order: Order): BoardOrderEntry {
+  return {
+    id: order.id,
+    status: order.status as Exclude<DeliveryStatus, "delivered">,
+    serviceMode: order.serviceMode,
+    ...(order.pickupSlot ? { pickupSlot: order.pickupSlot } : {}),
+    venues: getOrderVenues(order),
+    updatedAt: order.updatedAt || order.createdAt,
+  };
+}
+
+function broadcastSeats(reason: string) {
+  broadcastEvent("seats", { reason, seats: Array.from(seatsStore.values()) });
+}
+
+function broadcastMenu(reason: string, alert?: FreshBatchAlert) {
+  broadcastEvent("menu", { reason, ...(alert ? { alert } : {}) });
+}
+
+function broadcastOrder(order: Order) {
+  broadcastEvent("order", {
+    id: order.id,
+    status: order.status,
+    serviceMode: order.serviceMode,
+    ...(order.pickupSlot ? { pickupSlot: order.pickupSlot } : {}),
+    venues: getOrderVenues(order),
+    updatedAt: order.updatedAt || order.createdAt,
+  });
+}
+
+setInterval(() => {
+  if (sweepExpiredSeats()) {
+    broadcastSeats("expire");
+  }
+}, 1000).unref();
 
 // ---------- Persistence (JSON file) ----------
 // Menu edits, orders and announcements survive server restarts.
@@ -606,11 +692,23 @@ function loadStore() {
 }
 
 loadStore();
+function closeAllSseClients() {
+  for (const client of sseClients) {
+    try {
+      client.end();
+    } catch {
+      // ignore
+    }
+  }
+  sseClients.clear();
+}
 process.on("SIGINT", () => {
+  closeAllSseClients();
   saveStoreNow();
   process.exit(0);
 });
 process.on("SIGTERM", () => {
+  closeAllSseClients();
   saveStoreNow();
   process.exit(0);
 });
@@ -645,6 +743,49 @@ function requireAdmin(
 async function startServer() {
   const app = express();
   app.use(express.json({ limit: "12mb" }));
+
+  // Real-time Server-Sent Events stream (strictly without customer PII)
+  app.get("/api/events", (req, res) => {
+    res.setHeader("Content-Type", "text/event-stream; charset=utf-8");
+    res.setHeader("Cache-Control", "no-cache, no-transform");
+    res.setHeader("Connection", "keep-alive");
+    res.setHeader("X-Accel-Buffering", "no");
+    res.flushHeaders?.();
+
+    sseClients.add(res);
+    try {
+      res.write(`event: connected\ndata: ${JSON.stringify({ ok: true })}\n\n`);
+    } catch {
+      sseClients.delete(res);
+    }
+
+    const cleanup = () => {
+      sseClients.delete(res);
+    };
+    req.on("close", cleanup);
+    res.on("close", cleanup);
+  });
+
+  // Public pickup display board (zero PII: only order IDs, statuses, venues, break slot, free seats)
+  app.get("/api/board", (_req, res) => {
+    sweepExpiredSeats();
+    const orders = Array.from(ordersStore.values())
+      .filter((o) => o.status !== "delivered")
+      .sort(
+        (a, b) =>
+          new Date(b.updatedAt || b.createdAt).getTime() -
+          new Date(a.updatedAt || a.createdAt).getTime()
+      )
+      .map(toBoardOrder);
+    const allSeats = Array.from(seatsStore.values());
+    const freeSeats = allSeats.filter((s) => s.status === "free").length;
+    res.json({
+      orders,
+      freshAlerts: freshAlerts.slice(0, 3),
+      freeSeats,
+      totalSeats: allSeats.length,
+    });
+  });
 
   // Menu & Freshness Endpoints
   app.get("/api/menu", (_req, res) => {
@@ -696,6 +837,7 @@ async function startServer() {
       freshAlerts.length = 10;
     }
     scheduleSave();
+    broadcastMenu("fresh-batch", newAlert);
 
     res.status(201).json({ item, alert: newAlert });
   });
@@ -768,6 +910,7 @@ async function startServer() {
     seat.leavingReleaseAt = null;
     seat.sensorState = "seated";
 
+    broadcastSeats("book");
     res.status(201).json({ seat });
   });
 
@@ -787,6 +930,7 @@ async function startServer() {
     const immediate = Boolean(req.body?.immediate);
     if (immediate) {
       resetSeatToFree(seat);
+      broadcastSeats("leave");
       res.json({ seat });
       return;
     }
@@ -794,6 +938,7 @@ async function startServer() {
     seat.status = "leaving";
     seat.sensorState = "departed";
     seat.leavingReleaseAt = new Date(Date.now() + 10 * 1000).toISOString();
+    broadcastSeats("leaving");
     res.json({ seat });
   });
 
@@ -808,6 +953,7 @@ async function startServer() {
       seat.status = "occupied";
       seat.sensorState = "seated";
       seat.leavingReleaseAt = null;
+      broadcastSeats("stay");
     }
     res.json({ seat });
   });
@@ -1173,6 +1319,7 @@ ${JSON.stringify(menuCatalogSummary, null, 2)}
       serviceMode,
       paymentMethod,
       comment,
+      pickupSlot,
       items,
       promoCode,
       usePoints,
@@ -1190,6 +1337,25 @@ ${JSON.stringify(menuCatalogSummary, null, 2)}
         error: "Аты-жөніңізді, телефон нөміріңізді және орын/жеткізу орнын толық енгізіңіз.",
       });
       return;
+    }
+
+    if (
+      pickupSlot !== undefined &&
+      pickupSlot !== null &&
+      typeof pickupSlot !== "string"
+    ) {
+      res.status(400).json({ error: "Үзіліс уақыты қате таңдалды." });
+      return;
+    }
+    const rawPickupSlot =
+      typeof pickupSlot === "string" ? pickupSlot.trim() : "";
+    let resolvedPickupSlot: string | undefined;
+    if (rawPickupSlot && rawPickupSlot.toLowerCase() !== "asap") {
+      if (!isValidBreakSlot(rawPickupSlot)) {
+        res.status(400).json({ error: "Үзіліс уақыты қате таңдалды." });
+        return;
+      }
+      resolvedPickupSlot = rawPickupSlot;
     }
 
     if (!Array.isArray(items) || items.length === 0) {
@@ -1290,6 +1456,11 @@ ${JSON.stringify(menuCatalogSummary, null, 2)}
       isDineInOrPickup || subtotal >= FREE_DELIVERY_THRESHOLD
         ? 0
         : STANDARD_DELIVERY_FEE;
+
+    const { discount: comboDiscount, appliedCombos } =
+      calculateComboSavings(validatedItems);
+    const afterCombo = Math.max(0, subtotal - comboDiscount);
+
     // Promo code
     let discount = 0;
     let appliedPromo: string | undefined;
@@ -1305,7 +1476,7 @@ ${JSON.stringify(menuCatalogSummary, null, 2)}
         });
         return;
       }
-      discount = calcPromoDiscount(promo, subtotal);
+      discount = Math.min(afterCombo, calcPromoDiscount(promo, subtotal));
       appliedPromo = promo.code;
     }
 
@@ -1316,12 +1487,15 @@ ${JSON.stringify(menuCatalogSummary, null, 2)}
       const balance = loyaltyStore.get(loyaltyKey) ?? 0;
       pointsUsed = Math.max(
         0,
-        Math.min(balance, Math.floor((subtotal - discount) * LOYALTY_MAX_SHARE))
+        Math.min(
+          balance,
+          Math.floor((afterCombo - discount) * LOYALTY_MAX_SHARE)
+        )
       );
       if (pointsUsed > 0) loyaltyStore.set(loyaltyKey, balance - pointsUsed);
     }
 
-    const total = subtotal - discount - pointsUsed + deliveryFee;
+    const total = Math.max(0, afterCombo - discount - pointsUsed) + deliveryFee;
     const id = `YU-${orderCounter++}`;
     const now = new Date();
 
@@ -1340,10 +1514,12 @@ ${JSON.stringify(menuCatalogSummary, null, 2)}
       serviceMode: validServiceMode,
       paymentMethod: validPayment,
       comment: typeof comment === "string" ? comment.trim().slice(0, 300) : "",
+      ...(resolvedPickupSlot ? { pickupSlot: resolvedPickupSlot } : {}),
       items: validatedItems,
       subtotal,
       deliveryFee,
       total,
+      ...(comboDiscount > 0 ? { comboDiscount, appliedCombos } : {}),
       discount,
       promoCode: appliedPromo,
       pointsUsed,
@@ -1354,11 +1530,14 @@ ${JSON.stringify(menuCatalogSummary, null, 2)}
       courierPhone: "+7 (7292) 78-87-88",
       estimatedMinutes: isDineInOrPickup ? 6 : 15,
       createdAt: now.toISOString(),
+      updatedAt: now.toISOString(),
       timeline: [
         {
           status: "received",
           timestamp: formatTime(now),
-          note: "Тапсырыс қабылданды, 2-қабат сөресіне берілді",
+          note: resolvedPickupSlot
+            ? `Тапсырыс қабылданды (${resolvedPickupSlot} үзілісіне дайындалады)`
+            : "Тапсырыс қабылданды, 2-қабат сөресіне берілді",
         },
       ],
     };
@@ -1375,12 +1554,15 @@ ${JSON.stringify(menuCatalogSummary, null, 2)}
 
     ordersStore.set(id, newOrder);
     scheduleSave();
+    broadcastOrder(newOrder);
+    broadcastMenu("stock");
 
     setTimeout(() => {
       const existing = ordersStore.get(id);
       if (existing && existing.status === "received") {
         advanceOrderStatus(existing);
         scheduleSave();
+        broadcastOrder(existing);
       }
     }, 6000);
 
@@ -1394,9 +1576,597 @@ ${JSON.stringify(menuCatalogSummary, null, 2)}
       res.status(404).json({ error: "Тапсырыс табылмады." });
       return;
     }
+    const prevStatus = order.status;
     advanceOrderStatus(order);
     scheduleSave();
+    if (order.status !== prevStatus) {
+      broadcastOrder(order);
+    }
     res.json({ order: publicOrder(order) });
+  });
+
+  // -------- AI / Smart Meal Planner (Budget + Nutrition) --------
+  app.post("/api/meal-planner", async (req, res) => {
+    const {
+      budget,
+      goal,
+      excludeAllergens,
+      venue,
+      maxCalories,
+      note,
+      lang,
+    } = req.body ?? {};
+
+    const numericBudget = Number(budget);
+    if (!Number.isFinite(numericBudget) || numericBudget < 250 || numericBudget > 20000) {
+      res.status(400).json({
+        error: "Бюджет 250–20 000 ₸ аралығында болуы керек.",
+      });
+      return;
+    }
+
+    const validGoals: MealGoal[] = [
+      "filling",
+      "protein",
+      "light",
+      "coffee_break",
+      "sweet",
+    ];
+    const validGoal: MealGoal = validGoals.includes(goal) ? goal : "filling";
+    const uiLang: "kk" | "ru" = lang === "ru" ? "ru" : "kk";
+    const excludeKeys: AllergenKey[] = Array.isArray(excludeAllergens)
+      ? excludeAllergens.filter((k): k is AllergenKey =>
+          ALLERGEN_FILTER_RULES.some((r) => r.key === k)
+        )
+      : [];
+    const venueFilter =
+      venue === "CANTEEN" || venue === "URBO coffee" || venue === "YoGood"
+        ? (venue as VenueName)
+        : null;
+    const calorieCap =
+      maxCalories !== undefined &&
+      maxCalories !== null &&
+      maxCalories !== "" &&
+      Number.isFinite(Number(maxCalories)) &&
+      Number(maxCalories) > 0
+        ? Math.round(Number(maxCalories))
+        : null;
+    const noteText = typeof note === "string" ? note.trim().toLowerCase() : "";
+
+    const nowMs = Date.now();
+    const availableItems = Array.from(menuStore.values()).filter((item) => {
+      if (item.available === false) return false;
+      if (
+        !item.isMadeToOrder &&
+        typeof item.stockCount === "number" &&
+        item.stockCount <= 0
+      ) {
+        return false;
+      }
+      if (venueFilter && item.venue !== venueFilter) return false;
+      for (const key of excludeKeys) {
+        const rule = ALLERGEN_FILTER_RULES.find((r) => r.key === key);
+        if (rule && item.allergens.some((a) => rule.pattern.test(a))) {
+          return false;
+        }
+      }
+      return true;
+    });
+
+    if (availableItems.length === 0) {
+      res.json({ source: "smart", suggestions: [] } satisfies MealPlanResponse);
+      return;
+    }
+
+    const availableById = new Map(availableItems.map((i) => [i.id, i]));
+
+    function buildSuggestion(
+      id: string,
+      title: string,
+      rationale: string,
+      rawItems: Array<{ dishId: string; optionLabel?: string; quantity: number }>
+    ): MealPlanSuggestion | null {
+      if (!Array.isArray(rawItems) || rawItems.length === 0) return null;
+      const mergedQty = new Map<string, number>();
+      const planItems: MealPlanItem[] = [];
+      let basePrice = 0;
+      const nutrition = { calories: 0, protein: 0, fat: 0, carbs: 0 };
+
+      for (const raw of rawItems) {
+        const dish = availableById.get(raw.dishId);
+        const qty = Number(raw.quantity) || 1;
+        if (!dish || !Number.isInteger(qty) || qty < 1 || qty > 5) return null;
+
+        const nextDishTotal = (mergedQty.get(dish.id) ?? 0) + qty;
+        if (
+          !dish.isMadeToOrder &&
+          typeof dish.stockCount === "number" &&
+          nextDishTotal > dish.stockCount
+        ) {
+          return null;
+        }
+        mergedQty.set(dish.id, nextDishTotal);
+
+        const opt =
+          (raw.optionLabel
+            ? dish.options?.find((o) => o.label === raw.optionLabel)
+            : undefined) ?? getDefaultMenuOption(dish);
+        const unitPrice = getEffectiveDishPrice(dish, nowMs, opt?.price).price;
+
+        basePrice += unitPrice * qty;
+        nutrition.calories += dish.nutrition.calories * qty;
+        nutrition.protein += dish.nutrition.protein * qty;
+        nutrition.fat += dish.nutrition.fat * qty;
+        nutrition.carbs += dish.nutrition.carbs * qty;
+
+        planItems.push({
+          dishId: dish.id,
+          name: dish.name,
+          venue: dish.venue,
+          ...(opt ? { optionLabel: opt.label } : {}),
+          price: unitPrice,
+          quantity: qty,
+          image: dish.image,
+          calories: dish.nutrition.calories,
+        });
+      }
+
+      const { discount: comboDiscount, appliedCombos } =
+        calculateComboSavings(planItems);
+      const totalPrice = Math.max(0, basePrice - comboDiscount);
+      if (totalPrice > numericBudget) return null;
+      if (calorieCap !== null && nutrition.calories > calorieCap) return null;
+
+      return {
+        id,
+        title,
+        rationale,
+        items: planItems,
+        basePrice,
+        comboDiscount,
+        totalPrice,
+        nutrition,
+        appliedCombos,
+      };
+    }
+
+    function isDrinkItem(item: MenuItem): boolean {
+      return (
+        item.id === "canteen-cold-drinks" ||
+        item.id === "canteen-askhana-americano" ||
+        item.category.includes("Кофе") ||
+        item.category.includes("шай") ||
+        item.category.includes("Смузи")
+      );
+    }
+
+    function isSweetItem(item: MenuItem): boolean {
+      return (
+        item.venue === "YoGood" ||
+        item.id === "canteen-croissant" ||
+        item.id === "canteen-snacks" ||
+        item.category.includes("Милкшейк")
+      );
+    }
+
+    function isCoffeeBreakItem(item: MenuItem): boolean {
+      return (
+        item.venue === "URBO coffee" ||
+        item.id === "canteen-askhana-americano" ||
+        item.id === "canteen-croissant" ||
+        item.category.includes("шай")
+      );
+    }
+
+    function scoreDish(item: MenuItem, price: number): number {
+      let score = 0;
+      const n = item.nutrition;
+      if (validGoal === "filling") {
+        score = n.calories * 0.55 + n.protein * 9 + (isDrinkItem(item) ? 10 : 65);
+      } else if (validGoal === "protein") {
+        score = n.protein * 26 - n.carbs * 0.4 + (n.calories <= 600 ? 30 : 0);
+      } else if (validGoal === "light") {
+        score = n.protein * 8 - n.calories * 0.3 + (n.calories <= 350 ? 60 : 0);
+      } else if (validGoal === "coffee_break") {
+        score =
+          (isCoffeeBreakItem(item) ? 140 : 20) +
+          (item.id === "canteen-croissant" || item.id === "canteen-samsa" ? 50 : 0);
+      } else if (validGoal === "sweet") {
+        score = (isSweetItem(item) ? 150 : 10) + n.protein * 4;
+      }
+
+      if (noteText) {
+        const hay = `${item.name} ${item.description} ${item.venue}`.toLowerCase();
+        for (const word of noteText.split(/\s+/)) {
+          if (word.length >= 3 && hay.includes(word)) score += 90;
+        }
+      }
+      score -= price * 0.02;
+      return score;
+    }
+
+    function scorePlan(plan: MealPlanSuggestion): number {
+      let s = 0;
+      const n = plan.nutrition;
+      if (validGoal === "filling") {
+        s = n.calories * 0.45 + n.protein * 8;
+      } else if (validGoal === "protein") {
+        s = n.protein * 28 - n.fat * 1.5;
+      } else if (validGoal === "light") {
+        s = 400 - n.calories * 0.45 + n.protein * 10;
+      } else if (validGoal === "coffee_break") {
+        s = plan.items.reduce((acc, it) => {
+          const item = availableById.get(it.dishId);
+          return acc + (item && isCoffeeBreakItem(item) ? 120 : 20);
+        }, 0);
+      } else if (validGoal === "sweet") {
+        s = plan.items.reduce((acc, it) => {
+          const item = availableById.get(it.dishId);
+          return acc + (item && isSweetItem(item) ? 120 : 10);
+        }, 0);
+      }
+
+      const venuesCount = new Set(plan.items.map((i) => i.venue)).size;
+      const hasDrink = plan.items.some((i) => {
+        const item = availableById.get(i.dishId);
+        return item ? isDrinkItem(item) : false;
+      });
+      const hasFood = plan.items.some((i) => {
+        const item = availableById.get(i.dishId);
+        return item ? !isDrinkItem(item) : false;
+      });
+      if (hasDrink && hasFood) s += 95;
+      if (venuesCount > 1) s += 35;
+      s += plan.comboDiscount * 0.8;
+      s += (plan.totalPrice / Math.max(numericBudget, 1)) * 45;
+      if (noteText) {
+        const hay = plan.items
+          .map((i) => availableById.get(i.dishId))
+          .filter(Boolean)
+          .map((d) => `${d!.name} ${d!.description} ${d!.venue}`)
+          .join(" ")
+          .toLowerCase();
+        for (const word of noteText.split(/\s+/)) {
+          if (word.length >= 3 && hay.includes(word)) s += 110;
+        }
+      }
+      return s;
+    }
+
+    function generateSmartMealPlans(): MealPlanSuggestion[] {
+      const candidates: MealPlanSuggestion[] = [];
+      const seenSigs = new Set<string>();
+
+      const pushCandidate = (plan: MealPlanSuggestion | null) => {
+        if (!plan) return;
+        const sig = plan.items
+          .map((i) => `${i.dishId}:${i.optionLabel ?? ""}:${i.quantity}`)
+          .sort()
+          .join("|");
+        if (seenSigs.has(sig)) return;
+        seenSigs.add(sig);
+        candidates.push(plan);
+      };
+
+      const comboRuNames: Record<string, string> = {
+        "combo-morning": "Комбо «Утренняя бодрость»",
+        "combo-break": "Комбо «Большая перемена»",
+        "combo-budget": "Комбо «Студенческий эконом»",
+        "combo-sweet": "Комбо «Сладкий перерыв»",
+      };
+
+      // 1. Check built-in Student Combos first
+      for (const combo of STUDENT_COMBOS) {
+        const title =
+          uiLang === "ru"
+            ? comboRuNames[combo.id] || combo.name
+            : `Комбо «${combo.name}»`;
+        const rationale =
+          uiLang === "ru"
+            ? `Готовое студенческое комбо со скидкой −${combo.discount} ₸.`
+            : `Дайын студенттік комбо (−${combo.discount} ₸ үнемдеу).`;
+        pushCandidate(
+          buildSuggestion(`plan-${combo.id}`, title, rationale, combo.items)
+        );
+      }
+
+      // 2. Pick top food & drink options for combination search
+      type DishPick = {
+        item: MenuItem;
+        optionLabel?: string;
+        price: number;
+        score: number;
+        isDrink: boolean;
+      };
+      const picks: DishPick[] = [];
+      for (const item of availableItems) {
+        const opts =
+          item.options && item.options.length > 0
+            ? [
+                getDefaultMenuOption(item)!,
+                [...item.options].sort((a, b) => a.price - b.price)[0],
+              ].filter(
+                (v, i, arr) =>
+                  v && arr.findIndex((x) => x.label === v.label) === i
+              )
+            : [undefined];
+
+        for (const opt of opts) {
+          const price = getEffectiveDishPrice(item, nowMs, opt?.price).price;
+          if (price > numericBudget) continue;
+          if (calorieCap !== null && item.nutrition.calories > calorieCap) {
+            continue;
+          }
+          picks.push({
+            item,
+            optionLabel: opt?.label,
+            price,
+            score: scoreDish(item, price),
+            isDrink: isDrinkItem(item),
+          });
+        }
+      }
+
+      const topFoods = picks
+        .filter((p) => !p.isDrink)
+        .sort((a, b) => b.score - a.score)
+        .slice(0, 10);
+      const topDrinks = picks
+        .filter((p) => p.isDrink)
+        .sort((a, b) => b.score - a.score)
+        .slice(0, 10);
+      const topAll = [...picks].sort((a, b) => b.score - a.score).slice(0, 10);
+
+      let counter = 1;
+      const makeSummaryRationale = (
+        hasCombo: boolean,
+        itemsCount: number
+      ): string => {
+        if (uiLang === "ru") {
+          return hasCombo
+            ? `Набор из ${itemsCount} поз. с автоматической комбо-скидкой под ваш запрос.`
+            : `Сбалансированный набор из ${itemsCount} поз. в пределах бюджета ${numericBudget.toLocaleString("ru-RU")} ₸.`;
+        }
+        return hasCombo
+          ? `Комбо-жеңілдігі бар ${itemsCount} өнімнен тұратын тиімді жиынтық.`
+          : `${numericBudget.toLocaleString("ru-RU")} ₸ бюджетіне сай ${itemsCount} өнімдік теңгерімді таңдау.`;
+      };
+
+      const pairTitle = (idx: number) => {
+        if (uiLang === "ru") {
+          return idx === 1
+            ? "Оптимальный набор по бюджету"
+            : `Вариант #${idx} на перерыв`;
+        }
+        return idx === 1
+          ? "Бюджетке сай оңтайлы жиынтық"
+          : `Үзіліске #${idx}-нұсқа`;
+      };
+
+      // Food + Drink pairs
+      for (const f of topFoods) {
+        for (const d of topDrinks) {
+          if (f.item.id === d.item.id) continue;
+          const comboCheck = calculateComboSavings([
+            { dishId: f.item.id, quantity: 1 },
+            { dishId: d.item.id, quantity: 1 },
+          ]);
+          const plan = buildSuggestion(
+            `smart-${counter++}`,
+            pairTitle(counter),
+            makeSummaryRationale(comboCheck.discount > 0, 2),
+            [
+              {
+                dishId: f.item.id,
+                ...(f.optionLabel ? { optionLabel: f.optionLabel } : {}),
+                quantity: 1,
+              },
+              {
+                dishId: d.item.id,
+                ...(d.optionLabel ? { optionLabel: d.optionLabel } : {}),
+                quantity: 1,
+              },
+            ]
+          );
+          pushCandidate(plan);
+        }
+      }
+
+      // Single item fallback (e.g. tight budget 300-600 ₸)
+      for (const p of topAll.slice(0, 5)) {
+        const title =
+          uiLang === "ru"
+            ? "Лёгкий перекус в бюджет"
+            : "Бюджетке шақ жеңіл таңдау";
+        const rationale =
+          uiLang === "ru"
+            ? "Оптимальная позиция по вашим параметрам и бюджету."
+            : "Талаптарыңыз бен бюджетке сай ең тиімді өнім.";
+        pushCandidate(
+          buildSuggestion(`single-${counter++}`, title, rationale, [
+            {
+              dishId: p.item.id,
+              ...(p.optionLabel ? { optionLabel: p.optionLabel } : {}),
+              quantity: 1,
+            },
+          ])
+        );
+      }
+
+      // Triple combos if budget allows
+      if (numericBudget >= 1400 && topFoods.length >= 2 && topDrinks.length >= 1) {
+        for (let i = 0; i < Math.min(3, topFoods.length); i++) {
+          for (let j = i + 1; j < Math.min(4, topFoods.length); j++) {
+            const f1 = topFoods[i];
+            const f2 = topFoods[j];
+            const d = topDrinks[0];
+            if (f1.item.id === f2.item.id) continue;
+            const title =
+              uiLang === "ru"
+                ? "Сытный сет на большую перемену"
+                : "Үлкен үзіліске толық сет";
+            const rationale =
+              uiLang === "ru"
+                ? "Два блюда и напиток в рамках заданного бюджета."
+                : "Көрсетілген бюджет аясында екі тағам мен сусын.";
+            pushCandidate(
+              buildSuggestion(`triple-${counter++}`, title, rationale, [
+                {
+                  dishId: f1.item.id,
+                  ...(f1.optionLabel ? { optionLabel: f1.optionLabel } : {}),
+                  quantity: 1,
+                },
+                {
+                  dishId: f2.item.id,
+                  ...(f2.optionLabel ? { optionLabel: f2.optionLabel } : {}),
+                  quantity: 1,
+                },
+                {
+                  dishId: d.item.id,
+                  ...(d.optionLabel ? { optionLabel: d.optionLabel } : {}),
+                  quantity: 1,
+                },
+              ])
+            );
+          }
+        }
+      }
+
+      candidates.sort((a, b) => scorePlan(b) - scorePlan(a));
+
+      // Prefer 3 distinct sets that don't repeat the exact same dishId set
+      const chosen: MealPlanSuggestion[] = [];
+      const dishSets = new Set<string>();
+      for (const cand of candidates) {
+        const key = cand.items
+          .map((i) => i.dishId)
+          .sort()
+          .join("+");
+        if (dishSets.has(key)) continue;
+        dishSets.add(key);
+        chosen.push(cand);
+        if (chosen.length >= 3) break;
+      }
+      return chosen;
+    }
+
+    const ai = getAiClient();
+    if (ai) {
+      try {
+        const catalogSummary = availableItems.map((i) => ({
+          id: i.id,
+          venue: i.venue,
+          name: i.name,
+          price: getEffectiveDishPrice(i, nowMs).price,
+          options: i.options?.map((o) => ({
+            label: o.label,
+            price: getEffectiveDishPrice(i, nowMs, o.price).price,
+          })),
+          calories: i.nutrition.calories,
+          protein: i.nutrition.protein,
+          fat: i.nutrition.fat,
+          carbs: i.nutrition.carbs,
+        }));
+
+        const aiPrompt = `You are a student meal planner for Yessenov University 2nd floor buffet (CANTEEN, URBO coffee, YoGood).
+Select up to 3 meal plans (1-3 items each) from the catalog below.
+Constraints:
+- Max total price: ${numericBudget} KZT (combo discounts in combos: combo-morning=200, combo-break=200, combo-budget=150, combo-sweet=180 may lower total).
+- Student goal: ${validGoal}
+- Max calories: ${calorieCap ?? "no limit"}
+- Student note: ${noteText || "none"}
+- Output title and rationale strictly in ${uiLang === "ru" ? "Russian" : "Kazakh"}.
+Catalog:
+${JSON.stringify(catalogSummary)}`;
+
+        for (const model of GEMINI_MODELS) {
+          try {
+            const response = await ai.models.generateContent({
+              model,
+              contents: aiPrompt,
+              config: {
+                ...(/^gemini-(3|4)/.test(model)
+                  ? { thinkingConfig: { thinkingLevel: ThinkingLevel.LOW } }
+                  : {}),
+                responseMimeType: "application/json",
+                responseSchema: {
+                  type: Type.OBJECT,
+                  properties: {
+                    plans: {
+                      type: Type.ARRAY,
+                      items: {
+                        type: Type.OBJECT,
+                        properties: {
+                          title: { type: Type.STRING },
+                          rationale: { type: Type.STRING },
+                          items: {
+                            type: Type.ARRAY,
+                            items: {
+                              type: Type.OBJECT,
+                              properties: {
+                                dishId: { type: Type.STRING },
+                                optionLabel: { type: Type.STRING },
+                                quantity: { type: Type.INTEGER },
+                              },
+                              required: ["dishId", "quantity"],
+                            },
+                          },
+                        },
+                        required: ["title", "rationale", "items"],
+                      },
+                    },
+                  },
+                  required: ["plans"],
+                },
+              },
+            });
+
+            if (response.text) {
+              const parsed = JSON.parse(extractJsonText(response.text)) as {
+                plans?: Array<{
+                  title: string;
+                  rationale: string;
+                  items: Array<{
+                    dishId: string;
+                    optionLabel?: string;
+                    quantity: number;
+                  }>;
+                }>;
+              };
+              const validPlans = (parsed.plans ?? [])
+                .map((p, idx) =>
+                  buildSuggestion(
+                    `ai-${idx + 1}`,
+                    String(p.title || "").trim().slice(0, 80) ||
+                      (uiLang === "ru" ? "Подбор Gemini" : "Gemini таңдауы"),
+                    String(p.rationale || "").trim().slice(0, 220),
+                    p.items
+                  )
+                )
+                .filter((p): p is MealPlanSuggestion => Boolean(p))
+                .slice(0, 3);
+              if (validPlans.length > 0) {
+                res.json({
+                  source: "gemini",
+                  suggestions: validPlans,
+                } satisfies MealPlanResponse);
+                return;
+              }
+            }
+          } catch (err) {
+            if (isModelMissingError(err)) continue;
+            break;
+          }
+        }
+      } catch {
+        // Fallback smoothly to deterministic smart planner
+      }
+    }
+
+    res.json({
+      source: "smart",
+      suggestions: generateSmartMealPlans(),
+    } satisfies MealPlanResponse);
   });
 
   // -------- Reviews --------
@@ -1443,6 +2213,7 @@ ${JSON.stringify(menuCatalogSummary, null, 2)}
     };
     reviewsStore.push(review);
     scheduleSave();
+    broadcastMenu("review");
     res.status(201).json({ review, rating: ratingOf(req.params.id) });
   });
 
@@ -1674,6 +2445,7 @@ ${JSON.stringify(menuCatalogSummary, null, 2)}
     item.expiresAt = new Date(now + life).toISOString();
     menuStore.set(item.id, item);
     scheduleSave();
+    broadcastMenu("menu-edit");
     res.status(201).json({ item });
   });
 
@@ -1694,6 +2466,7 @@ ${JSON.stringify(menuCatalogSummary, null, 2)}
       ).toISOString();
     }
     scheduleSave();
+    broadcastMenu("menu-edit");
     res.json({ item });
   });
 
@@ -1704,6 +2477,7 @@ ${JSON.stringify(menuCatalogSummary, null, 2)}
     }
     deletedMenuIds.add(req.params.id);
     scheduleSave();
+    broadcastMenu("menu-edit");
     res.json({ ok: true });
   });
 
@@ -1719,10 +2493,14 @@ ${JSON.stringify(menuCatalogSummary, null, 2)}
       res.status(400).json({ error: "Мәртебе қате." });
       return;
     }
+    const prevStatus = order.status;
     while (STATUS_SEQUENCE.indexOf(order.status) < target) {
       advanceOrderStatus(order);
     }
     scheduleSave();
+    if (order.status !== prevStatus) {
+      broadcastOrder(order);
+    }
     res.json({ order });
   });
 

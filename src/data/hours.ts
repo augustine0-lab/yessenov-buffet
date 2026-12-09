@@ -141,3 +141,47 @@ export function getOpenStatus(now: Date = new Date()): OpenStatus {
     isToday: false,
   };
 }
+
+export interface BreakSlot {
+  id: string;
+  time: string;
+  label: string;
+}
+
+export const BREAK_SLOTS: ReadonlyArray<BreakSlot> = [
+  { id: "09:50", time: "09:50", label: "09:50 — 1-үзіліс" },
+  { id: "10:50", time: "10:50", label: "10:50 — 2-үзіліс" },
+  { id: "11:50", time: "11:50", label: "11:50 — 3-үзіліс" },
+  { id: "13:00", time: "13:00", label: "13:00 — Түскі үзіліс" },
+  { id: "14:50", time: "14:50", label: "14:50 — 4-үзіліс" },
+  { id: "15:50", time: "15:50", label: "15:50 — 5-үзіліс" },
+  { id: "16:50", time: "16:50", label: "16:50 — 6-үзіліс" },
+  { id: "17:50", time: "17:50", label: "17:50 — 7-үзіліс" },
+];
+
+export function isValidBreakSlot(slot: string): boolean {
+  return BREAK_SLOTS.some((s) => s.id === slot || s.time === slot);
+}
+
+export function getBreakSlotsForNow(
+  now: Date = new Date()
+): Array<BreakSlot & { isToday: boolean; isNext: boolean }> {
+  const { minutes } = getLocalClock(now);
+  const upcomingToday = BREAK_SLOTS.filter((s) => toMinutes(s.time) >= minutes + 10);
+
+  if (upcomingToday.length > 0) {
+    const nextId = upcomingToday[0].id;
+    return BREAK_SLOTS.map((s) => ({
+      ...s,
+      isToday: toMinutes(s.time) >= minutes + 10,
+      isNext: s.id === nextId,
+    }));
+  }
+
+  return BREAK_SLOTS.map((s, idx) => ({
+    ...s,
+    isToday: false,
+    isNext: idx === 0,
+  }));
+}
+

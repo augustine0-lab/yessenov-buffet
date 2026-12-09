@@ -12,7 +12,9 @@ import {
   Sparkles,
 } from "lucide-react";
 import {
+  ALLERGEN_FILTER_RULES,
   CATEGORIES,
+  STUDENT_COMBOS,
   VENUES,
   VENUE_CANTEEN_IMAGE,
   VENUE_MICROWAVE_IMAGE,
@@ -23,9 +25,11 @@ import {
   getEffectiveDishPrice,
 } from "../data/menu";
 import type {
+  AllergenKey,
   DishCategory,
   FreshBatchAlert,
   MenuItem,
+  StudentCombo,
   VenueName,
 } from "../data/menu";
 import { SafeImage } from "./SafeImage";
@@ -39,6 +43,7 @@ interface MenuSectionProps {
   favorites: string[];
   onToggleFavorite: (dishId: string) => void;
   onAddToCart: (item: MenuItem) => void;
+  onAddCombo: (combo: StudentCombo) => void;
   onSelectDish: (item: MenuItem) => void;
 }
 
@@ -58,18 +63,7 @@ function formatRemaining(minutes: number): string {
   return t("{mins} мин", { mins });
 }
 
-type AllergenKey = "lactose" | "gluten" | "nuts" | "eggs";
-
-const ALLERGEN_FILTERS: ReadonlyArray<{
-  key: AllergenKey;
-  label: string;
-  pattern: RegExp;
-}> = [
-  { key: "lactose", label: "Лактозасыз", pattern: /сүт|лактоза/i },
-  { key: "gluten", label: "Глютенсіз", pattern: /глютен/i },
-  { key: "nuts", label: "Жаңғақсыз", pattern: /жаңғақ/i },
-  { key: "eggs", label: "Жұмыртқасыз", pattern: /жұмыртқа/i },
-];
+const ALLERGEN_FILTERS = ALLERGEN_FILTER_RULES;
 
 export function MenuSection({
   items,
@@ -79,6 +73,7 @@ export function MenuSection({
   favorites,
   onToggleFavorite,
   onAddToCart,
+  onAddCombo,
   onSelectDish,
 }: MenuSectionProps) {
   const [activeVenue, setActiveVenue] = useState<"Барлығы" | VenueName>(
@@ -89,6 +84,7 @@ export function MenuSection({
   >("Барлығы");
   const [query, setQuery] = useState("");
   const [justAddedId, setJustAddedId] = useState<string | null>(null);
+  const [justAddedComboId, setJustAddedComboId] = useState<string | null>(null);
   const [nowMs, setNowMs] = useState(() => Date.now());
   const [sortBy, setSortBy] = useState<
     "default" | "price_asc" | "price_desc" | "kcal_asc"
@@ -200,6 +196,14 @@ export function MenuSection({
     setJustAddedId(item.id);
     setTimeout(() => {
       setJustAddedId((curr) => (curr === item.id ? null : curr));
+    }, 1200);
+  }
+
+  function handleQuickAddCombo(combo: StudentCombo) {
+    onAddCombo(combo);
+    setJustAddedComboId(combo.id);
+    setTimeout(() => {
+      setJustAddedComboId((curr) => (curr === combo.id ? null : curr));
     }, 1200);
   }
 
@@ -467,6 +471,146 @@ export function MenuSection({
             </div>
           </div>
         )}
+
+        {/* Student Combos */}
+        <div className="mb-8 bg-white border border-stone-200 rounded-xl p-5 sm:p-6">
+          <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
+            <div>
+              <p className="text-xs font-semibold text-[#6B1D2F]">
+                {t("Тиімді жиынтықтар")}
+              </p>
+              <h3 className="font-display text-lg font-semibold text-[#181416]">
+                {t("Студенттік комболар")}
+              </h3>
+            </div>
+            <span className="text-xs text-stone-500">
+              {t("Себетте автоматты түрде есептеледі")}
+            </span>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+            {STUDENT_COMBOS.map((combo) => {
+              const resolved = combo.items.map((req) => {
+                const dish = items.find((m) => m.id === req.dishId);
+                const opt =
+                  dish && req.optionLabel
+                    ? dish.options?.find((o) => o.label === req.optionLabel)
+                    : undefined;
+                const price = dish
+                  ? getEffectiveDishPrice(dish, nowMs, opt?.price).price
+                  : 0;
+                const ok =
+                  Boolean(dish) &&
+                  dish!.available !== false &&
+                  (dish!.isMadeToOrder ||
+                    typeof dish!.stockCount !== "number" ||
+                    dish!.stockCount >= req.quantity);
+                return { req, dish, price, ok };
+              });
+              const comboAvailable = resolved.every((r) => r.ok);
+              const baseSum = resolved.reduce(
+                (sum, r) => sum + r.price * r.req.quantity,
+                0
+              );
+              const comboPrice = Math.max(0, baseSum - combo.discount);
+              const totalKcal = resolved.reduce(
+                (sum, r) =>
+                  sum + (r.dish?.nutrition.calories ?? 0) * r.req.quantity,
+                0
+              );
+              const isAdded = justAddedComboId === combo.id;
+
+              return (
+                <article
+                  key={combo.id}
+                  className="bg-[#F7F5F4] border border-stone-200 rounded-xl p-4 flex flex-col justify-between gap-3"
+                >
+                  <div>
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-[#6B1D2F]/10 text-[#6B1D2F]">
+                        {t(combo.badge)}
+                      </span>
+                      <span className="px-2 py-0.5 rounded-full text-[11px] font-mono font-semibold bg-emerald-100 text-emerald-800">
+                        −{combo.discount} ₸
+                      </span>
+                    </div>
+                    <h4 className="mt-2 font-display text-sm font-semibold text-[#181416]">
+                      {t(combo.name)}
+                    </h4>
+                    <p className="mt-1 text-xs text-stone-600 leading-relaxed">
+                      {t(combo.description)}
+                    </p>
+
+                    <div className="mt-3 flex items-center -space-x-2">
+                      {resolved.map(
+                        (r) =>
+                          r.dish && (
+                            <SafeImage
+                              key={`${combo.id}-${r.req.dishId}`}
+                              src={r.dish.image}
+                              alt={t(r.dish.name)}
+                              fallbackTitle={t(r.dish.name)}
+                              className="w-9 h-9 rounded-lg object-cover border-2 border-white shadow-xs"
+                            />
+                          )
+                      )}
+                      <span className="pl-4 text-[11px] font-mono tabular-nums text-stone-500">
+                        {totalKcal} {t("ккал")}
+                      </span>
+                    </div>
+
+                    <ul className="mt-2.5 space-y-0.5 text-[11px] text-stone-600">
+                      {resolved.map((r) => (
+                        <li
+                          key={`${combo.id}-li-${r.req.dishId}`}
+                          className="truncate"
+                        >
+                          • {r.dish ? t(r.dish.name) : r.req.dishId}
+                          {r.req.optionLabel ? ` (${t(r.req.optionLabel)})` : ""}
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+
+                  <div className="pt-3 border-t border-stone-200 flex items-center justify-between gap-2">
+                    <div className="flex items-baseline gap-1.5">
+                      <span className="font-mono tabular-nums text-base font-bold text-[#181416]">
+                        {comboPrice.toLocaleString("ru-RU")} ₸
+                      </span>
+                      <span className="font-mono tabular-nums text-xs text-stone-400 line-through">
+                        {baseSum.toLocaleString("ru-RU")} ₸
+                      </span>
+                    </div>
+                    <button
+                      type="button"
+                      disabled={!comboAvailable}
+                      onClick={() => handleQuickAddCombo(combo)}
+                      className={`inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-semibold rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed ${
+                        isAdded
+                          ? "bg-emerald-700 text-white"
+                          : "bg-[#6B1D2F] hover:bg-[#521422] text-white"
+                      }`}
+                    >
+                      {!comboAvailable ? (
+                        <span>{t("Қазір жоқ")}</span>
+                      ) : isAdded ? (
+                        <>
+                          <Check className="w-3.5 h-3.5" />
+                          <span>{t("Қосылды")}</span>
+                        </>
+                      ) : (
+                        <>
+                          <Plus className="w-3.5 h-3.5" />
+                          <span>{t("Комбоны себетке")}</span>
+                        </>
+                      )}
+                    </button>
+                  </div>
+                </article>
+              );
+            })}
+          </div>
+        </div>
 
         {/* Freshly Baked & Expiry Notification Strip */}
         <div className="mb-8 bg-white border border-stone-200 rounded-xl p-5 sm:p-6">

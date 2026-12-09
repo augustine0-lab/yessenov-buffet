@@ -1,10 +1,11 @@
 import { t } from "../i18n";
 import { useEffect, useState } from "react";
-import { Loader2, Minus, Plus, Trash2, X, AlertCircle } from "lucide-react";
+import { Clock, Loader2, Minus, Plus, Trash2, X, AlertCircle } from "lucide-react";
 import {
   FREE_DELIVERY_THRESHOLD,
   LOYALTY_MAX_SHARE,
   STANDARD_DELIVERY_FEE,
+  calculateComboSavings,
   getEffectiveDishPrice,
 } from "../data/menu";
 import type {
@@ -15,7 +16,7 @@ import type {
   ServiceMode,
 } from "../data/menu";
 import { SafeImage } from "./SafeImage";
-import { getOpenStatus } from "../data/hours";
+import { getBreakSlotsForNow, getOpenStatus } from "../data/hours";
 
 export interface CartEntry {
   dish: MenuItem;
@@ -59,6 +60,7 @@ export function CartDrawer({
     "card_courier" | "online" | "cash"
   >("online");
   const [comment, setComment] = useState("");
+  const [pickupSlot, setPickupSlot] = useState<string>("asap");
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -134,17 +136,28 @@ export function CartDrawer({
 
   if (!isOpen) return null;
 
+  const breakSlots = getBreakSlotsForNow();
   const isDineInOrPickup =
     serviceMode === "dine_in" || serviceMode === "pickup";
   const deliveryFee =
     subtotal === 0 || isDineInOrPickup || subtotal >= FREE_DELIVERY_THRESHOLD
       ? 0
       : STANDARD_DELIVERY_FEE;
-  const promoDiscount = promo?.discount ?? 0;
+  const { discount: comboDiscount } = calculateComboSavings(
+    items.map((e) => ({ dishId: e.dish.id, quantity: e.quantity }))
+  );
+  const afterCombo = Math.max(0, subtotal - comboDiscount);
+  const promoDiscount = Math.min(afterCombo, promo?.discount ?? 0);
   const pointsUsed = usePoints
-    ? Math.max(0, Math.min(balance, Math.floor((subtotal - promoDiscount) * LOYALTY_MAX_SHARE)))
+    ? Math.max(
+        0,
+        Math.min(
+          balance,
+          Math.floor((afterCombo - promoDiscount) * LOYALTY_MAX_SHARE)
+        )
+      )
     : 0;
-  const total = subtotal - promoDiscount - pointsUsed + deliveryFee;
+  const total = Math.max(0, afterCombo - promoDiscount - pointsUsed) + deliveryFee;
   const remainingForFree = Math.max(0, FREE_DELIVERY_THRESHOLD - subtotal);
 
   const selectedSeatObj =
@@ -190,6 +203,7 @@ export function CartDrawer({
           serviceMode,
           paymentMethod,
           comment,
+          ...(pickupSlot && pickupSlot !== "asap" ? { pickupSlot } : {}),
           promoCode: promo?.code,
           usePoints,
           items: items.map((entry) => ({
@@ -209,6 +223,7 @@ export function CartDrawer({
       setPhone("");
       setCampusAddress("");
       setComment("");
+      setPickupSlot("asap");
       setPromo(null);
       setPromoInput("");
       setUsePoints(false);
@@ -566,6 +581,52 @@ export function CartDrawer({
                 </div>
 
                 <div>
+                  <span className="flex items-center gap-1.5 text-xs font-semibold text-stone-600 mb-1.5">
+                    <Clock className="w-3.5 h-3.5 text-[#6B1D2F]" />
+                    <span>{t("Дайындау уақыты")}</span>
+                  </span>
+                  <div className="flex flex-wrap gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() => setPickupSlot("asap")}
+                      className={`px-2.5 py-1.5 text-xs font-semibold rounded-lg border transition-colors cursor-pointer ${
+                        pickupSlot === "asap"
+                          ? "border-[#6B1D2F] bg-[#6B1D2F] text-white"
+                          : "border-stone-200 bg-white text-stone-700 hover:border-stone-300"
+                      }`}
+                    >
+                      {t("Қазір (~6 мин)")}
+                    </button>
+                    {breakSlots.map((slot) => {
+                      const active = pickupSlot === slot.id;
+                      return (
+                        <button
+                          key={slot.id}
+                          type="button"
+                          onClick={() => setPickupSlot(slot.id)}
+                          className={`px-2.5 py-1.5 text-xs font-semibold rounded-lg border transition-colors cursor-pointer ${
+                            active
+                              ? "border-[#6B1D2F] bg-[#6B1D2F] text-white"
+                              : "border-stone-200 bg-white text-stone-700 hover:border-stone-300"
+                          }`}
+                        >
+                          <span>{t(slot.label)}</span>
+                          {slot.isNext && (
+                            <span
+                              className={`ml-1 text-[10px] ${
+                                active ? "text-white/90" : "text-[#6B1D2F]"
+                              }`}
+                            >
+                              · {slot.isToday ? t("Жақын") : t("Ертең")}
+                            </span>
+                          )}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                <div>
                   <label
                     htmlFor="order-comment"
                     className="block text-xs font-semibold text-stone-600 mb-1"
@@ -635,6 +696,14 @@ export function CartDrawer({
                   {subtotal.toLocaleString("ru-RU")} ₸
                 </span>
               </div>
+              {comboDiscount > 0 && (
+                <div className="flex justify-between text-emerald-700">
+                  <span>{t("Комбо жеңілдігі")}</span>
+                  <span className="font-mono tabular-nums">
+                    −{comboDiscount.toLocaleString("ru-RU")} ₸
+                  </span>
+                </div>
+              )}
               {promoDiscount > 0 && (
                 <div className="flex justify-between text-emerald-700">
                   <span>{t("Промокод")} {promo?.code}</span>

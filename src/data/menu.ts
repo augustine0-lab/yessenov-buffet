@@ -161,10 +161,13 @@ export interface Order {
   serviceMode: ServiceMode;
   paymentMethod: "online" | "cash" | "card_courier";
   comment: string;
+  pickupSlot?: string;
   items: OrderItem[];
   subtotal: number;
   deliveryFee: number;
   total: number;
+  comboDiscount?: number;
+  appliedCombos?: string[];
   discount?: number;
   promoCode?: string;
   pointsUsed?: number;
@@ -174,7 +177,69 @@ export interface Order {
   courierPhone: string;
   estimatedMinutes: number;
   createdAt: string;
+  updatedAt?: string;
   timeline: OrderTimelineEntry[];
+}
+
+export interface BoardOrderEntry {
+  id: string;
+  status: Exclude<DeliveryStatus, "delivered">;
+  serviceMode: ServiceMode;
+  pickupSlot?: string;
+  venues: VenueName[];
+  updatedAt: string;
+}
+
+export interface StudentComboItem {
+  dishId: string;
+  optionLabel?: string;
+  quantity: number;
+}
+
+export interface StudentCombo {
+  id: string;
+  name: string;
+  badge: string;
+  description: string;
+  discount: number;
+  items: StudentComboItem[];
+}
+
+export type MealGoal =
+  | "filling"
+  | "protein"
+  | "light"
+  | "coffee_break"
+  | "sweet";
+
+export type AllergenKey = "lactose" | "gluten" | "nuts" | "eggs";
+
+export interface MealPlanItem {
+  dishId: string;
+  name: string;
+  venue: VenueName;
+  optionLabel?: string;
+  price: number;
+  quantity: number;
+  image: string;
+  calories: number;
+}
+
+export interface MealPlanSuggestion {
+  id: string;
+  title: string;
+  rationale: string;
+  items: MealPlanItem[];
+  basePrice: number;
+  comboDiscount: number;
+  totalPrice: number;
+  nutrition: Nutrition;
+  appliedCombos: string[];
+}
+
+export interface MealPlanResponse {
+  source: "gemini" | "smart";
+  suggestions: MealPlanSuggestion[];
 }
 
 export const FREE_DELIVERY_THRESHOLD = 3000;
@@ -326,6 +391,99 @@ export function getEffectiveDishPrice(
     remainingMinutes,
     isExpired,
   };
+}
+
+export const ALLERGEN_FILTER_RULES: ReadonlyArray<{
+  key: AllergenKey;
+  label: string;
+  pattern: RegExp;
+}> = [
+  { key: "lactose", label: "Лактозасыз", pattern: /сүт|лактоза/i },
+  { key: "gluten", label: "Глютенсіз", pattern: /глютен/i },
+  { key: "nuts", label: "Жаңғақсыз", pattern: /жаңғақ/i },
+  { key: "eggs", label: "Жұмыртқасыз", pattern: /жұмыртқа/i },
+];
+
+export const STUDENT_COMBOS: ReadonlyArray<StudentCombo> = [
+  {
+    id: "combo-morning",
+    name: "Таңғы сергектік",
+    badge: "CANTEEN + URBO",
+    description:
+      "Шоколадты круассан мен 0.3 л капучино — дәріс алдындағы сергітетін таңғы ас.",
+    discount: 200,
+    items: [
+      { dishId: "canteen-croissant", quantity: 1 },
+      { dishId: "urbo-cappuccino", optionLabel: "0.3 л", quantity: 1 },
+    ],
+  },
+  {
+    id: "combo-break",
+    name: "Үлкен үзіліс",
+    badge: "Тойымды сет",
+    description:
+      "Самса, тауық сэндвичі және салқын шай — түскі үзілісте толық тою үшін.",
+    discount: 200,
+    items: [
+      { dishId: "canteen-samsa", quantity: 1 },
+      { dishId: "canteen-chicken-sandwich", quantity: 1 },
+      { dishId: "canteen-cold-drinks", optionLabel: "Maxi/Fuse 0.5л", quantity: 1 },
+    ],
+  },
+  {
+    id: "combo-budget",
+    name: "Студенттік эконом",
+    badge: "1 000 ₸ дейін",
+    description:
+      "Ыстық самса мен Askhana қара кофесі — студенттік бюджетке арналған тиімді жұп.",
+    discount: 150,
+    items: [
+      { dishId: "canteen-samsa", quantity: 1 },
+      { dishId: "canteen-askhana-americano", quantity: 1 },
+    ],
+  },
+  {
+    id: "combo-sweet",
+    name: "Тәтті үзіліс",
+    badge: "CANTEEN + YoGood",
+    description:
+      "Қытырлақ круассан мен құлпынай қосылған табиғи йогурт — жеңіл тәтті үзіліс.",
+    discount: 180,
+    items: [
+      { dishId: "canteen-croissant", quantity: 1 },
+      { dishId: "yogood-natural-yogurt", optionLabel: "Құлпынай", quantity: 1 },
+    ],
+  },
+];
+
+export function calculateComboSavings(
+  items: ReadonlyArray<{ dishId: string; quantity: number }>
+): { discount: number; appliedCombos: string[] } {
+  const counts = new Map<string, number>();
+  for (const item of items) {
+    if (!item.dishId || item.quantity <= 0) continue;
+    counts.set(item.dishId, (counts.get(item.dishId) ?? 0) + item.quantity);
+  }
+
+  let discount = 0;
+  const appliedCombos: string[] = [];
+  const sortedCombos = [...STUDENT_COMBOS].sort(
+    (a, b) => b.discount - a.discount
+  );
+
+  for (const combo of sortedCombos) {
+    while (
+      combo.items.every((req) => (counts.get(req.dishId) ?? 0) >= req.quantity)
+    ) {
+      for (const req of combo.items) {
+        counts.set(req.dishId, (counts.get(req.dishId) ?? 0) - req.quantity);
+      }
+      discount += combo.discount;
+      appliedCombos.push(combo.id);
+    }
+  }
+
+  return { discount, appliedCombos };
 }
 
 // ---------- Стартовое меню ----------

@@ -2,9 +2,11 @@ import { useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
 import App from "./App";
 import { AdminPanel } from "./components/AdminPanel";
+import { KitchenDisplay } from "./components/KitchenDisplay";
+import { PickupBoard } from "./components/PickupBoard";
 import "./index.css";
 
-/** Tiny hash router: "#/admin" opens the staff panel, everything else is the site. */
+/** Tiny hash router: "#/admin", "#/board", "#/kitchen", otherwise main site. */
 function Root() {
   const [hash, setHash] = useState(window.location.hash);
   useEffect(() => {
@@ -12,7 +14,10 @@ function Root() {
     window.addEventListener("hashchange", onChange);
     return () => window.removeEventListener("hashchange", onChange);
   }, []);
-  return hash.startsWith("#/admin") ? <AdminPanel /> : <App />;
+  if (hash.startsWith("#/admin")) return <AdminPanel />;
+  if (hash.startsWith("#/board")) return <PickupBoard />;
+  if (hash.startsWith("#/kitchen")) return <KitchenDisplay />;
+  return <App />;
 }
 
 createRoot(document.getElementById("root")!).render(

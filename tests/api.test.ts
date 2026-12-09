@@ -250,3 +250,177 @@ test("остатки: списание stockCount, автоотключение 
 
   assert.equal((await orderBurger(1)).status, 201);
 });
+
+let breakOrderId = "";
+
+test("предзаказ к перемене: валидация и сохранение pickupSlot", async () => {
+  const bad = await fetch(
+    `${BASE}/api/orders`,
+    json({
+      customerName: "Үзіліс",
+      phone: "+77015554444",
+      address: "Зал",
+      pickupSlot: "99:99",
+      items: [{ dishId: "urbo-cappuccino", quantity: 1, optionLabel: "0.3 л" }],
+    })
+  );
+  assert.equal(bad.status, 400);
+
+  const ok = await fetch(
+    `${BASE}/api/orders`,
+    json({
+      customerName: "Үзіліс",
+      phone: "+77015554444",
+      address: "Стойка",
+      serviceMode: "pickup",
+      pickupSlot: "13:00",
+      items: [{ dishId: "urbo-cappuccino", quantity: 1, optionLabel: "0.3 л" }],
+    })
+  );
+  assert.equal(ok.status, 201);
+  const { order } = await ok.json();
+  assert.equal(order.pickupSlot, "13:00");
+  breakOrderId = order.id;
+});
+
+test("комбо: автоматическая скидка применяется при совпадении набора", async () => {
+  const res = await fetch(
+    `${BASE}/api/orders`,
+    json({
+      customerName: "Комбо",
+      phone: "+77015556666",
+      address: "Зал",
+      items: [
+        { dishId: "canteen-croissant", quantity: 1 },
+        { dishId: "urbo-cappuccino", quantity: 1, optionLabel: "0.3 л" },
+      ],
+    })
+  );
+  assert.equal(res.status, 201);
+  const { order } = await res.json();
+  assert.equal(order.comboDiscount, 200);
+  assert.ok(Array.isArray(order.appliedCombos) && order.appliedCombos.includes("combo-morning"));
+  assert.equal(order.total, order.subtotal - 200);
+});
+
+test("табло выдачи /api/board: активные заказы без персональных данных", async () => {
+  const res = await fetch(`${BASE}/api/board`);
+  assert.equal(res.status, 200);
+  const data = await res.json();
+  assert.equal(typeof data.freeSeats, "number");
+  assert.equal(typeof data.totalSeats, "number");
+  const entry = data.orders.find((o: { id: string }) => o.id === breakOrderId);
+  assert.ok(entry, "табло должно содержать созданный заказ");
+  assert.equal(entry.pickupSlot, "13:00");
+  assert.ok(Array.isArray(entry.venues) && entry.venues.includes("URBO coffee"));
+  for (const o of data.orders as Record<string, unknown>[]) {
+    assert.equal(o.phone, undefined);
+    assert.equal(o.customerName, undefined);
+    assert.equal(o.address, undefined);
+    assert.equal(o.comment, undefined);
+    assert.equal(o.total, undefined);
+    assert.equal(o.items, undefined);
+  }
+});
+
+test("SSE /api/events: доставляет connected, seats и order без PII", async () => {
+  const ac = new AbortController();
+  const res = await fetch(`${BASE}/api/events`, { signal: ac.signal });
+  assert.equal(res.status, 200);
+  const reader = res.body?.getReader();
+  assert.ok(reader, "SSE stream body must exist");
+
+  const decoder = new TextDecoder();
+  let buffer = "";
+
+  async function waitForMatch(predicate: (buf: string) => boolean) {
+    const deadline = Date.now() + 5000;
+    while (!predicate(buffer)) {
+      if (Date.now() > deadline) {
+        throw new Error(`SSE timeout. Received so far:\n${buffer}`);
+      }
+      const remaining = Math.max(50, deadline - Date.now());
+      const chunk = await Promise.race([
+        reader!.read(),
+        new Promise<never>((_, rej) =>
+          setTimeout(() => rej(new Error("SSE read timeout")), remaining)
+        ),
+      ]);
+      if (chunk.done) break;
+      buffer += decoder.decode(chunk.value, { stream: true });
+    }
+  }
+
+  try {
+    await waitForMatch((b) => b.includes("event: connected"));
+
+    const seatRes = await fetch(
+      `${BASE}/api/seats/T-01/book`,
+      json({
+        bookedBy: "Секретный Студент",
+        groupOrPhone: "ИС-24-1",
+        guests: 2,
+        durationMinutes: 25,
+      })
+    );
+    assert.equal(seatRes.status, 201);
+
+    const advRes = await fetch(`${BASE}/api/orders/${breakOrderId}/advance`, {
+      method: "POST",
+    });
+    assert.equal(advRes.status, 200);
+
+    await waitForMatch(
+      (b) =>
+        b.includes("event: seats") &&
+        b.includes("event: order") &&
+        b.includes(breakOrderId)
+    );
+
+    const orderEventBlock = buffer
+      .split("\n\n")
+      .find((blk) => blk.includes("event: order") && blk.includes(breakOrderId));
+    assert.ok(orderEventBlock, "должно прийти событие order");
+    assert.ok(!orderEventBlock.includes("77015554444"));
+    assert.ok(!orderEventBlock.includes("Үзіліс"));
+  } finally {
+    ac.abort();
+    await reader.cancel().catch(() => {});
+  }
+});
+
+test("подбор рациона /api/meal-planner: валидация бюджета и ограничения", async () => {
+  const bad = await fetch(
+    `${BASE}/api/meal-planner`,
+    json({ budget: 50, goal: "filling" })
+  );
+  assert.equal(bad.status, 400);
+
+  const res = await fetch(
+    `${BASE}/api/meal-planner`,
+    json({
+      budget: 1600,
+      goal: "coffee_break",
+      excludeAllergens: ["nuts"],
+      lang: "ru",
+    })
+  );
+  assert.equal(res.status, 200);
+  const data = await res.json();
+  assert.ok(Array.isArray(data.suggestions) && data.suggestions.length >= 1);
+
+  const menu = await (await fetch(`${BASE}/api/menu`)).json();
+  const menuMap = new Map(
+    (menu.items as Array<{ id: string; allergens: string[] }>).map((m) => [m.id, m])
+  );
+  for (const s of data.suggestions) {
+    assert.ok(s.totalPrice <= 1600, "цена набора должна вписываться в бюджет");
+    assert.ok(s.items.length >= 1);
+    for (const item of s.items) {
+      const m = menuMap.get(item.dishId);
+      assert.ok(m, `товар ${item.dishId} должен существовать в меню`);
+      assert.ok(!m.allergens.some((a) => /жаңғақ/i.test(a)));
+    }
+  }
+});
+

@@ -18,20 +18,24 @@ import {
 import type {
   DiningSeat,
   FreshBatchAlert,
+  MealPlanItem,
   MenuItem,
   MenuOption,
   Order,
+  StudentCombo,
 } from "./data/menu";
 import { Header } from "./components/Header";
 import { SafeImage } from "./components/SafeImage";
 import { SeatBookingSection } from "./components/SeatBookingSection";
 import { DishScanner } from "./components/DishScanner";
+import { MealPlanner } from "./components/MealPlanner";
 import { MenuSection } from "./components/MenuSection";
 import { DishDetailModal } from "./components/DishDetailModal";
 import { CartDrawer, getCartEntryKey } from "./components/CartDrawer";
 import type { CartEntry } from "./components/CartDrawer";
 import { DeliveryTracker } from "./components/DeliveryTracker";
 import { HoursTable, OpenBadge } from "./components/OpeningHours";
+import { subscribeLiveEvents } from "./lib/sse";
 
 const DEMO_ORDER_ID = "YU-1042";
 
@@ -221,24 +225,57 @@ export default function App() {
     }
   }, [myOrderIds]);
 
-  useEffect(() => {
-    void fetchMenu(false);
-    void fetchSeats();
-    void fetchOrders();
+  const myOrderIdsRef = useRef(myOrderIds);
+  myOrderIdsRef.current = myOrderIds;
+  const fetchMenuRef = useRef(fetchMenu);
+  fetchMenuRef.current = fetchMenu;
+  const fetchSeatsRef = useRef(fetchSeats);
+  fetchSeatsRef.current = fetchSeats;
+  const fetchOrdersRef = useRef(fetchOrders);
+  fetchOrdersRef.current = fetchOrders;
+  const connectedOnceRef = useRef(false);
 
-    const seatInterval = setInterval(() => {
-      void fetchSeats();
-    }, 2000);
-    const orderAndMenuInterval = setInterval(() => {
-      void fetchOrders();
-      void fetchMenu(true);
-    }, 5000);
+  useEffect(() => {
+    void fetchMenuRef.current(false);
+    void fetchSeatsRef.current();
+    void fetchOrdersRef.current();
+
+    const unsubscribe = subscribeLiveEvents({
+      onOpen: () => {
+        if (connectedOnceRef.current) {
+          void fetchMenuRef.current(false);
+          void fetchSeatsRef.current();
+          void fetchOrdersRef.current();
+        }
+        connectedOnceRef.current = true;
+      },
+      onSeats: (nextSeats) => {
+        setSeats(nextSeats);
+      },
+      onMenu: () => {
+        void fetchMenuRef.current(true);
+      },
+      onOrder: (payload) => {
+        if (
+          payload.id === DEMO_ORDER_ID ||
+          myOrderIdsRef.current.includes(payload.id)
+        ) {
+          void fetchOrdersRef.current();
+        }
+      },
+    });
+
+    const fallbackInterval = setInterval(() => {
+      void fetchSeatsRef.current();
+      void fetchOrdersRef.current();
+      void fetchMenuRef.current(true);
+    }, 30000);
 
     return () => {
-      clearInterval(seatInterval);
-      clearInterval(orderAndMenuInterval);
+      unsubscribe();
+      clearInterval(fallbackInterval);
     };
-  }, [fetchMenu, fetchSeats, fetchOrders]);
+  }, []);
 
   useEffect(() => {
     if (!qrSeatParam || qrScrolledRef.current || seats.length === 0) return;
@@ -444,6 +481,28 @@ export default function App() {
         (e) => getCartEntryKey(e.dish.id, e.option?.label) !== entryKey
       )
     );
+  }
+
+  function handleAddCombo(combo: StudentCombo) {
+    for (const req of combo.items) {
+      const dish = menuItems.find((m) => m.id === req.dishId);
+      if (!dish) continue;
+      const opt = req.optionLabel
+        ? dish.options?.find((o) => o.label === req.optionLabel)
+        : undefined;
+      addToCart(dish, req.quantity, opt);
+    }
+  }
+
+  function handleAddMealPlan(planItems: MealPlanItem[]) {
+    for (const req of planItems) {
+      const dish = menuItems.find((m) => m.id === req.dishId);
+      if (!dish) continue;
+      const opt = req.optionLabel
+        ? dish.options?.find((o) => o.label === req.optionLabel)
+        : undefined;
+      addToCart(dish, req.quantity, opt);
+    }
   }
 
   function handleOrderCreated(order: Order) {
@@ -683,6 +742,9 @@ export default function App() {
           onSelectDish={(dish) => setSelectedDish(dish)}
         />
 
+        {/* Smart / AI Meal Planner by Budget & Nutrition */}
+        <MealPlanner onAddMealPlan={handleAddMealPlan} />
+
         {/* Interactive Menu + Freshness & Outlets */}
         <MenuSection
           items={menuItems}
@@ -692,6 +754,7 @@ export default function App() {
           favorites={favorites}
           onToggleFavorite={toggleFavorite}
           onAddToCart={(dish) => addToCart(dish, 1)}
+          onAddCombo={handleAddCombo}
           onSelectDish={(dish) => setSelectedDish(dish)}
         />
 
@@ -751,6 +814,18 @@ export default function App() {
               className="hover:text-[#6B1D2F] transition-colors whitespace-nowrap"
             >
               {t("Мәзір")}
+            </a>
+            <a
+              href="#/board"
+              className="hover:text-[#6B1D2F] transition-colors whitespace-nowrap"
+            >
+              {t("Тапсырыс таблосы")}
+            </a>
+            <a
+              href="#/kitchen"
+              className="hover:text-[#6B1D2F] transition-colors whitespace-nowrap"
+            >
+              {t("Ас үй экраны")}
             </a>
             <a
               href="#/admin"

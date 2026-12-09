@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useState } from "react";
-import { ArrowLeft, Flame, LogOut, Plus, Trash2 } from "lucide-react";
+import { ArrowLeft, ChefHat, Flame, LogOut, Monitor, Plus, Trash2 } from "lucide-react";
 import { t, setLang, useLang } from "../i18n";
 import { CATEGORIES, DELIVERY_STEPS, VENUES } from "../data/menu";
 import type { DeliveryStatus, MenuItem, Order, PromoCode, Review } from "../data/menu";
+import { subscribeLiveEvents } from "../lib/sse";
 
 const TOKEN_KEY = "silo-admin-token";
 
@@ -96,8 +97,15 @@ export function AdminPanel() {
   useEffect(() => {
     if (!token) return;
     void loadAll();
-    const id = setInterval(() => void loadAll(), 5000);
-    return () => clearInterval(id);
+    const unsubscribe = subscribeLiveEvents({
+      onOrder: () => void loadAll(),
+      onMenu: () => void loadAll(),
+    });
+    const id = setInterval(() => void loadAll(), 30000);
+    return () => {
+      unsubscribe();
+      clearInterval(id);
+    };
   }, [token, loadAll]);
 
   async function handleLogin(e: React.FormEvent) {
@@ -336,7 +344,21 @@ export function AdminPanel() {
           <h1 className="font-display text-base sm:text-lg font-semibold">
             {t("Басқару панелі")}
           </h1>
-          <div className="flex items-center gap-3">
+          <div className="flex flex-wrap items-center gap-2 sm:gap-3">
+            <a
+              href="#/kitchen"
+              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-[#F7F5F4] border border-stone-200 text-stone-700 hover:border-[#6B1D2F] hover:text-[#6B1D2F]"
+            >
+              <ChefHat className="w-3.5 h-3.5" />
+              <span>{t("Ас үй / Бариста")}</span>
+            </a>
+            <a
+              href="#/board"
+              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-[#F7F5F4] border border-stone-200 text-stone-700 hover:border-[#6B1D2F] hover:text-[#6B1D2F]"
+            >
+              <Monitor className="w-3.5 h-3.5" />
+              <span>{t("Беру таблосы")}</span>
+            </a>
             <div className="inline-flex rounded-lg border border-stone-200 overflow-hidden text-xs font-semibold">
               {(["kk", "ru"] as const).map((l) => (
                 <button
@@ -415,7 +437,14 @@ export function AdminPanel() {
               >
                 <div className="flex flex-wrap items-start justify-between gap-3">
                   <div>
-                    <p className="font-mono text-sm font-semibold">#{o.id}</p>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <p className="font-mono text-sm font-semibold">#{o.id}</p>
+                      {o.pickupSlot && (
+                        <span className="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-[#6B1D2F] text-white">
+                          {t("Үзіліске: {slot}", { slot: o.pickupSlot })}
+                        </span>
+                      )}
+                    </div>
                     <p className="text-sm text-stone-700 mt-0.5">
                       {o.customerName} ·{" "}
                       <span className="font-mono">{o.phone}</span>
@@ -427,6 +456,11 @@ export function AdminPanel() {
                   </div>
                   <div className="text-right">
                     <p className="font-mono font-semibold">{formatMoney(o.total)}</p>
+                    {(o.comboDiscount ?? 0) > 0 && (
+                      <p className="text-[11px] font-mono text-emerald-700">
+                        {t("Комбо жеңілдігі")} −{formatMoney(o.comboDiscount ?? 0)}
+                      </p>
+                    )}
                     <p className="text-xs text-stone-500">
                       {new Date(o.createdAt).toLocaleString(lang === "ru" ? "ru-RU" : "kk-KZ", {
                         hour: "2-digit",
