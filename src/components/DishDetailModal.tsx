@@ -1,15 +1,15 @@
 import { t } from "../i18n";
 import { useState } from "react";
 import { Clock, Flame, Minus, Plus, X } from "lucide-react";
-import { getEffectiveDishPrice } from "../data/menu";
-import type { MenuItem } from "../data/menu";
+import { getDefaultMenuOption, getEffectiveDishPrice } from "../data/menu";
+import type { MenuItem, MenuOption } from "../data/menu";
 import { SafeImage } from "./SafeImage";
 import { DishReviews, Stars } from "./DishReviews";
 
 interface DishDetailModalProps {
   dish: MenuItem | null;
   onClose: () => void;
-  onAddToCart: (dish: MenuItem, quantity: number) => void;
+  onAddToCart: (dish: MenuItem, quantity: number, option?: MenuOption) => void;
   onReviewPosted: () => void;
 }
 
@@ -38,14 +38,30 @@ export function DishDetailModal({
   onReviewPosted,
 }: DishDetailModalProps) {
   const [quantity, setQuantity] = useState(1);
+  const [selectedOption, setSelectedOption] = useState<MenuOption | undefined>(
+    () => (dish ? getDefaultMenuOption(dish) : undefined)
+  );
 
   if (!dish) return null;
 
-  const pricing = getEffectiveDishPrice(dish);
+  const unavailable =
+    dish.available === false ||
+    (!dish.isMadeToOrder &&
+      typeof dish.stockCount === "number" &&
+      dish.stockCount <= 0);
+  const maxQty = dish.isMadeToOrder
+    ? 20
+    : Math.min(20, Math.max(1, dish.stockCount ?? 20));
+  const clampedQuantity = Math.min(quantity, maxQty);
+  const pricing = getEffectiveDishPrice(
+    dish,
+    Date.now(),
+    selectedOption?.price
+  );
 
   function handleAdd() {
-    if (!dish) return;
-    onAddToCart(dish, quantity);
+    if (!dish || unavailable) return;
+    onAddToCart(dish, clampedQuantity, selectedOption);
     setQuantity(1);
     onClose();
   }
@@ -120,6 +136,46 @@ export function DishDetailModal({
             <p className="mt-3 text-sm text-stone-600 leading-relaxed">
               {t(dish.description)}
             </p>
+
+            {dish.options && dish.options.length > 0 && (
+              <div className="mt-4">
+                <p className="text-xs font-semibold text-[#181416] mb-2">
+                  {t("Көлемі / нұсқасы")}
+                </p>
+                <div className="flex flex-wrap gap-2">
+                  {dish.options.map((opt) => {
+                    const active = selectedOption?.label === opt.label;
+                    const optPricing = getEffectiveDishPrice(
+                      dish,
+                      Date.now(),
+                      opt.price
+                    );
+                    return (
+                      <button
+                        key={opt.label}
+                        type="button"
+                        aria-pressed={active}
+                        onClick={() => setSelectedOption(opt)}
+                        className={`inline-flex items-center gap-2 px-3 py-1.5 text-xs font-semibold rounded-lg border transition-colors cursor-pointer ${
+                          active
+                            ? "bg-[#6B1D2F] text-white border-[#6B1D2F]"
+                            : "bg-[#F7F5F4] text-[#181416] border-stone-200 hover:border-stone-300"
+                        }`}
+                      >
+                        <span>{t(opt.label)}</span>
+                        <span
+                          className={`font-mono tabular-nums ${
+                            active ? "text-white/90" : "text-[#6B1D2F]"
+                          }`}
+                        >
+                          {optPricing.price.toLocaleString("ru-RU")} ₸
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
 
             {/* Prepared Time, Expiry & Microwave Status */}
             <div className="mt-4 bg-[#F7F5F4] border border-stone-200 rounded-lg p-3.5 space-y-2 text-xs">
@@ -229,20 +285,26 @@ export function DishDetailModal({
             <div className="flex items-center border border-stone-200 rounded-lg bg-white">
               <button
                 type="button"
-                onClick={() => setQuantity((q) => Math.max(1, q - 1))}
+                disabled={unavailable}
+                onClick={() =>
+                  setQuantity((q) => Math.max(1, Math.min(q, maxQty) - 1))
+                }
                 aria-label={t("Санын азайту")}
-                className="w-10 h-10 flex items-center justify-center text-stone-600 hover:text-[#181416] cursor-pointer"
+                className="w-10 h-10 flex items-center justify-center text-stone-600 hover:text-[#181416] disabled:opacity-40 cursor-pointer"
               >
                 <Minus className="w-4 h-4" />
               </button>
               <span className="w-10 text-center font-mono tabular-nums text-sm font-semibold text-[#181416]">
-                {quantity}
+                {clampedQuantity}
               </span>
               <button
                 type="button"
-                onClick={() => setQuantity((q) => Math.min(20, q + 1))}
+                disabled={unavailable || clampedQuantity >= maxQty}
+                onClick={() =>
+                  setQuantity((q) => Math.min(maxQty, q + 1))
+                }
                 aria-label={t("Санын көбейту")}
-                className="w-10 h-10 flex items-center justify-center text-stone-600 hover:text-[#181416] cursor-pointer"
+                className="w-10 h-10 flex items-center justify-center text-stone-600 hover:text-[#181416] disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
               >
                 <Plus className="w-4 h-4" />
               </button>
@@ -250,14 +312,21 @@ export function DishDetailModal({
 
             <button
               type="button"
+              disabled={unavailable}
               onClick={handleAdd}
-              className="flex-1 sm:flex-initial inline-flex items-center justify-center gap-2 px-6 py-3 text-sm font-semibold text-white bg-[#6B1D2F] hover:bg-[#521422] rounded-lg transition-colors cursor-pointer whitespace-nowrap"
+              className="flex-1 sm:flex-initial inline-flex items-center justify-center gap-2 px-6 py-3 text-sm font-semibold text-white bg-[#6B1D2F] hover:bg-[#521422] disabled:bg-stone-400 disabled:cursor-not-allowed rounded-lg transition-colors cursor-pointer whitespace-nowrap"
             >
-              <span>{t("Себетке қосу")}</span>
-              <span aria-hidden="true">·</span>
-              <span className="font-mono tabular-nums">
-                {(pricing.price * quantity).toLocaleString("ru-RU")} ₸
-              </span>
+              {unavailable ? (
+                <span>{t("Қазір жоқ")}</span>
+              ) : (
+                <>
+                  <span>{t("Себетке қосу")}</span>
+                  <span aria-hidden="true">·</span>
+                  <span className="font-mono tabular-nums">
+                    {(pricing.price * clampedQuantity).toLocaleString("ru-RU")} ₸
+                  </span>
+                </>
+              )}
             </button>
           </div>
         </div>

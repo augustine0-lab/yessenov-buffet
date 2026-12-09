@@ -680,6 +680,7 @@ async function startServer() {
     item.expiresAt = expiresAt;
     item.batchCode = `B-${batchCounter++}`;
     item.stockCount = quantity;
+    item.available = true;
 
     const newAlert: FreshBatchAlert = {
       id: `alert-${now}`,
@@ -1197,6 +1198,7 @@ ${JSON.stringify(menuCatalogSummary, null, 2)}
     }
 
     const validatedItems: OrderItem[] = [];
+    const requestedByDish = new Map<string, number>();
     let subtotal = 0;
 
     for (const rawItem of items) {
@@ -1212,15 +1214,67 @@ ${JSON.stringify(menuCatalogSummary, null, 2)}
         });
         return;
       }
-      const { price } = getEffectiveDishPrice(dish);
+
+      const rawOptionLabel = rawItem?.optionLabel;
+      if (
+        rawOptionLabel !== undefined &&
+        rawOptionLabel !== null &&
+        typeof rawOptionLabel !== "string"
+      ) {
+        res.status(400).json({ error: "Таңдалған нұсқа табылмады." });
+        return;
+      }
+      const trimmedOptionLabel =
+        typeof rawOptionLabel === "string" ? rawOptionLabel.trim() : "";
+
+      let price: number;
+      let resolvedOptionLabel: string | undefined;
+      if (trimmedOptionLabel) {
+        const matchedOption = dish.options?.find(
+          (o) => o.label === trimmedOptionLabel
+        );
+        if (!matchedOption) {
+          res.status(400).json({ error: "Таңдалған нұсқа табылмады." });
+          return;
+        }
+        price = getEffectiveDishPrice(dish, Date.now(), matchedOption.price).price;
+        resolvedOptionLabel = matchedOption.label;
+      } else {
+        price = getEffectiveDishPrice(dish).price;
+      }
+
       subtotal += price * qty;
+      requestedByDish.set(dish.id, (requestedByDish.get(dish.id) ?? 0) + qty);
       validatedItems.push({
         dishId: dish.id,
         name: dish.name,
+        ...(resolvedOptionLabel ? { optionLabel: resolvedOptionLabel } : {}),
         price,
         quantity: qty,
         image: dish.image,
       });
+    }
+
+    for (const [dishId, totalQty] of requestedByDish) {
+      const dish = menuStore.get(dishId)!;
+      if (!dish.isMadeToOrder && typeof dish.stockCount === "number") {
+        if (dish.stockCount <= 0) {
+          res.status(409).json({
+            error: `«${dish.name}» қазір қолжетімсіз. Себеттен алып тастаңыз.`,
+            dishId: dish.id,
+            availableStock: 0,
+          });
+          return;
+        }
+        if (totalQty > dish.stockCount) {
+          res.status(409).json({
+            error: "Тауар қалдығы жеткіліксіз.",
+            dishId: dish.id,
+            availableStock: dish.stockCount,
+          });
+          return;
+        }
+      }
     }
 
     const validServiceMode: ServiceMode =
@@ -1308,6 +1362,16 @@ ${JSON.stringify(menuCatalogSummary, null, 2)}
         },
       ],
     };
+
+    for (const [dishId, totalQty] of requestedByDish) {
+      const dish = menuStore.get(dishId)!;
+      if (!dish.isMadeToOrder && typeof dish.stockCount === "number") {
+        dish.stockCount = Math.max(0, dish.stockCount - totalQty);
+        if (dish.stockCount === 0) {
+          dish.available = false;
+        }
+      }
+    }
 
     ordersStore.set(id, newOrder);
     scheduleSave();

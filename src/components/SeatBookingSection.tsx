@@ -3,11 +3,13 @@ import { Suspense, lazy, useEffect, useMemo, useState } from "react";
 import {
   Armchair,
   Box,
+  Check,
   LayoutGrid,
   CheckCircle2,
   Clock,
   Loader2,
   LogOut,
+  QrCode,
   Radio,
   RotateCcw,
   Users,
@@ -30,6 +32,7 @@ const SeatMap3D = lazy(() =>
 interface SeatBookingSectionProps {
   seats: DiningSeat[];
   selectedSeatId: string;
+  qrSeatId?: string | null;
   onSelectSeat: (id: string) => void;
   onBookSeat: (
     seatId: string,
@@ -102,6 +105,7 @@ function formatClock(iso: string | null): string {
 export function SeatBookingSection({
   seats,
   selectedSeatId,
+  qrSeatId,
   onSelectSeat,
   onBookSeat,
   onLeaveSeat,
@@ -116,6 +120,7 @@ export function SeatBookingSection({
   );
   const [nowMs, setNowMs] = useState(() => Date.now());
   const [viewMode, setViewMode] = useState<"3d" | "list">("3d");
+  const [copiedQr, setCopiedQr] = useState(false);
 
   const [bookedBy, setBookedBy] = useState("");
   const [groupOrPhone, setGroupOrPhone] = useState("");
@@ -134,6 +139,20 @@ export function SeatBookingSection({
 
   const selectedSeat =
     seats.find((s) => s.id === selectedSeatId) ?? seats[0] ?? null;
+  const qrSeat = qrSeatId
+    ? seats.find((s) => s.id === qrSeatId) ?? null
+    : null;
+
+  async function handleCopyQrLink(seatId: string) {
+    try {
+      const url = `${window.location.origin}${window.location.pathname}?seat=${encodeURIComponent(seatId)}`;
+      await navigator.clipboard?.writeText(url);
+      setCopiedQr(true);
+      setTimeout(() => setCopiedQr(false), 2000);
+    } catch {
+      // Clipboard unavailable in restricted context
+    }
+  }
 
   useEffect(() => {
     if (!selectedSeat) return;
@@ -239,6 +258,20 @@ export function SeatBookingSection({
       className="py-16 sm:py-20 border-t border-stone-200 bg-[#F7F5F4]"
     >
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+        {qrSeat && (
+          <div
+            role="status"
+            className="mb-6 flex items-center gap-2.5 text-xs font-semibold text-[#6B1D2F] bg-[#6B1D2F]/[0.06] border border-[#6B1D2F]/25 rounded-xl px-4 py-3"
+          >
+            <QrCode className="w-4 h-4 shrink-0" />
+            <span>
+              {t("QR арқылы таңдалды: {label} ({zone})", {
+                label: t(qrSeat.label),
+                zone: t(qrSeat.zone),
+              })}
+            </span>
+          </div>
+        )}
         {/* Section Heading + Unboxed Tabular Stats */}
         <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-8 pb-8 border-b border-stone-200">
           <div className="max-w-2xl">
@@ -564,18 +597,37 @@ export function SeatBookingSection({
                     </h3>
                   </div>
 
-                  <div className="text-right shrink-0">
-                    <p className="text-[11px] text-stone-500">{t("Орын сенсоры")}</p>
-                    <p className="mt-0.5 inline-flex items-center gap-1.5 text-xs font-semibold text-[#181416]">
-                      <Radio className="w-3.5 h-3.5 text-[#6B1D2F]" />
-                      <span>
-                        {selectedSeat.sensorState === "empty"
-                          ? t("Бос")
-                          : selectedSeat.sensorState === "seated"
-                            ? t("Отыр")
-                            : t("Тұрып кетті")}
-                      </span>
-                    </p>
+                  <div className="flex flex-col items-end gap-2 shrink-0">
+                    <div className="text-right">
+                      <p className="text-[11px] text-stone-500">{t("Орын сенсоры")}</p>
+                      <p className="mt-0.5 inline-flex items-center gap-1.5 text-xs font-semibold text-[#181416]">
+                        <Radio className="w-3.5 h-3.5 text-[#6B1D2F]" />
+                        <span>
+                          {selectedSeat.sensorState === "empty"
+                            ? t("Бос")
+                            : selectedSeat.sensorState === "seated"
+                              ? t("Отыр")
+                              : t("Тұрып кетті")}
+                        </span>
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => void handleCopyQrLink(selectedSeat.id)}
+                      className="inline-flex items-center gap-1.5 px-2.5 py-1 text-[11px] font-semibold text-stone-700 bg-[#F7F5F4] border border-stone-200 hover:border-[#6B1D2F] hover:text-[#6B1D2F] rounded-md transition-colors cursor-pointer whitespace-nowrap"
+                    >
+                      {copiedQr ? (
+                        <>
+                          <Check className="w-3 h-3 text-emerald-600" />
+                          <span>{t("Сілтеме көшірілді")}</span>
+                        </>
+                      ) : (
+                        <>
+                          <QrCode className="w-3 h-3" />
+                          <span>{t("QR-сілтеме")}</span>
+                        </>
+                      )}
+                    </button>
                   </div>
                 </div>
 

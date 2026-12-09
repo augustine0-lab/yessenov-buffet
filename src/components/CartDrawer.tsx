@@ -7,13 +7,24 @@ import {
   STANDARD_DELIVERY_FEE,
   getEffectiveDishPrice,
 } from "../data/menu";
-import type { DiningSeat, MenuItem, Order, ServiceMode } from "../data/menu";
+import type {
+  DiningSeat,
+  MenuItem,
+  MenuOption,
+  Order,
+  ServiceMode,
+} from "../data/menu";
 import { SafeImage } from "./SafeImage";
 import { getOpenStatus } from "../data/hours";
 
 export interface CartEntry {
   dish: MenuItem;
   quantity: number;
+  option?: MenuOption;
+}
+
+export function getCartEntryKey(dishId: string, optionLabel?: string): string {
+  return optionLabel ? `${dishId}::${optionLabel}` : dishId;
 }
 
 interface CartDrawerProps {
@@ -22,8 +33,8 @@ interface CartDrawerProps {
   seats: DiningSeat[];
   initialSeatId?: string | null;
   onClose: () => void;
-  onUpdateQuantity: (dishId: string, delta: number) => void;
-  onRemoveItem: (dishId: string) => void;
+  onUpdateQuantity: (entryKey: string, delta: number) => void;
+  onRemoveItem: (entryKey: string) => void;
   onOrderCreated: (order: Order) => void;
 }
 
@@ -59,7 +70,11 @@ export function CartDrawer({
   }, [initialSeatId, isOpen]);
 
   const subtotal = items.reduce((sum, entry) => {
-    const { price } = getEffectiveDishPrice(entry.dish);
+    const { price } = getEffectiveDishPrice(
+      entry.dish,
+      Date.now(),
+      entry.option?.price
+    );
     return sum + price * entry.quantity;
   }, 0);
 
@@ -180,6 +195,7 @@ export function CartDrawer({
           items: items.map((entry) => ({
             dishId: entry.dish.id,
             quantity: entry.quantity,
+            ...(entry.option ? { optionLabel: entry.option.label } : {}),
           })),
         }),
       });
@@ -297,10 +313,25 @@ export function CartDrawer({
               {/* Cart Items */}
               <div className="space-y-3">
                 {items.map((entry) => {
-                  const pricing = getEffectiveDishPrice(entry.dish);
+                  const entryKey = getCartEntryKey(
+                    entry.dish.id,
+                    entry.option?.label
+                  );
+                  const pricing = getEffectiveDishPrice(
+                    entry.dish,
+                    Date.now(),
+                    entry.option?.price
+                  );
+                  const totalDishInCart = items
+                    .filter((e) => e.dish.id === entry.dish.id)
+                    .reduce((sum, e) => sum + e.quantity, 0);
+                  const atStockLimit =
+                    !entry.dish.isMadeToOrder &&
+                    typeof entry.dish.stockCount === "number" &&
+                    totalDishInCart >= entry.dish.stockCount;
                   return (
                     <div
-                      key={entry.dish.id}
+                      key={entryKey}
                       className="bg-white border border-stone-200 rounded-lg p-3.5 flex items-center gap-3.5"
                     >
                       <div className="w-16 h-16 rounded-md overflow-hidden bg-stone-100 shrink-0">
@@ -318,6 +349,11 @@ export function CartDrawer({
                         <h3 className="text-sm font-semibold text-[#181416] truncate">
                           {t(entry.dish.name)}
                         </h3>
+                        {entry.option && (
+                          <p className="text-xs font-medium text-[#6B1D2F] mt-0.5 truncate">
+                            {t(entry.option.label)}
+                          </p>
+                        )}
                         <p className="text-xs text-stone-500 mt-0.5 tabular-nums">
                           {entry.dish.weight} · {entry.dish.nutrition.calories}{" "}
                           {t("ккал")}
@@ -330,7 +366,7 @@ export function CartDrawer({
                           {pricing.isDiscounted && (
                             <span className="ml-2 text-xs text-stone-400 line-through font-normal">
                               {(
-                                entry.dish.price * entry.quantity
+                                pricing.basePrice * entry.quantity
                               ).toLocaleString("ru-RU")}{" "}
                               ₸
                             </span>
@@ -340,8 +376,10 @@ export function CartDrawer({
                       <div className="flex flex-col items-end gap-2 shrink-0">
                         <button
                           type="button"
-                          onClick={() => onRemoveItem(entry.dish.id)}
-                          aria-label={t("{name} өшіру", { name: entry.dish.name })}
+                          onClick={() => onRemoveItem(entryKey)}
+                          aria-label={t("{name} өшіру", {
+                            name: t(entry.dish.name),
+                          })}
                           className="text-stone-400 hover:text-red-600 transition-colors cursor-pointer"
                         >
                           <Trash2 className="w-4 h-4" />
@@ -349,7 +387,7 @@ export function CartDrawer({
                         <div className="flex items-center border border-stone-200 rounded-md">
                           <button
                             type="button"
-                            onClick={() => onUpdateQuantity(entry.dish.id, -1)}
+                            onClick={() => onUpdateQuantity(entryKey, -1)}
                             aria-label={t("Санын азайту")}
                             className="w-7 h-7 flex items-center justify-center text-stone-600 hover:text-[#181416] cursor-pointer"
                           >
@@ -360,9 +398,10 @@ export function CartDrawer({
                           </span>
                           <button
                             type="button"
-                            onClick={() => onUpdateQuantity(entry.dish.id, 1)}
+                            disabled={atStockLimit || totalDishInCart >= 20}
+                            onClick={() => onUpdateQuantity(entryKey, 1)}
                             aria-label={t("Санын көбейту")}
-                            className="w-7 h-7 flex items-center justify-center text-stone-600 hover:text-[#181416] cursor-pointer"
+                            className="w-7 h-7 flex items-center justify-center text-stone-600 hover:text-[#181416] disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
                           >
                             <Plus className="w-3.5 h-3.5" />
                           </button>

@@ -1,6 +1,6 @@
 {
-  "name": "Алаша — Онлайн Тапсырыс Жүйесі",
-  "description": "Мейрамхана мәзірі, тағам фотосы арқылы құрамы мен калориясын анықтау, онлайн тапсырыс беру және жеткізу мәртебесін бақылау жүйесі.",
+  "name": "Yessenov University · 2-қабат: CANTEEN · URBO · YoGood",
+  "description": "Yessenov University 2-қабат буфеті: мәзір, тағам фотосы арқылы ЖИ-талдау, үстел брондау және тапсырысты бақылау жүйесі.",
   "requestFramePermissions": ["camera"],
   "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
 }

@@ -10,11 +10,16 @@ import {
   Radio,
   X,
 } from "lucide-react";
-import { HERO_IMAGE, MENU_ITEMS } from "./data/menu";
+import {
+  HERO_IMAGE,
+  MENU_ITEMS,
+  getDefaultMenuOption,
+} from "./data/menu";
 import type {
   DiningSeat,
   FreshBatchAlert,
   MenuItem,
+  MenuOption,
   Order,
 } from "./data/menu";
 import { Header } from "./components/Header";
@@ -23,12 +28,23 @@ import { SeatBookingSection } from "./components/SeatBookingSection";
 import { DishScanner } from "./components/DishScanner";
 import { MenuSection } from "./components/MenuSection";
 import { DishDetailModal } from "./components/DishDetailModal";
-import { CartDrawer } from "./components/CartDrawer";
+import { CartDrawer, getCartEntryKey } from "./components/CartDrawer";
 import type { CartEntry } from "./components/CartDrawer";
 import { DeliveryTracker } from "./components/DeliveryTracker";
 import { HoursTable, OpenBadge } from "./components/OpeningHours";
 
 const DEMO_ORDER_ID = "YU-1042";
+
+function readSeatParamFromUrl(): string | null {
+  try {
+    const raw = new URLSearchParams(window.location.search).get("seat");
+    if (!raw) return null;
+    const normalized = raw.trim().toUpperCase();
+    return /^T-\d{1,2}$/.test(normalized) ? normalized : null;
+  } catch {
+    return null;
+  }
+}
 
 function readStoredList(key: string): string[] {
   try {
@@ -57,10 +73,14 @@ export default function App() {
   const [readyToast, setReadyToast] = useState<string | null>(null);
   const lastStatusRef = useRef<Record<string, string>>({});
   const latestAlertIdRef = useRef<string | null>(null);
+  const qrScrolledRef = useRef(false);
+  const [qrSeatParam] = useState<string | null>(() => readSeatParamFromUrl());
 
   const [seats, setSeats] = useState<DiningSeat[]>([]);
-  const [selectedSeatId, setSelectedSeatId] = useState<string>("T-01");
-  const [cartSeatId, setCartSeatId] = useState<string | null>(null);
+  const [selectedSeatId, setSelectedSeatId] = useState<string>(
+    () => qrSeatParam ?? "T-01"
+  );
+  const [cartSeatId, setCartSeatId] = useState<string | null>(qrSeatParam);
 
   const [cart, setCart] = useState<CartEntry[]>([]);
   const [isCartOpen, setIsCartOpen] = useState(false);
@@ -100,8 +120,17 @@ export default function App() {
     let added = 0;
     for (const it of order.items) {
       const dish = menuItems.find((m) => m.id === it.dishId);
-      if (dish && dish.available !== false) {
-        addToCart(dish, it.quantity);
+      const inStock =
+        dish &&
+        dish.available !== false &&
+        (dish.isMadeToOrder ||
+          typeof dish.stockCount !== "number" ||
+          dish.stockCount > 0);
+      if (dish && inStock) {
+        const opt = it.optionLabel
+          ? dish.options?.find((o) => o.label === it.optionLabel)
+          : undefined;
+        addToCart(dish, it.quantity, opt);
         added += 1;
       }
     }
@@ -210,6 +239,17 @@ export default function App() {
       clearInterval(orderAndMenuInterval);
     };
   }, [fetchMenu, fetchSeats, fetchOrders]);
+
+  useEffect(() => {
+    if (!qrSeatParam || qrScrolledRef.current || seats.length === 0) return;
+    qrScrolledRef.current = true;
+    if (seats.some((s) => s.id === qrSeatParam)) {
+      document.getElementById("booking")?.scrollIntoView({ behavior: "smooth" });
+    } else {
+      setSelectedSeatId(seats[0].id);
+      setCartSeatId(null);
+    }
+  }, [qrSeatParam, seats]);
 
   // Tell the student when their own order is ready on the counter
   useEffect(() => {
@@ -328,32 +368,82 @@ export default function App() {
     }
   }
 
-  function addToCart(dish: MenuItem, quantity = 1) {
+  function addToCart(dish: MenuItem, quantity = 1, option?: MenuOption) {
+    const resolvedOption = option ?? getDefaultMenuOption(dish);
+    const key = getCartEntryKey(dish.id, resolvedOption?.label);
     setCart((prev) => {
-      const existing = prev.find((e) => e.dish.id === dish.id);
+      if (dish.available === false) return prev;
+      const maxTotal = dish.isMadeToOrder
+        ? 20
+        : Math.min(
+            20,
+            typeof dish.stockCount === "number" ? dish.stockCount : 20
+          );
+      if (maxTotal <= 0) return prev;
+      const currentDishTotal = prev
+        .filter((e) => e.dish.id === dish.id)
+        .reduce((sum, e) => sum + e.quantity, 0);
+      const roomLeft = Math.max(0, maxTotal - currentDishTotal);
+      if (roomLeft === 0) return prev;
+      const addQty = Math.min(quantity, roomLeft);
+
+      const existing = prev.find(
+        (e) => getCartEntryKey(e.dish.id, e.option?.label) === key
+      );
       if (existing) {
         return prev.map((e) =>
-          e.dish.id === dish.id
-            ? { ...e, quantity: Math.min(20, e.quantity + quantity) }
+          getCartEntryKey(e.dish.id, e.option?.label) === key
+            ? { ...e, quantity: e.quantity + addQty }
             : e
         );
       }
-      return [...prev, { dish, quantity }];
+      return [...prev, { dish, quantity: addQty, option: resolvedOption }];
     });
   }
 
-  function updateCartQuantity(dishId: string, delta: number) {
-    setCart((prev) =>
-      prev
-        .map((e) =>
-          e.dish.id === dishId ? { ...e, quantity: e.quantity + delta } : e
-        )
-        .filter((e) => e.quantity > 0)
-    );
+  function updateCartQuantity(entryKey: string, delta: number) {
+    setCart((prev) => {
+      const target = prev.find(
+        (e) => getCartEntryKey(e.dish.id, e.option?.label) === entryKey
+      );
+      if (!target) return prev;
+      const maxTotal = target.dish.isMadeToOrder
+        ? 20
+        : Math.min(
+            20,
+            typeof target.dish.stockCount === "number"
+              ? target.dish.stockCount
+              : 20
+          );
+      const currentDishTotal = prev
+        .filter((e) => e.dish.id === target.dish.id)
+        .reduce((sum, e) => sum + e.quantity, 0);
+      if (delta > 0 && currentDishTotal >= maxTotal) return prev;
+
+      return prev
+        .map((e) => {
+          if (getCartEntryKey(e.dish.id, e.option?.label) !== entryKey) {
+            return e;
+          }
+          const nextQty =
+            delta > 0
+              ? Math.min(
+                  e.quantity + delta,
+                  maxTotal - (currentDishTotal - e.quantity)
+                )
+              : e.quantity + delta;
+          return { ...e, quantity: nextQty };
+        })
+        .filter((e) => e.quantity > 0);
+    });
   }
 
-  function removeCartItem(dishId: string) {
-    setCart((prev) => prev.filter((e) => e.dish.id !== dishId));
+  function removeCartItem(entryKey: string) {
+    setCart((prev) =>
+      prev.filter(
+        (e) => getCartEntryKey(e.dish.id, e.option?.label) !== entryKey
+      )
+    );
   }
 
   function handleOrderCreated(order: Order) {
@@ -362,6 +452,7 @@ export default function App() {
     setActiveOrderId(order.id);
     setCart([]);
     setIsCartOpen(false);
+    void fetchMenu(false);
     document.getElementById("delivery")?.scrollIntoView({ behavior: "smooth" });
   }
 
@@ -573,6 +664,11 @@ export default function App() {
         <SeatBookingSection
           seats={seats}
           selectedSeatId={selectedSeatId}
+          qrSeatId={
+            qrSeatParam && seats.some((s) => s.id === qrSeatParam)
+              ? qrSeatParam
+              : null
+          }
           onSelectSeat={(id) => setSelectedSeatId(id)}
           onBookSeat={handleBookSeat}
           onLeaveSeat={handleLeaveSeat}
@@ -675,9 +771,13 @@ export default function App() {
 
       <DishDetailModal
         key={selectedDish?.id ?? "closed"}
-        dish={selectedDish}
+        dish={
+          selectedDish
+            ? menuItems.find((m) => m.id === selectedDish.id) ?? selectedDish
+            : null
+        }
         onClose={() => setSelectedDish(null)}
-        onAddToCart={(dish, qty) => addToCart(dish, qty)}
+        onAddToCart={(dish, qty, opt) => addToCart(dish, qty, opt)}
         onReviewPosted={() => void fetchMenu(false)}
       />
 

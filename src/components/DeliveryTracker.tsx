@@ -293,11 +293,12 @@ export function DeliveryTracker({
                 <div className="space-y-3">
                   {activeOrder.items.map((item) => (
                     <div
-                      key={item.dishId}
+                      key={`${item.dishId}-${item.optionLabel ?? ""}`}
                       className="flex items-center justify-between gap-3 text-sm"
                     >
                       <span className="text-stone-700 truncate">
-                        {t(item.name)}{" "}
+                        {t(item.name)}
+                        {item.optionLabel ? ` (${t(item.optionLabel)})` : ""}{" "}
                         <span className="font-mono text-xs text-stone-500">
                           ×{item.quantity}
                         </span>

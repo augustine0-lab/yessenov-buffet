@@ -58,6 +58,19 @@ function formatRemaining(minutes: number): string {
   return t("{mins} мин", { mins });
 }
 
+type AllergenKey = "lactose" | "gluten" | "nuts" | "eggs";
+
+const ALLERGEN_FILTERS: ReadonlyArray<{
+  key: AllergenKey;
+  label: string;
+  pattern: RegExp;
+}> = [
+  { key: "lactose", label: "Лактозасыз", pattern: /сүт|лактоза/i },
+  { key: "gluten", label: "Глютенсіз", pattern: /глютен/i },
+  { key: "nuts", label: "Жаңғақсыз", pattern: /жаңғақ/i },
+  { key: "eggs", label: "Жұмыртқасыз", pattern: /жұмыртқа/i },
+];
+
 export function MenuSection({
   items,
   freshAlerts,
@@ -84,6 +97,7 @@ export function MenuSection({
   const [onlyMicrowave, setOnlyMicrowave] = useState(false);
   const [onlyDiscount, setOnlyDiscount] = useState(false);
   const [onlyFavs, setOnlyFavs] = useState(false);
+  const [excludedAllergens, setExcludedAllergens] = useState<AllergenKey[]>([]);
   const [showBoardPhoto, setShowBoardPhoto] = useState<
     null | "urbo" | "yogood"
   >(null);
@@ -94,7 +108,10 @@ export function MenuSection({
   }, []);
 
   const dailySpecials = items.filter(
-    (i) => (i.dailyDiscountPercent ?? 0) > 0 && i.available !== false
+    (i) =>
+      (i.dailyDiscountPercent ?? 0) > 0 &&
+      i.available !== false &&
+      (i.isMadeToOrder || typeof i.stockCount !== "number" || i.stockCount > 0)
   );
 
   const priceCeiling = Math.max(...items.map((i) => i.price), 1000);
@@ -123,6 +140,10 @@ export function MenuSection({
       const matchesMicrowave = !onlyMicrowave || Boolean(item.canMicrowave);
       const matchesDiscount = !onlyDiscount || pricing.isDiscounted;
       const matchesFav = !onlyFavs || favorites.includes(item.id);
+      const matchesAllergens = excludedAllergens.every((key) => {
+        const rule = ALLERGEN_FILTERS.find((f) => f.key === key);
+        return !rule || !item.allergens.some((a) => rule.pattern.test(a));
+      });
       return (
         matchesVenue &&
         matchesCategory &&
@@ -130,7 +151,8 @@ export function MenuSection({
         matchesPrice &&
         matchesMicrowave &&
         matchesDiscount &&
-        matchesFav
+        matchesFav &&
+        matchesAllergens
       );
     })
     .sort((a, b) => {
@@ -151,7 +173,14 @@ export function MenuSection({
     onlyMicrowave ||
     onlyDiscount ||
     onlyFavs ||
+    excludedAllergens.length > 0 ||
     sortBy !== "default";
+
+  function toggleAllergen(key: AllergenKey) {
+    setExcludedAllergens((prev) =>
+      prev.includes(key) ? prev.filter((k) => k !== key) : [...prev, key]
+    );
+  }
 
   function resetFilters() {
     setActiveVenue("Барлығы");
@@ -161,6 +190,7 @@ export function MenuSection({
     setOnlyMicrowave(false);
     setOnlyDiscount(false);
     setOnlyFavs(false);
+    setExcludedAllergens([]);
     setSortBy("default");
   }
 
@@ -551,71 +581,95 @@ export function MenuSection({
         </div>
 
         {/* Extra filters: sort, price, quick toggles */}
-        <div className="mb-8 flex flex-wrap items-center gap-x-5 gap-y-3 text-xs">
-          <label className="inline-flex items-center gap-2 text-stone-600">
-            <span>{t("Сұрыптау")}</span>
-            <select
-              value={sortBy}
-              onChange={(e) => setSortBy(e.target.value as typeof sortBy)}
-              className="px-2.5 py-1.5 bg-white border border-stone-200 rounded-lg text-xs focus:outline-none focus:border-[#6B1D2F]"
-            >
-              <option value="default">{t("Әдепкі")}</option>
-              <option value="price_asc">{t("Баға: арзаннан қымбатқа")}</option>
-              <option value="price_desc">{t("Баға: қымбаттан арзанға")}</option>
-              <option value="kcal_asc">{t("Калория: аздан көпке")}</option>
-            </select>
-          </label>
-          <label className="inline-flex items-center gap-2 text-stone-600">
-            <span>
-              {maxPrice === null
-                ? t("Бағасы: кез келген")
-                : t("Бағасы: {price} ₸ дейін", { price: maxPrice.toLocaleString("ru-RU") })}
+        <div className="mb-8 space-y-3 text-xs">
+          <div className="flex flex-wrap items-center gap-x-5 gap-y-3">
+            <label className="inline-flex items-center gap-2 text-stone-600">
+              <span>{t("Сұрыптау")}</span>
+              <select
+                value={sortBy}
+                onChange={(e) => setSortBy(e.target.value as typeof sortBy)}
+                className="px-2.5 py-1.5 bg-white border border-stone-200 rounded-lg text-xs focus:outline-none focus:border-[#6B1D2F]"
+              >
+                <option value="default">{t("Әдепкі")}</option>
+                <option value="price_asc">{t("Баға: арзаннан қымбатқа")}</option>
+                <option value="price_desc">{t("Баға: қымбаттан арзанға")}</option>
+                <option value="kcal_asc">{t("Калория: аздан көпке")}</option>
+              </select>
+            </label>
+            <label className="inline-flex items-center gap-2 text-stone-600">
+              <span>
+                {maxPrice === null
+                  ? t("Бағасы: кез келген")
+                  : t("Бағасы: {price} ₸ дейін", { price: maxPrice.toLocaleString("ru-RU") })}
+              </span>
+              <input
+                type="range"
+                min={200}
+                max={priceCeiling}
+                step={50}
+                value={maxPrice ?? priceCeiling}
+                onChange={(e) => {
+                  const v = Number(e.target.value);
+                  setMaxPrice(v >= priceCeiling ? null : v);
+                }}
+                aria-label={t("Максималды баға")}
+                className="accent-[#6B1D2F] w-32 sm:w-40"
+              />
+            </label>
+            {[
+              { on: onlyMicrowave, set: setOnlyMicrowave, label: t("Микротолқында жылытуға болады") },
+              { on: onlyDiscount, set: setOnlyDiscount, label: t("Жеңілдікпен (−30%)") },
+              { on: onlyFavs, set: setOnlyFavs, label: t("Таңдаулылар") },
+            ].map((chip) => (
+              <button
+                key={chip.label}
+                type="button"
+                aria-pressed={chip.on}
+                onClick={() => chip.set(!chip.on)}
+                className={`px-3 py-1.5 font-semibold rounded-full border transition-colors cursor-pointer ${
+                  chip.on
+                    ? "bg-[#6B1D2F] text-white border-[#6B1D2F]"
+                    : "bg-white text-stone-700 border-stone-200 hover:border-stone-300"
+                }`}
+              >
+                {chip.label}
+              </button>
+            ))}
+            {filtersActive && (
+              <button
+                type="button"
+                onClick={resetFilters}
+                className="text-[#6B1D2F] font-semibold hover:underline cursor-pointer"
+              >
+                {t("Сүзгілерді тазалау")}
+              </button>
+            )}
+            <span className="ml-auto text-stone-500 tabular-nums">
+              {t("Табылды: {n}", { n: filtered.length })}
             </span>
-            <input
-              type="range"
-              min={200}
-              max={priceCeiling}
-              step={50}
-              value={maxPrice ?? priceCeiling}
-              onChange={(e) => {
-                const v = Number(e.target.value);
-                setMaxPrice(v >= priceCeiling ? null : v);
-              }}
-              aria-label={t("Максималды баға")}
-              className="accent-[#6B1D2F] w-32 sm:w-40"
-            />
-          </label>
-          {[
-            { on: onlyMicrowave, set: setOnlyMicrowave, label: t("Микротолқында жылытуға болады") },
-            { on: onlyDiscount, set: setOnlyDiscount, label: t("Жеңілдікпен (−30%)") },
-            { on: onlyFavs, set: setOnlyFavs, label: t("Таңдаулылар") },
-          ].map((chip) => (
-            <button
-              key={chip.label}
-              type="button"
-              aria-pressed={chip.on}
-              onClick={() => chip.set(!chip.on)}
-              className={`px-3 py-1.5 font-semibold rounded-full border transition-colors cursor-pointer ${
-                chip.on
-                  ? "bg-[#6B1D2F] text-white border-[#6B1D2F]"
-                  : "bg-white text-stone-700 border-stone-200 hover:border-stone-300"
-              }`}
-            >
-              {chip.label}
-            </button>
-          ))}
-          {filtersActive && (
-            <button
-              type="button"
-              onClick={resetFilters}
-              className="text-[#6B1D2F] font-semibold hover:underline cursor-pointer"
-            >
-              {t("Сүзгілерді тазалау")}
-            </button>
-          )}
-          <span className="ml-auto text-stone-500 tabular-nums">
-            {t("Табылды: {n}", { n: filtered.length })}
-          </span>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="text-stone-500 font-medium">{t("Аллергенсіз:")}</span>
+            {ALLERGEN_FILTERS.map((rule) => {
+              const active = excludedAllergens.includes(rule.key);
+              return (
+                <button
+                  key={rule.key}
+                  type="button"
+                  aria-pressed={active}
+                  onClick={() => toggleAllergen(rule.key)}
+                  className={`px-3 py-1 font-semibold rounded-full border transition-colors cursor-pointer ${
+                    active
+                      ? "bg-[#181416] text-white border-[#181416]"
+                      : "bg-white text-stone-700 border-stone-200 hover:border-stone-300"
+                  }`}
+                >
+                  {t(rule.label)}
+                </button>
+              );
+            })}
+          </div>
         </div>
 
         {/* Product Grid */}
@@ -641,7 +695,16 @@ export function MenuSection({
               const isAdded = justAddedId === item.id;
               const pricing = getEffectiveDishPrice(item, nowMs);
               const isFav = favorites.includes(item.id);
-              const unavailable = item.available === false;
+              const unavailable =
+                item.available === false ||
+                (!item.isMadeToOrder &&
+                  typeof item.stockCount === "number" &&
+                  item.stockCount <= 0);
+              const lowStock =
+                !item.isMadeToOrder &&
+                typeof item.stockCount === "number" &&
+                item.stockCount > 0 &&
+                item.stockCount <= 5;
 
               return (
                 <article
@@ -696,6 +759,14 @@ export function MenuSection({
                         <span className="tabular-nums">
                           {item.nutrition.calories} {t("ккал")}
                         </span>
+                        {item.options && item.options.length > 0 && (
+                          <>
+                            <span aria-hidden="true">·</span>
+                            <span className="px-1.5 py-0.5 rounded bg-stone-100 text-stone-700 font-medium">
+                              {t("{n} нұсқа", { n: item.options.length })}
+                            </span>
+                          </>
+                        )}
                       </div>
 
                       <h3 className="mt-2 font-display text-lg font-semibold text-[#181416] leading-snug">
@@ -738,11 +809,20 @@ export function MenuSection({
                             </span>
                           )}
                         </div>
-                        {item.canMicrowave && (
-                          <p className="text-[11px] text-stone-500 inline-flex items-center gap-1">
-                            <Flame className="w-3 h-3 text-[#6B1D2F]" />
-                            <span>{t("Микротолқында жылытуға болады")}</span>
-                          </p>
+                        {(item.canMicrowave || lowStock) && (
+                          <div className="flex flex-wrap items-center justify-between gap-2">
+                            {item.canMicrowave && (
+                              <p className="text-[11px] text-stone-500 inline-flex items-center gap-1">
+                                <Flame className="w-3 h-3 text-[#6B1D2F]" />
+                                <span>{t("Микротолқында жылытуға болады")}</span>
+                              </p>
+                            )}
+                            {lowStock && (
+                              <p className="text-[11px] font-semibold text-amber-700 font-mono tabular-nums">
+                                {t("Қалды: {n} дана", { n: item.stockCount ?? 0 })}
+                              </p>
+                            )}
+                          </div>
                         )}
                       </div>
                     </div>

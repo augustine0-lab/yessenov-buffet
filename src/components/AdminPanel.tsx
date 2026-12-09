@@ -439,8 +439,10 @@ export function AdminPanel() {
                 </div>
                 <ul className="mt-3 text-sm text-stone-700 space-y-0.5">
                   {o.items.map((it) => (
-                    <li key={it.dishId}>
-                      {t(it.name)} <span className="font-mono text-xs text-stone-500">×{it.quantity}</span>
+                    <li key={`${it.dishId}-${it.optionLabel ?? ""}`}>
+                      {t(it.name)}
+                      {it.optionLabel ? ` (${t(it.optionLabel)})` : ""}{" "}
+                      <span className="font-mono text-xs text-stone-500">×{it.quantity}</span>
                     </li>
                   ))}
                 </ul>

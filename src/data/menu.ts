@@ -54,7 +54,7 @@ export interface Nutrition {
   carbs: number;
 }
 
-/** Вариант объёма/вкуса с отдельной ценой (справочно: в корзину идёт price товара). */
+/** Вариант объёма или вкуса с отдельной ценой. */
 export interface MenuOption {
   label: string;
   price: number;
@@ -141,6 +141,7 @@ export type DeliveryStatus =
 export interface OrderItem {
   dishId: string;
   name: string;
+  optionLabel?: string;
   price: number;
   quantity: number;
   image: string;
@@ -268,10 +269,17 @@ export interface EffectivePrice {
   isExpired: boolean;
 }
 
+export function getDefaultMenuOption(item: MenuItem): MenuOption | undefined {
+  if (!item.options || item.options.length === 0) return undefined;
+  return item.options.find((o) => o.price === item.price) ?? item.options[0];
+}
+
 export function getEffectiveDishPrice(
   item: MenuItem,
-  nowMs: number = Date.now()
+  nowMs: number = Date.now(),
+  optionPrice?: number
 ): EffectivePrice {
+  const basePrice = typeof optionPrice === "number" ? optionPrice : item.price;
   const dailyPercent = Math.min(
     50,
     Math.max(0, Math.round(item.dailyDiscountPercent ?? 0))
@@ -307,12 +315,12 @@ export function getEffectiveDishPrice(
   const isDiscounted = discountPercent > 0;
   const price =
     discountPercent > 0
-      ? Math.round((item.price * (100 - discountPercent)) / 100)
-      : item.price;
+      ? Math.round((basePrice * (100 - discountPercent)) / 100)
+      : basePrice;
 
   return {
     price,
-    basePrice: item.price,
+    basePrice,
     isDiscounted,
     isDailySpecial,
     remainingMinutes,

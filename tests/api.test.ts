@@ -177,3 +177,76 @@ test("блюдо дня: скидка применяется к цене в за
   const { order } = await res.json();
   assert.equal(order.items[0].price, 360); // 450 − 20%
 });
+
+test("опции блюда: валидация optionLabel и цена выбранного варианта", async () => {
+  const bad = await fetch(
+    `${BASE}/api/orders`,
+    json({
+      customerName: "Опции",
+      phone: "+77015552222",
+      address: "Зал",
+      items: [{ dishId: "urbo-cappuccino", quantity: 1, optionLabel: "9.9 л" }],
+    })
+  );
+  assert.equal(bad.status, 400);
+
+  const ok = await fetch(
+    `${BASE}/api/orders`,
+    json({
+      customerName: "Опции",
+      phone: "+77015552222",
+      address: "Зал",
+      items: [{ dishId: "urbo-cappuccino", quantity: 1, optionLabel: "0.4 л" }],
+    })
+  );
+  assert.equal(ok.status, 201);
+  const { order } = await ok.json();
+  assert.equal(order.items[0].optionLabel, "0.4 л");
+  assert.equal(order.items[0].price, 1290);
+  assert.equal(order.total, 1290);
+});
+
+test("остатки: списание stockCount, автоотключение при 0 и возврат после fresh-batch", async () => {
+  const orderBurger = (qty: number) =>
+    fetch(
+      `${BASE}/api/orders`,
+      json({
+        customerName: "Остаток",
+        phone: "+77015553333",
+        address: "Зал",
+        items: [{ dishId: "canteen-burger", quantity: qty }],
+      })
+    );
+
+  // Стартовый остаток canteen-burger = 14
+  assert.equal((await orderBurger(10)).status, 201);
+  let menu = await (await fetch(`${BASE}/api/menu`)).json();
+  let burger = menu.items.find((i: { id: string }) => i.id === "canteen-burger");
+  assert.equal(burger.stockCount, 4);
+
+  // Нельзя заказать больше остатка
+  assert.equal((await orderBurger(5)).status, 409);
+
+  // Забираем последние 4 -> остаток 0 и available = false
+  assert.equal((await orderBurger(4)).status, 201);
+  menu = await (await fetch(`${BASE}/api/menu`)).json();
+  burger = menu.items.find((i: { id: string }) => i.id === "canteen-burger");
+  assert.equal(burger.stockCount, 0);
+  assert.equal(burger.available, false);
+
+  // При остатке 0 заказ отклонён
+  assert.equal((await orderBurger(1)).status, 409);
+
+  // Новая партия возвращает товар в продажу
+  const batchRes = await fetch(`${BASE}/api/menu/canteen-burger/fresh-batch`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...auth() },
+    body: JSON.stringify({ quantity: 12 }),
+  });
+  assert.equal(batchRes.status, 201);
+  const batchData = await batchRes.json();
+  assert.equal(batchData.item.stockCount, 12);
+  assert.equal(batchData.item.available, true);
+
+  assert.equal((await orderBurger(1)).status, 201);
+});
