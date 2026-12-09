@@ -7,8 +7,10 @@ import {
   Monitor,
   Package,
   Phone,
+  QrCode,
   RotateCcw,
   Search,
+  Send,
   Truck,
   ArrowRight,
   MapPin,
@@ -24,6 +26,7 @@ interface DeliveryTrackerProps {
   onLookupOrder: (id: string) => Promise<string | null>;
   myOrderIds: string[];
   onReorder: (order: Order) => void;
+  onOpenKaspiQr?: (order: Order) => void;
 }
 
 const STEP_ICONS: Record<DeliveryStatus, typeof Clock> = {
@@ -42,6 +45,7 @@ export function DeliveryTracker({
   onLookupOrder,
   myOrderIds,
   onReorder,
+  onOpenKaspiQr,
 }: DeliveryTrackerProps) {
   const [searchId, setSearchId] = useState("");
   const [lookupError, setLookupError] = useState<string | null>(null);
@@ -189,6 +193,31 @@ export function DeliveryTracker({
                         </span>
                       </span>
                     )}
+                    {activeOrder.paymentMethod === "online" && (
+                      activeOrder.paymentStatus === "paid" ? (
+                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-800 text-[11px] font-semibold">
+                          <CheckCircle2 className="w-3 h-3" />
+                          <span>{t("Kaspi QR төленді")}</span>
+                        </span>
+                      ) : (
+                        <>
+                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-amber-50 border border-amber-200 text-amber-800 text-[11px] font-semibold">
+                            <QrCode className="w-3 h-3" />
+                            <span>{t("Kaspi QR төлемі күтілуде")}</span>
+                          </span>
+                          {onOpenKaspiQr && (
+                            <button
+                              type="button"
+                              onClick={() => onOpenKaspiQr(activeOrder)}
+                              className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-[#6B1D2F] hover:bg-[#541524] text-white text-[11px] font-semibold transition-colors cursor-pointer"
+                            >
+                              <QrCode className="w-3 h-3" />
+                              <span>{t("Kaspi QR ашу")}</span>
+                            </button>
+                          )}
+                        </>
+                      )
+                    )}
                   </div>
                   <h3 className="mt-1.5 font-display text-xl sm:text-2xl font-semibold text-[#181416]">
                     {t(DELIVERY_STEPS[currentStepIdx]?.title ?? "")}
@@ -303,6 +332,12 @@ export function DeliveryTracker({
                       <Phone className="w-3 h-3" />
                       <span>{activeOrder.courierPhone}</span>
                     </p>
+                    {activeOrder.telegramHandle && (
+                      <p className="text-xs font-mono text-[#6B1D2F] mt-1 inline-flex items-center gap-1.5">
+                        <Send className="w-3 h-3" />
+                        <span>Telegram: {activeOrder.telegramHandle}</span>
+                      </p>
+                    )}
                   </div>
                 </div>
               </div>

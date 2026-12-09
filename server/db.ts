@@ -425,10 +425,28 @@ export function openDatabase(dataDir: string): DatabaseSync {
       created_at INTEGER NOT NULL
     );
 
+    CREATE TABLE IF NOT EXISTS push_subscriptions (
+      endpoint TEXT PRIMARY KEY,
+      p256dh TEXT,
+      auth TEXT,
+      topics TEXT NOT NULL,
+      created_at TEXT NOT NULL
+    );
+
+    CREATE TABLE IF NOT EXISTS telegram_logs (
+      id TEXT PRIMARY KEY,
+      event_type TEXT NOT NULL,
+      target TEXT NOT NULL,
+      status TEXT NOT NULL,
+      message TEXT NOT NULL,
+      created_at TEXT NOT NULL
+    );
+
     CREATE INDEX IF NOT EXISTS idx_orders_created_at ON orders(created_at DESC);
     CREATE INDEX IF NOT EXISTS idx_orders_status ON orders(status);
     CREATE INDEX IF NOT EXISTS idx_reviews_dish_id ON reviews(dish_id);
     CREATE INDEX IF NOT EXISTS idx_fresh_alerts_announced ON fresh_alerts(announced_at DESC);
+    CREATE INDEX IF NOT EXISTS idx_telegram_logs_created ON telegram_logs(created_at DESC);
   `);
 
   const insertMeta = db.prepare(

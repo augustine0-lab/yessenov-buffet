@@ -1,4 +1,6 @@
+import crypto from "crypto";
 import express from "express";
+import { getCampusLocationsWithStatus } from "../../src/data/campus.ts";
 import {
   FREE_DELIVERY_THRESHOLD,
   LOYALTY_MAX_SHARE,
@@ -8,6 +10,7 @@ import {
 } from "../../src/data/menu.ts";
 import { isValidBreakSlot } from "../../src/data/hours.ts";
 import type {
+  KaspiQrInfo,
   Order,
   OrderItem,
   Review,
@@ -15,6 +18,7 @@ import type {
 } from "../../src/data/menu.ts";
 import { formatTime } from "../db.ts";
 import type { EventHub } from "../events.ts";
+import type { TelegramNotifier } from "../telegram.ts";
 import {
   BuffetStore,
   calcPromoDiscount,
@@ -25,6 +29,7 @@ import {
 export function createPublicRouter(
   store: BuffetStore,
   events: EventHub,
+  telegram: TelegramNotifier,
   requireAdmin: express.RequestHandler
 ): express.Router {
   const router = express.Router();
@@ -35,6 +40,19 @@ export function createPublicRouter(
       db: "sqlite",
       uptimeSec: Math.round(process.uptime()),
     });
+  });
+
+  router.get("/api/campus", (_req, res) => {
+    store.sweepExpiredSeats();
+    const seats = store.listSeats();
+    const freeSeats = seats.filter((s) => s.status === "free").length;
+    const menuItemsCount = store.listMenu().length;
+    const locations = getCampusLocationsWithStatus().map((loc) =>
+      loc.id === "floor2-buffet"
+        ? { ...loc, freeSeats, totalSeats: seats.length, menuItemsCount }
+        : loc
+    );
+    res.json({ locations });
   });
 
   // Menu & Freshness Endpoints
@@ -55,6 +73,7 @@ export function createPublicRouter(
       return;
     }
     events.broadcastMenu("fresh-batch", result.alert);
+    void telegram.notifyFreshBatch(result.alert);
     res.status(201).json(result);
   });
 
@@ -234,6 +253,7 @@ export function createPublicRouter(
       address,
       serviceMode,
       paymentMethod,
+      telegramHandle,
       comment,
       pickupSlot,
       items,
@@ -448,6 +468,15 @@ export function createPublicRouter(
           ? paymentMethod
           : "online";
 
+      const resolvedTelegram =
+        typeof telegramHandle === "string" && telegramHandle.trim()
+          ? telegramHandle.trim().slice(0, 64)
+          : undefined;
+      const kaspiRef =
+        validPayment === "online"
+          ? `KP-${id.replace("-", "")}-${crypto.randomBytes(2).toString("hex").toUpperCase()}`
+          : undefined;
+
       const newOrder: Order = {
         id,
         customerName: customerName.trim().slice(0, 120),
@@ -455,6 +484,9 @@ export function createPublicRouter(
         address: address.trim().slice(0, 240),
         serviceMode: validServiceMode,
         paymentMethod: validPayment,
+        paymentStatus: "pending",
+        ...(kaspiRef ? { kaspiRef } : {}),
+        ...(resolvedTelegram ? { telegramHandle: resolvedTelegram } : {}),
         comment: typeof comment === "string" ? comment.trim().slice(0, 300) : "",
         ...(resolvedPickupSlot ? { pickupSlot: resolvedPickupSlot } : {}),
         items: validatedItems,
@@ -511,6 +543,7 @@ export function createPublicRouter(
     const rawOrder = outcome.rawOrder;
     events.broadcastOrder(rawOrder);
     events.broadcastMenu("stock");
+    void telegram.notifyNewOrder(rawOrder);
 
     const autoTimer = setTimeout(() => {
       const adv = store.advanceOrderIfReceived(rawOrder.id);
@@ -531,6 +564,50 @@ export function createPublicRouter(
     }
     if (result.changed) {
       events.broadcastOrder(result.order);
+      if (result.order.status === "packing") {
+        void telegram.notifyOrderReady(result.order);
+      }
+    }
+    res.json({ order: publicOrder(result.order) });
+  });
+
+  router.get("/api/orders/:id/kaspi-qr", (req, res) => {
+    const order = store.getOrder(req.params.id);
+    if (!order) {
+      res.status(404).json({ error: "Тапсырыс табылмады." });
+      return;
+    }
+    const kaspiRef = order.kaspiRef || `KP-${order.id.replace("-", "")}`;
+    const merchantName =
+      process.env.KASPI_MERCHANT_NAME || "Yessenov Buffet · 2-қабат";
+    const basePayUrl = process.env.KASPI_PAY_URL;
+    const payUrl = basePayUrl
+      ? `${basePayUrl}${basePayUrl.includes("?") ? "&" : "?"}order=${encodeURIComponent(order.id)}&ref=${encodeURIComponent(kaspiRef)}&amount=${order.total}`
+      : `https://kaspi.kz/pay/YessenovBuffet?order=${encodeURIComponent(order.id)}&ref=${encodeURIComponent(kaspiRef)}&amount=${order.total}`;
+
+    const info: KaspiQrInfo = {
+      orderId: order.id,
+      kaspiRef,
+      amount: order.total,
+      merchantName,
+      payUrl,
+      paymentStatus: order.paymentStatus ?? "pending",
+      ...(order.paidAt ? { paidAt: order.paidAt } : {}),
+    };
+    res.json(info);
+  });
+
+  router.post("/api/orders/:id/confirm-payment", (req, res) => {
+    const kaspiRef =
+      typeof req.body?.kaspiRef === "string" ? req.body.kaspiRef : "";
+    const result = store.confirmOrderPayment(req.params.id, kaspiRef);
+    if (!result.ok) {
+      res.status(result.status).json({ error: result.error });
+      return;
+    }
+    if (!result.alreadyPaid) {
+      events.broadcastOrder(result.order);
+      void telegram.notifyPaymentConfirmed(result.order);
     }
     res.json({ order: publicOrder(result.order) });
   });
@@ -607,6 +684,61 @@ export function createPublicRouter(
 
   router.get("/api/loyalty", (req, res) => {
     res.json({ points: store.getLoyaltyPoints(String(req.query.phone ?? "")) });
+  });
+
+  // -------- Push & Public Bot Info --------
+  router.get("/api/push/status", (_req, res) => {
+    res.json({
+      supported: true,
+      subscriptionsCount: store.countPushSubscriptions(),
+    });
+  });
+
+  router.post("/api/push/subscribe", (req, res) => {
+    const subObj = req.body?.subscription ?? req.body;
+    const endpoint =
+      typeof subObj?.endpoint === "string" ? subObj.endpoint.trim() : "";
+    if (
+      !endpoint ||
+      !/^https:\/\/|^http:\/\/(localhost|127\.0\.0\.1)\b/i.test(endpoint)
+    ) {
+      res.status(400).json({ error: "Push-жазылым мекенжайы қате." });
+      return;
+    }
+    const topics = Array.isArray(req.body?.topics)
+      ? req.body.topics
+          .filter((x: unknown): x is string => typeof x === "string")
+          .slice(0, 10)
+      : ["orders", "fresh-batch"];
+    const subscriptionsCount = store.savePushSubscription({
+      endpoint: endpoint.slice(0, 500),
+      p256dh:
+        typeof subObj?.keys?.p256dh === "string"
+          ? subObj.keys.p256dh.slice(0, 300)
+          : null,
+      auth:
+        typeof subObj?.keys?.auth === "string"
+          ? subObj.keys.auth.slice(0, 300)
+          : null,
+      topics,
+    });
+    res.status(201).json({ ok: true, subscriptionsCount });
+  });
+
+  router.post("/api/push/unsubscribe", (req, res) => {
+    const endpoint = String(
+      req.body?.endpoint ?? req.body?.subscription?.endpoint ?? ""
+    ).trim();
+    if (!endpoint) {
+      res.status(400).json({ error: "Push-жазылым мекенжайы қате." });
+      return;
+    }
+    const subscriptionsCount = store.deletePushSubscription(endpoint);
+    res.json({ ok: true, subscriptionsCount });
+  });
+
+  router.get("/api/telegram/bot-info", (_req, res) => {
+    res.json(telegram.getPublicBotInfo());
   });
 
   return router;

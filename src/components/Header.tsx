@@ -1,5 +1,6 @@
 import { t, setLang, useLang } from "../i18n";
-import { ShoppingBag } from "lucide-react";
+import { Download, ShoppingBag } from "lucide-react";
+import { usePwaInstall } from "../lib/pwa";
 
 interface HeaderProps {
   cartCount: number;
@@ -8,6 +9,7 @@ interface HeaderProps {
 
 export function Header({ cartCount, onOpenCart }: HeaderProps) {
   const lang = useLang();
+  const { canInstall, promptInstall } = usePwaInstall();
   return (
     <header className="sticky top-0 z-40 bg-white/95 backdrop-blur-sm border-b border-stone-200">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-3 sm:gap-8">
@@ -61,6 +63,16 @@ export function Header({ cartCount, onOpenCart }: HeaderProps) {
 
         {/* Zone 3: 1 Primary Action */}
         <div className="flex items-center shrink-0">
+          {canInstall && (
+            <button
+              type="button"
+              onClick={() => void promptInstall()}
+              className="mr-2 inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-semibold text-[#6B1D2F] bg-[#6B1D2F]/10 hover:bg-[#6B1D2F]/15 rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+            >
+              <Download className="w-3.5 h-3.5" />
+              <span className="hidden sm:inline">{t("Орнату")}</span>
+            </button>
+          )}
           <div
             role="group"
             aria-label="Language"

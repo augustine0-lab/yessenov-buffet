@@ -2,6 +2,7 @@ import express from "express";
 import { CATEGORIES } from "../../src/data/menu.ts";
 import type { MenuItem, PromoCode } from "../../src/data/menu.ts";
 import type { EventHub } from "../events.ts";
+import type { TelegramNotifier } from "../telegram.ts";
 import { BuffetStore, STATUS_SEQUENCE } from "../store.ts";
 
 const HERO_IMAGE_FALLBACK =
@@ -81,6 +82,7 @@ function applyMenuFields(
 export function createAdminRouter(
   store: BuffetStore,
   events: EventHub,
+  telegram: TelegramNotifier,
   requireAdmin: express.RequestHandler
 ): express.Router {
   const router = express.Router();
@@ -102,6 +104,9 @@ export function createAdminRouter(
     }
     if (result.changed) {
       events.broadcastOrder(result.order);
+      if (result.order.status === "packing") {
+        void telegram.notifyOrderReady(result.order);
+      }
     }
     res.json({ order: result.order });
   });
@@ -258,6 +263,15 @@ export function createAdminRouter(
     }
     events.broadcastMenu("review");
     res.json({ ok: true });
+  });
+
+  router.get("/api/admin/telegram/status", requireAdmin, (_req, res) => {
+    res.json(telegram.getStatus());
+  });
+
+  router.post("/api/admin/telegram/test", requireAdmin, async (_req, res) => {
+    const entry = await telegram.sendTestNotification();
+    res.json({ ok: true, entry });
   });
 
   return router;

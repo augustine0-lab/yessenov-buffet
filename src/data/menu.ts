@@ -131,6 +131,8 @@ export interface DiningSeat {
 
 export type ServiceMode = "dine_in" | "pickup" | "delivery";
 
+export type PaymentStatus = "pending" | "paid";
+
 export type DeliveryStatus =
   | "received"
   | "preparing"
@@ -160,6 +162,10 @@ export interface Order {
   address: string;
   serviceMode: ServiceMode;
   paymentMethod: "online" | "cash" | "card_courier";
+  paymentStatus?: PaymentStatus;
+  kaspiRef?: string;
+  paidAt?: string;
+  telegramHandle?: string;
   comment: string;
   pickupSlot?: string;
   items: OrderItem[];
@@ -179,6 +185,25 @@ export interface Order {
   createdAt: string;
   updatedAt?: string;
   timeline: OrderTimelineEntry[];
+}
+
+export interface KaspiQrInfo {
+  orderId: string;
+  kaspiRef: string;
+  amount: number;
+  merchantName: string;
+  payUrl: string;
+  paymentStatus: PaymentStatus;
+  paidAt?: string;
+}
+
+export interface TelegramLogEntry {
+  id: string;
+  eventType: string;
+  target: string;
+  status: "sent" | "demo" | "error";
+  message: string;
+  createdAt: string;
 }
 
 export interface BoardOrderEntry {

@@ -1,13 +1,21 @@
 import { useCallback, useEffect, useState } from "react";
-import { ArrowLeft, ChefHat, Flame, LogOut, Monitor, Plus, Trash2 } from "lucide-react";
+import { ArrowLeft, Bell, ChefHat, Flame, LogOut, Monitor, Plus, Send, Trash2 } from "lucide-react";
 import { t, setLang, useLang } from "../i18n";
 import { CATEGORIES, DELIVERY_STEPS, VENUES } from "../data/menu";
-import type { DeliveryStatus, MenuItem, Order, PromoCode, Review } from "../data/menu";
+import type { DeliveryStatus, MenuItem, Order, PromoCode, Review, TelegramLogEntry } from "../data/menu";
 import { subscribeLiveEvents } from "../lib/sse";
 
 const TOKEN_KEY = "silo-admin-token";
 
-type Tab = "orders" | "menu" | "promos" | "reviews" | "stats";
+type Tab = "orders" | "menu" | "promos" | "reviews" | "stats" | "notifications";
+
+interface TelegramAdminStatus {
+  configured: boolean;
+  hasStaffChat: boolean;
+  botUsername: string | null;
+  logs: TelegramLogEntry[];
+  pushSubscriptionsCount: number;
+}
 
 interface Stats {
   totalOrders: number;
@@ -43,6 +51,8 @@ export function AdminPanel() {
   const [stats, setStats] = useState<Stats | null>(null);
   const [promos, setPromos] = useState<PromoCode[]>([]);
   const [reviews, setReviews] = useState<(Review & { dishName: string })[]>([]);
+  const [tgStatus, setTgStatus] = useState<TelegramAdminStatus | null>(null);
+  const [testingTg, setTestingTg] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
 
   const api = useCallback(
@@ -77,22 +87,37 @@ export function AdminPanel() {
 
   const loadAll = useCallback(async () => {
     try {
-      const [o, m, s, pr, rv] = await Promise.all([
+      const [o, m, s, pr, rv, tg] = await Promise.all([
         api("/api/admin/orders"),
         fetch("/api/menu").then((r) => r.json()),
         api("/api/admin/stats"),
         api("/api/admin/promos"),
         api("/api/admin/reviews"),
+        api("/api/admin/telegram/status"),
       ]);
       setOrders(o.orders);
       setMenu(m.items);
       setStats(s);
       setPromos(pr.promos);
       setReviews(rv.reviews);
+      setTgStatus(tg as TelegramAdminStatus);
     } catch {
       // 401 is handled in api(); other errors retry on next poll
     }
   }, [api]);
+
+  async function handleSendTestTelegram() {
+    setTestingTg(true);
+    try {
+      await api("/api/admin/telegram/test", { method: "POST" });
+      flash(t("Тест хабарлама тіркелді"));
+      await loadAll();
+    } catch (err) {
+      flash(err instanceof Error ? err.message : "");
+    } finally {
+      setTestingTg(false);
+    }
+  }
 
   useEffect(() => {
     if (!token) return;
@@ -335,6 +360,7 @@ export function AdminPanel() {
     { id: "promos", label: t("Промокодтар") },
     { id: "reviews", label: t("Пікірлер") },
     { id: "stats", label: t("Статистика") },
+    { id: "notifications", label: t("Хабарламалар") },
   ];
 
   return (
@@ -442,6 +468,24 @@ export function AdminPanel() {
                       {o.pickupSlot && (
                         <span className="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-[#6B1D2F] text-white">
                           {t("Үзіліске: {slot}", { slot: o.pickupSlot })}
+                        </span>
+                      )}
+                      {o.paymentMethod === "online" && (
+                        <span
+                          className={`px-2 py-0.5 rounded-full text-[11px] font-semibold border ${
+                            o.paymentStatus === "paid"
+                              ? "bg-emerald-50 text-emerald-800 border-emerald-200"
+                              : "bg-amber-50 text-amber-800 border-amber-200"
+                          }`}
+                        >
+                          {o.paymentStatus === "paid"
+                            ? t("Kaspi төленді")
+                            : t("Төлем күтілуде")}
+                        </span>
+                      )}
+                      {o.telegramHandle && (
+                        <span className="px-2 py-0.5 rounded-full text-[11px] font-mono font-semibold bg-stone-100 text-stone-700 border border-stone-200">
+                          {o.telegramHandle}
                         </span>
                       )}
                     </div>
@@ -795,6 +839,129 @@ export function AdminPanel() {
                   ))}
                 </ul>
               </div>
+            </div>
+          </div>
+        )}
+
+        {/* ---------------- Notifications (Telegram + Push) ---------------- */}
+        {tab === "notifications" && (
+          <div className="space-y-6">
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+              <div className="bg-white border border-stone-200 rounded-xl p-5">
+                <p className="text-xs text-stone-500 flex items-center gap-1.5">
+                  <Send className="w-3.5 h-3.5 text-[#6B1D2F]" />
+                  <span>{t("Telegram режимі")}</span>
+                </p>
+                <p className="font-display text-lg font-semibold mt-1.5">
+                  {tgStatus?.configured
+                    ? t("Telegram Bot")
+                    : t("Демо-журнал")}
+                </p>
+                <p className="text-xs text-stone-500 mt-1">
+                  {tgStatus?.botUsername
+                    ? `@${tgStatus.botUsername}`
+                    : t("Бот токені көрсетілмеген — лог SQLite-та сақталады")}
+                </p>
+                {tgStatus?.hasStaffChat && (
+                  <p className="text-xs text-emerald-700 mt-1 font-medium">
+                    {t("Қызметкерлер чаты қосулы")}
+                  </p>
+                )}
+              </div>
+
+              <div className="bg-white border border-stone-200 rounded-xl p-5">
+                <p className="text-xs text-stone-500 flex items-center gap-1.5">
+                  <Bell className="w-3.5 h-3.5 text-[#6B1D2F]" />
+                  <span>{t("Push жазылушылар")}</span>
+                </p>
+                <p className="font-mono text-2xl font-semibold mt-1.5">
+                  {tgStatus?.pushSubscriptionsCount ?? 0}
+                </p>
+                <p className="text-xs text-stone-500 mt-1">
+                  {t("Белсенді браузер және PWA жазылымдары")}
+                </p>
+              </div>
+
+              <div className="bg-white border border-stone-200 rounded-xl p-5 flex flex-col justify-between">
+                <div>
+                  <p className="text-xs text-stone-500">{t("Сынақ хабарламасы")}</p>
+                  <p className="text-xs text-stone-600 mt-1">
+                    {t("Telegram немесе журналға тест жазбасын жіберу.")}
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => void handleSendTestTelegram()}
+                  disabled={testingTg}
+                  className="mt-4 inline-flex items-center justify-center gap-2 px-4 py-2 text-xs font-semibold text-white bg-[#6B1D2F] hover:bg-[#541524] rounded-lg transition-colors cursor-pointer disabled:opacity-50"
+                >
+                  <Send className="w-3.5 h-3.5" />
+                  <span>
+                    {testingTg ? t("Жіберілуде...") : t("Тест хабарлама жіберу")}
+                  </span>
+                </button>
+              </div>
+            </div>
+
+            <div className="bg-white border border-stone-200 rounded-xl p-5">
+              <h2 className="text-sm font-semibold mb-4">
+                {t("Telegram хабарламалар журналы")}
+              </h2>
+              {(!tgStatus || tgStatus.logs.length === 0) ? (
+                <p className="text-sm text-stone-500">
+                  {t("Хабарлама журналы әзірге бос.")}
+                </p>
+              ) : (
+                <div className="space-y-3">
+                  {tgStatus.logs.map((entry) => (
+                    <div
+                      key={entry.id}
+                      className="border border-stone-200 rounded-lg p-3.5 bg-[#F7F5F4]"
+                    >
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span className="font-mono text-xs font-semibold text-[#181416]">
+                            {entry.eventType}
+                          </span>
+                          <span className="text-xs text-stone-500">·</span>
+                          <span className="font-mono text-xs text-stone-600">
+                            {entry.target}
+                          </span>
+                          <span
+                            className={`px-2 py-0.5 rounded-full text-[11px] font-semibold border ${
+                              entry.status === "sent"
+                                ? "bg-emerald-50 text-emerald-800 border-emerald-200"
+                                : entry.status === "error"
+                                  ? "bg-red-50 text-red-800 border-red-200"
+                                  : "bg-amber-50 text-amber-800 border-amber-200"
+                            }`}
+                          >
+                            {entry.status === "sent"
+                              ? t("Жіберілді")
+                              : entry.status === "error"
+                                ? t("Қате")
+                                : t("Демо-журнал")}
+                          </span>
+                        </div>
+                        <span className="text-xs text-stone-500 font-mono">
+                          {new Date(entry.createdAt).toLocaleString(
+                            lang === "ru" ? "ru-RU" : "kk-KZ",
+                            {
+                              hour: "2-digit",
+                              minute: "2-digit",
+                              day: "2-digit",
+                              month: "2-digit",
+                            }
+                          )}
+                        </span>
+                      </div>
+                      <p className="text-xs text-stone-700 mt-2 whitespace-pre-wrap">
+                        {entry.message}
+                      </p>
+                    </div>
+                  ))}
+                </div>
+              )}
             </div>
           </div>
         )}

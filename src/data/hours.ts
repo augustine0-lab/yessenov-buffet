@@ -75,8 +75,11 @@ function toMinutes(hhmm: string): number {
   return h * 60 + m;
 }
 
-function hoursFor(day: number): DayHours | undefined {
-  return OPENING_HOURS.find((h) => h.day === day);
+function hoursFor(
+  day: number,
+  schedule: ReadonlyArray<DayHours> = OPENING_HOURS
+): DayHours | undefined {
+  return schedule.find((h) => h.day === day);
 }
 
 export interface OpenStatus {
@@ -92,9 +95,12 @@ export interface OpenStatus {
 }
 
 /** Открыт ли буфет сейчас и когда ближайшее открытие/закрытие. */
-export function getOpenStatus(now: Date = new Date()): OpenStatus {
+export function getOpenStatus(
+  now: Date = new Date(),
+  schedule: ReadonlyArray<DayHours> = OPENING_HOURS
+): OpenStatus {
   const { day, minutes } = getLocalClock(now);
-  const today = hoursFor(day);
+  const today = hoursFor(day, schedule);
 
   if (today?.open && today.close) {
     const open = toMinutes(today.open);
@@ -121,7 +127,7 @@ export function getOpenStatus(now: Date = new Date()): OpenStatus {
 
   for (let offset = 1; offset <= 7; offset++) {
     const nextDay = (day + offset) % 7;
-    const next = hoursFor(nextDay);
+    const next = hoursFor(nextDay, schedule);
     if (next?.open && next.close) {
       return {
         isOpen: false,

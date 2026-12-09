@@ -4,7 +4,10 @@ import App from "./App";
 import { AdminPanel } from "./components/AdminPanel";
 import { KitchenDisplay } from "./components/KitchenDisplay";
 import { PickupBoard } from "./components/PickupBoard";
+import { registerServiceWorker } from "./lib/pwa";
 import "./index.css";
+
+void registerServiceWorker();
 
 /** Tiny hash router: "#/admin", "#/board", "#/kitchen", otherwise main site. */
 function Root() {

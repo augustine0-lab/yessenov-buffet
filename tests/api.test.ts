@@ -576,3 +576,139 @@ test("миграция legacy store.json в SQLite и сохранение бр�
   }
 });
 
+test("кампус: 5 официальных точек питания с расписанием и залом 2-го этажа", async () => {
+  const res = await fetch(`${BASE}/api/campus`);
+  assert.equal(res.status, 200);
+  const data = await res.json();
+  assert.equal(data.locations.length, 5);
+
+  const floor2 = data.locations.find((l: { id: string }) => l.id === "floor2-buffet");
+  assert.ok(floor2);
+  assert.equal(floor2.onlineOrder, true);
+  assert.equal(typeof floor2.freeSeats, "number");
+  assert.ok(floor2.totalSeats > 0);
+  assert.ok(floor2.menuItemsCount >= 20);
+
+  for (const loc of data.locations) {
+    assert.equal(typeof loc.openStatus?.isOpen, "boolean");
+  }
+});
+
+test("Kaspi QR: генерация, валидация кода, подтверждение оплаты и отсутствие PII на табло", async () => {
+  const createRes = await fetch(
+    `${BASE}/api/orders`,
+    json({
+      customerName: "Самат",
+      phone: "+77021112233",
+      address: "Аудитория 305",
+      serviceMode: "delivery",
+      paymentMethod: "online",
+      telegramHandle: "@student_test",
+      items: [{ dishId: "urbo-americano", quantity: 1 }],
+    })
+  );
+  assert.equal(createRes.status, 201);
+  const { order } = await createRes.json();
+  assert.equal(order.paymentStatus, "pending");
+  assert.match(order.kaspiRef, /^KP-/);
+
+  const qrRes = await fetch(`${BASE}/api/orders/${order.id}/kaspi-qr`);
+  assert.equal(qrRes.status, 200);
+  const qr = await qrRes.json();
+  assert.equal(qr.orderId, order.id);
+  assert.equal(qr.kaspiRef, order.kaspiRef);
+  assert.equal(qr.amount, order.total);
+  assert.equal(qr.paymentStatus, "pending");
+  assert.ok(qr.payUrl.includes(order.kaspiRef));
+
+  const badConfirm = await fetch(
+    `${BASE}/api/orders/${order.id}/confirm-payment`,
+    json({ kaspiRef: "KP-WRONG" })
+  );
+  assert.equal(badConfirm.status, 400);
+
+  const okConfirm = await fetch(
+    `${BASE}/api/orders/${order.id}/confirm-payment`,
+    json({ kaspiRef: order.kaspiRef })
+  );
+  assert.equal(okConfirm.status, 200);
+  const confirmed = await okConfirm.json();
+  assert.equal(confirmed.order.paymentStatus, "paid");
+  assert.ok(confirmed.order.paidAt);
+
+  const boardRes = await fetch(`${BASE}/api/board`);
+  assert.equal(boardRes.status, 200);
+  const board = await boardRes.json();
+  const entry = board.orders.find((e: { id: string }) => e.id === order.id);
+  assert.ok(entry);
+  assert.equal("kaspiRef" in entry, false);
+  assert.equal("paymentStatus" in entry, false);
+  assert.equal("telegramHandle" in entry, false);
+  assert.equal("customerName" in entry, false);
+  assert.equal("phone" in entry, false);
+});
+
+test("PWA Push: подписка, валидация endpoint, счётчик и отписка", async () => {
+  const badSub = await fetch(
+    `${BASE}/api/push/subscribe`,
+    json({ endpoint: "javascript:alert(1)" })
+  );
+  assert.equal(badSub.status, 400);
+
+  const endpoint = "http://localhost:3000/push-client/test-sub-1";
+  const okSub = await fetch(
+    `${BASE}/api/push/subscribe`,
+    json({ endpoint, topics: ["orders", "fresh-batch"] })
+  );
+  assert.equal(okSub.status, 201);
+  const subData = await okSub.json();
+  assert.ok(subData.subscriptionsCount >= 1);
+
+  const statusRes = await fetch(`${BASE}/api/push/status`);
+  assert.equal(statusRes.status, 200);
+  const statusData = await statusRes.json();
+  assert.equal(statusData.supported, true);
+  assert.ok(statusData.subscriptionsCount >= 1);
+
+  const unsubRes = await fetch(
+    `${BASE}/api/push/unsubscribe`,
+    json({ endpoint })
+  );
+  assert.equal(unsubRes.status, 200);
+  const unsubData = await unsubRes.json();
+  assert.equal(unsubData.subscriptionsCount, 0);
+});
+
+test("Telegram: публичный bot-info, защита admin-статуса и демо-журнал тест-уведомления", async () => {
+  const infoRes = await fetch(`${BASE}/api/telegram/bot-info`);
+  assert.equal(infoRes.status, 200);
+  const info = await infoRes.json();
+  assert.equal(info.configured, false);
+  assert.equal(info.botUsername, null);
+
+  assert.equal((await fetch(`${BASE}/api/admin/telegram/status`)).status, 401);
+  assert.equal(
+    (await fetch(`${BASE}/api/admin/telegram/test`, { method: "POST" })).status,
+    401
+  );
+
+  const testRes = await fetch(`${BASE}/api/admin/telegram/test`, {
+    method: "POST",
+    headers: auth(),
+  });
+  assert.equal(testRes.status, 200);
+  const testData = await testRes.json();
+  assert.equal(testData.ok, true);
+  assert.equal(testData.entry.status, "demo");
+
+  const statusRes = await fetch(`${BASE}/api/admin/telegram/status`, {
+    headers: auth(),
+  });
+  assert.equal(statusRes.status, 200);
+  const statusData = await statusRes.json();
+  assert.equal(statusData.configured, false);
+  assert.ok(Array.isArray(statusData.logs));
+  assert.ok(statusData.logs.some((l: { id: string }) => l.id === testData.entry.id));
+});
+
+

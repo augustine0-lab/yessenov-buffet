@@ -354,9 +354,24 @@ export function KitchenDisplay() {
               {order.customerName}
             </p>
           </div>
-          <span className="px-2 py-0.5 rounded-md bg-[#F7F5F4] border border-stone-200 text-[11px] font-semibold text-[#6B1D2F]">
-            {serviceLabel(order.serviceMode)}
-          </span>
+          <div className="flex flex-col items-end gap-1 shrink-0">
+            <span className="px-2 py-0.5 rounded-md bg-[#F7F5F4] border border-stone-200 text-[11px] font-semibold text-[#6B1D2F]">
+              {serviceLabel(order.serviceMode)}
+            </span>
+            {order.paymentMethod === "online" && (
+              <span
+                className={`px-2 py-0.5 rounded-md text-[10px] font-semibold ${
+                  order.paymentStatus === "paid"
+                    ? "bg-emerald-100 text-emerald-800"
+                    : "bg-amber-100 text-amber-800"
+                }`}
+              >
+                {order.paymentStatus === "paid"
+                  ? t("Kaspi ✓")
+                  : t("Төлем күтілуде")}
+              </span>
+            )}
+          </div>
         </div>
 
         {order.pickupSlot && (

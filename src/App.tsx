@@ -34,8 +34,14 @@ import { DishDetailModal } from "./components/DishDetailModal";
 import { CartDrawer, getCartEntryKey } from "./components/CartDrawer";
 import type { CartEntry } from "./components/CartDrawer";
 import { DeliveryTracker } from "./components/DeliveryTracker";
+import { CampusDiningSection } from "./components/CampusDiningSection";
+import { KaspiQrModal } from "./components/KaspiQrModal";
 import { HoursTable, OpenBadge } from "./components/OpeningHours";
 import { subscribeLiveEvents } from "./lib/sse";
+import {
+  registerClientPushPreference,
+  showLocalNotification,
+} from "./lib/pwa";
 
 const DEMO_ORDER_ID = "YU-1042";
 
@@ -89,6 +95,7 @@ export default function App() {
   const [cart, setCart] = useState<CartEntry[]>([]);
   const [isCartOpen, setIsCartOpen] = useState(false);
   const [selectedDish, setSelectedDish] = useState<MenuItem | null>(null);
+  const [kaspiModalOrder, setKaspiModalOrder] = useState<Order | null>(null);
 
   const [orders, setOrders] = useState<Order[]>([]);
   const [activeOrderId, setActiveOrderId] = useState<string>(DEMO_ORDER_ID);
@@ -144,20 +151,15 @@ export default function App() {
   const showFreshToast = useCallback(
     (alert: FreshBatchAlert, pushBrowserNotice: boolean) => {
       setToastAlert(alert);
-      if (
-        pushBrowserNotice &&
-        typeof window !== "undefined" &&
-        "Notification" in window &&
-        Notification.permission === "granted"
-      ) {
-        try {
-          new Notification(t("Yessenov 2-қабат · Жаңа піскен өнім"), {
-            body: t("Жаңа піскен өнім: {name} ({qty} дана) — {venue} сөресінде!", { name: t(alert.dishName), qty: alert.quantity, venue: alert.venue }),
-            icon: "/assets/aistudio/i_7ab7c0b3.webp",
-          });
-        } catch {
-          // Ignore browser Notification API errors in restricted iframes
-        }
+      if (pushBrowserNotice) {
+        void showLocalNotification(
+          t("Yessenov 2-қабат · Жаңа піскен өнім"),
+          t("Жаңа піскен өнім: {name} ({qty} дана) — {venue} сөресінде!", {
+            name: t(alert.dishName),
+            qty: alert.quantity,
+            venue: alert.venue,
+          })
+        );
       }
     },
     []
@@ -297,17 +299,7 @@ export default function App() {
       if (prev && prev !== order.status && order.status === "packing") {
         const msg = t("Тапсырыс #{id} дайын — сөреден алыңыз!", { id: order.id });
         setReadyToast(msg);
-        if (
-          typeof window !== "undefined" &&
-          "Notification" in window &&
-          Notification.permission === "granted"
-        ) {
-          try {
-            new Notification("Yessenov · 2-қабат", { body: msg });
-          } catch {
-            // ignore
-          }
-        }
+        void showLocalNotification(t("Yessenov · 2-қабат"), msg);
       }
     }
   }, [orders, myOrderIds]);
@@ -324,6 +316,7 @@ export default function App() {
         }
       }
       setNotificationsEnabled(true);
+      void registerClientPushPreference(["orders", "fresh-batch"]);
       if (freshAlerts[0]) {
         showFreshToast(freshAlerts[0], true);
       }
@@ -512,6 +505,9 @@ export default function App() {
     setCart([]);
     setIsCartOpen(false);
     void fetchMenu(false);
+    if (order.paymentMethod === "online" && order.paymentStatus !== "paid") {
+      setKaspiModalOrder(order);
+    }
     document.getElementById("delivery")?.scrollIntoView({ behavior: "smooth" });
   }
 
@@ -767,6 +763,13 @@ export default function App() {
           onLookupOrder={handleLookupOrder}
           myOrderIds={myOrderIds}
           onReorder={handleReorder}
+          onOpenKaspiQr={(o) => setKaspiModalOrder(o)}
+        />
+
+        {/* Campus-Wide Dining Locations */}
+        <CampusDiningSection
+          freeSeats={freeSeatsCount}
+          totalSeats={seats.length}
         />
       </main>
 
@@ -814,6 +817,12 @@ export default function App() {
               className="hover:text-[#6B1D2F] transition-colors whitespace-nowrap"
             >
               {t("Мәзір")}
+            </a>
+            <a
+              href="#campus"
+              className="hover:text-[#6B1D2F] transition-colors whitespace-nowrap"
+            >
+              {t("Кампус нүктелері")}
             </a>
             <a
               href="#/board"
@@ -865,6 +874,21 @@ export default function App() {
         onUpdateQuantity={updateCartQuantity}
         onRemoveItem={removeCartItem}
         onOrderCreated={handleOrderCreated}
+      />
+
+      <KaspiQrModal
+        order={
+          kaspiModalOrder
+            ? orders.find((o) => o.id === kaspiModalOrder.id) ?? kaspiModalOrder
+            : null
+        }
+        onClose={() => setKaspiModalOrder(null)}
+        onPaymentConfirmed={(updated) => {
+          setOrders((prev) =>
+            prev.map((o) => (o.id === updated.id ? updated : o))
+          );
+          setKaspiModalOrder(updated);
+        }}
       />
     </div>
   );

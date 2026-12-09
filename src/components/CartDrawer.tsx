@@ -60,6 +60,7 @@ export function CartDrawer({
     "card_courier" | "online" | "cash"
   >("online");
   const [comment, setComment] = useState("");
+  const [telegramHandle, setTelegramHandle] = useState("");
   const [pickupSlot, setPickupSlot] = useState<string>("asap");
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -203,6 +204,9 @@ export function CartDrawer({
           serviceMode,
           paymentMethod,
           comment,
+          ...(telegramHandle.trim()
+            ? { telegramHandle: telegramHandle.trim() }
+            : {}),
           ...(pickupSlot && pickupSlot !== "asap" ? { pickupSlot } : {}),
           promoCode: promo?.code,
           usePoints,
@@ -223,6 +227,7 @@ export function CartDrawer({
       setPhone("");
       setCampusAddress("");
       setComment("");
+      setTelegramHandle("");
       setPickupSlot("asap");
       setPromo(null);
       setPromoInput("");
@@ -639,6 +644,23 @@ export function CartDrawer({
                     value={comment}
                     onChange={(e) => setComment(e.target.value)}
                     placeholder={t("Мысалы: Самсаны микротолқында жылытып беріңіз")}
+                    className="w-full px-3.5 py-2 text-sm bg-[#F7F5F4] border border-stone-200 rounded-lg focus:outline-none focus:border-[#6B1D2F]"
+                  />
+                </div>
+
+                <div>
+                  <label
+                    htmlFor="order-telegram"
+                    className="block text-xs font-semibold text-stone-600 mb-1"
+                  >
+                    {t("Telegram (@username — міндетті емес)")}
+                  </label>
+                  <input
+                    id="order-telegram"
+                    type="text"
+                    value={telegramHandle}
+                    onChange={(e) => setTelegramHandle(e.target.value)}
+                    placeholder={t("Мысалы: @student_yu")}
                     className="w-full px-3.5 py-2 text-sm bg-[#F7F5F4] border border-stone-200 rounded-lg focus:outline-none focus:border-[#6B1D2F]"
                   />
                 </div>

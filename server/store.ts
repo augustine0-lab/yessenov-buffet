@@ -9,6 +9,7 @@ import type {
   Order,
   PromoCode,
   Review,
+  TelegramLogEntry,
   VenueName,
 } from "../src/data/menu.ts";
 import { formatTime, openDatabase } from "./db.ts";
@@ -446,12 +447,18 @@ export class BuffetStore {
     order.estimatedMinutes = etaByStatus[nextStatus];
     order.updatedAt = new Date().toISOString();
 
-    if (nextStatus === "delivered" && order.pointsEarned === undefined) {
-      const earned = Math.floor(order.total * LOYALTY_EARN_RATE);
-      order.pointsEarned = earned;
-      const key = phoneKey(order.phone);
-      if (key.length >= 7 && earned > 0) {
-        this.setLoyaltyPoints(key, this.getLoyaltyPointsByKey(key) + earned);
+    if (nextStatus === "delivered") {
+      if (order.paymentStatus !== "paid") {
+        order.paymentStatus = "paid";
+        order.paidAt = order.updatedAt;
+      }
+      if (order.pointsEarned === undefined) {
+        const earned = Math.floor(order.total * LOYALTY_EARN_RATE);
+        order.pointsEarned = earned;
+        const key = phoneKey(order.phone);
+        if (key.length >= 7 && earned > 0) {
+          this.setLoyaltyPoints(key, this.getLoyaltyPointsByKey(key) + earned);
+        }
       }
     }
 
@@ -500,6 +507,52 @@ export class BuffetStore {
       }
       if (changed) this.saveOrder(order);
       return { order, changed };
+    });
+  }
+
+  confirmOrderPayment(
+    id: string,
+    kaspiRefInput: string
+  ):
+    | { ok: true; order: Order; alreadyPaid: boolean }
+    | { ok: false; status: 400 | 404; error: string } {
+    return this.runInTransaction(() => {
+      const order = this.getOrder(id);
+      if (!order) {
+        return { ok: false, status: 404, error: "Тапсырыс табылмады." };
+      }
+      if (order.paymentMethod !== "online") {
+        return {
+          ok: false,
+          status: 400,
+          error: "Бұл тапсырыс онлайн-төлемге арналмаған.",
+        };
+      }
+      const expectedRef =
+        order.kaspiRef || `KP-${order.id.replace("-", "")}`;
+      if (kaspiRefInput.trim() !== expectedRef) {
+        return {
+          ok: false,
+          status: 400,
+          error: "Төлем коды сәйкес келмейді.",
+        };
+      }
+      if (order.paymentStatus === "paid") {
+        return { ok: true, order, alreadyPaid: true };
+      }
+
+      const now = new Date();
+      order.kaspiRef = expectedRef;
+      order.paymentStatus = "paid";
+      order.paidAt = now.toISOString();
+      order.updatedAt = now.toISOString();
+      order.timeline.push({
+        status: order.status,
+        timestamp: formatTime(now),
+        note: `Kaspi QR төлемі расталды (${order.total.toLocaleString("ru-RU")} ₸)`,
+      });
+      this.saveOrder(order);
+      return { ok: true, order, alreadyPaid: false };
     });
   }
 
@@ -775,6 +828,95 @@ export class BuffetStore {
     this.db
       .prepare("DELETE FROM admin_sessions WHERE token_hash = ?")
       .run(sha256Hex(token));
+  }
+
+  // ---------- Push Subscriptions ----------
+  savePushSubscription(sub: {
+    endpoint: string;
+    p256dh?: string | null;
+    auth?: string | null;
+    topics: string[];
+  }): number {
+    this.db
+      .prepare(
+        `INSERT OR REPLACE INTO push_subscriptions
+         (endpoint, p256dh, auth, topics, created_at)
+         VALUES (?, ?, ?, ?, ?)`
+      )
+      .run(
+        sub.endpoint,
+        sub.p256dh ?? null,
+        sub.auth ?? null,
+        JSON.stringify(sub.topics),
+        new Date().toISOString()
+      );
+    return this.countPushSubscriptions();
+  }
+
+  deletePushSubscription(endpoint: string): number {
+    this.db
+      .prepare("DELETE FROM push_subscriptions WHERE endpoint = ?")
+      .run(endpoint);
+    return this.countPushSubscriptions();
+  }
+
+  countPushSubscriptions(): number {
+    const row = this.db
+      .prepare("SELECT COUNT(*) AS cnt FROM push_subscriptions")
+      .get() as { cnt: number };
+    return Number(row?.cnt ?? 0);
+  }
+
+  // ---------- Telegram Notification Logs ----------
+  addTelegramLog(entry: TelegramLogEntry): void {
+    this.runInTransaction(() => {
+      this.db
+        .prepare(
+          `INSERT OR REPLACE INTO telegram_logs
+           (id, event_type, target, status, message, created_at)
+           VALUES (?, ?, ?, ?, ?, ?)`
+        )
+        .run(
+          entry.id,
+          entry.eventType,
+          entry.target,
+          entry.status,
+          entry.message,
+          entry.createdAt
+        );
+      this.db
+        .prepare(
+          `DELETE FROM telegram_logs
+           WHERE id NOT IN (
+             SELECT id FROM telegram_logs ORDER BY created_at DESC LIMIT 50
+           )`
+        )
+        .run();
+    });
+  }
+
+  listTelegramLogs(limit = 20): TelegramLogEntry[] {
+    const rows = this.db
+      .prepare(
+        `SELECT id, event_type, target, status, message, created_at
+         FROM telegram_logs ORDER BY created_at DESC LIMIT ?`
+      )
+      .all(limit) as Array<{
+      id: string;
+      event_type: string;
+      target: string;
+      status: TelegramLogEntry["status"];
+      message: string;
+      created_at: string;
+    }>;
+    return rows.map((r) => ({
+      id: r.id,
+      eventType: r.event_type,
+      target: r.target,
+      status: r.status,
+      message: r.message,
+      createdAt: r.created_at,
+    }));
   }
 }
 
