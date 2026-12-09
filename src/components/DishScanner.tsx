@@ -281,6 +281,31 @@ export function DishScanner({
     ? getEffectiveDishPrice(result.matchedDish)
     : null;
 
+  const sampleItems = (() => {
+    const seenImages = new Set<string>();
+    const byVenue = new Map<string, MenuItem[]>();
+    for (const item of menuItems) {
+      if (!item.image || item.image.startsWith("/assets/aistudio/")) continue;
+      if (seenImages.has(item.image)) continue;
+      seenImages.add(item.image);
+      const list = byVenue.get(item.venue) ?? [];
+      list.push(item);
+      byVenue.set(item.venue, list);
+    }
+    const picked: MenuItem[] = [];
+    const queues = Array.from(byVenue.values());
+    while (picked.length < 8 && queues.some((q) => q.length > 0)) {
+      for (const q of queues) {
+        const next = q.shift();
+        if (next) {
+          picked.push(next);
+          if (picked.length >= 8) break;
+        }
+      }
+    }
+    return picked.length > 0 ? picked : menuItems.slice(0, 8);
+  })();
+
   return (
     <section
       id="scanner"
@@ -439,7 +464,7 @@ export function DishScanner({
                 {t("Бір басумен тексеру (CANTEEN · URBO · YoGood үлгілері):")}
               </p>
               <div className="grid grid-cols-3 sm:grid-cols-4 gap-2.5">
-                {menuItems.slice(0, 8).map((item) => (
+                {sampleItems.map((item) => (
                   <button
                     key={item.id}
                     type="button"
