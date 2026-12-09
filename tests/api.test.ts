@@ -6,6 +6,8 @@ import { spawn, type ChildProcess } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
+import { DatabaseSync } from "node:sqlite";
+import { createStore, sha256Hex } from "../server/store.ts";
 
 const PORT = 3900 + Math.floor(Math.random() * 90);
 const BASE = `http://localhost:${PORT}`;
@@ -77,16 +79,24 @@ test("админ: неверный пароль отклоняется, верн
   assert.ok(token.length > 20);
 });
 
-test("админ: правка цены сохраняется на диск", async () => {
+test("админ: правка цены сохраняется в SQLite", async () => {
   const res = await fetch(`${BASE}/api/admin/menu/canteen-samsa`, {
     method: "PUT",
     headers: { "Content-Type": "application/json", ...auth() },
     body: JSON.stringify({ price: 777 }),
   });
   assert.equal(res.status, 200);
-  await new Promise((r) => setTimeout(r, 700)); // отложенная запись
-  const saved = JSON.parse(fs.readFileSync(path.join(dataDir, "store.json"), "utf8"));
-  assert.equal(saved.menu.find((m: { id: string }) => m.id === "canteen-samsa").price, 777);
+  const db = new DatabaseSync(path.join(dataDir, "buffet.sqlite"), {
+    readOnly: true,
+  });
+  try {
+    const row = db
+      .prepare("SELECT price FROM menu_items WHERE id = ?")
+      .get("canteen-samsa") as { price: number } | undefined;
+    assert.equal(row?.price, 777);
+  } finally {
+    db.close();
+  }
 });
 
 test("товар «нет в наличии» нельзя заказать", async () => {
@@ -421,6 +431,148 @@ test("подбор рациона /api/meal-planner: валидация бюдж
       assert.ok(m, `товар ${item.dishId} должен существовать в меню`);
       assert.ok(!m.allergens.some((a) => /жаңғақ/i.test(a)));
     }
+  }
+});
+
+test("healthcheck /api/health возвращает статус SQLite", async () => {
+  const res = await fetch(`${BASE}/api/health`);
+  assert.equal(res.status, 200);
+  const data = await res.json();
+  assert.equal(data.ok, true);
+  assert.equal(data.db, "sqlite");
+  assert.equal(typeof data.uptimeSec, "number");
+});
+
+test("SQLite хранит занятость столов и хешированные админ-сессии", () => {
+  const db = new DatabaseSync(path.join(dataDir, "buffet.sqlite"), {
+    readOnly: true,
+  });
+  try {
+    const seatRow = db
+      .prepare("SELECT status, booked_by FROM seats WHERE id = ?")
+      .get("T-01") as { status: string; booked_by: string | null } | undefined;
+    assert.ok(seatRow);
+    assert.equal(seatRow.status, "occupied");
+    assert.equal(seatRow.booked_by, "Секретный Студент");
+
+    const rawMatch = db
+      .prepare("SELECT token_hash FROM admin_sessions WHERE token_hash = ?")
+      .get(token);
+    assert.equal(rawMatch, undefined, "открытый токен не должен храниться в БД");
+
+    const hashMatch = db
+      .prepare("SELECT expires_at FROM admin_sessions WHERE token_hash = ?")
+      .get(sha256Hex(token)) as { expires_at: number } | undefined;
+    assert.ok(hashMatch, "SHA-256 хеш админ-токена должен быть сохранён в SQLite");
+    assert.ok(Number(hashMatch.expires_at) > Date.now());
+  } finally {
+    db.close();
+  }
+});
+
+test("миграция legacy store.json в SQLite и сохранение брони столов/сессий при перезапуске", () => {
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "buffet-migrate-"));
+  let store1: ReturnType<typeof createStore> | null = null;
+  let store2: ReturnType<typeof createStore> | null = null;
+  try {
+    const nowIso = new Date().toISOString();
+    fs.writeFileSync(
+      path.join(tmpDir, "store.json"),
+      JSON.stringify({
+        orderCounter: 2001,
+        batchCounter: 150,
+        menu: [
+          {
+            id: "canteen-samsa",
+            venue: "CANTEEN",
+            name: "Сиыр етімен самса",
+            category: "Пісірмелер & Сэндвичтер",
+            price: 555,
+            weight: "140 г",
+            description: "Тест миграции",
+            ingredients: ["Сиыр еті"],
+            allergens: [],
+            nutrition: { calories: 360, protein: 14, fat: 19, carbs: 33 },
+            prepMinutes: 3,
+            image: "/src/assets/images/canteen_samsa_pastry_1795582286061.jpg",
+            visualKeywords: ["samsa"],
+            shelfLifeMinutes: 240,
+            preparedMinutesAgo: 10,
+            preparedAt: nowIso,
+            expiresAt: new Date(Date.now() + 200 * 60000).toISOString(),
+            batchCode: "B-150",
+            stockCount: 9,
+            available: true,
+          },
+        ],
+        deletedMenuIds: [],
+        orders: [
+          {
+            id: "YU-2000",
+            customerName: "Мирас",
+            phone: "+7 701 000 11 22",
+            address: "Зал",
+            serviceMode: "pickup",
+            paymentMethod: "online",
+            comment: "",
+            items: [
+              {
+                dishId: "canteen-samsa",
+                name: "Сиыр етімен самса",
+                price: 555,
+                quantity: 1,
+                image: "/src/assets/images/canteen_samsa_pastry_1795582286061.jpg",
+              },
+            ],
+            subtotal: 555,
+            deliveryFee: 0,
+            total: 555,
+            status: "received",
+            courierName: "2-қабат CANTEEN",
+            courierPhone: "+7 (7292) 78-87-88",
+            estimatedMinutes: 6,
+            createdAt: nowIso,
+            timeline: [],
+          },
+        ],
+        freshAlerts: [],
+        reviews: [],
+        promos: [],
+        loyalty: { "7010001122": 120 },
+      }),
+      "utf8"
+    );
+
+    store1 = createStore(tmpDir);
+    assert.ok(fs.existsSync(path.join(tmpDir, "buffet.sqlite")));
+    assert.equal(store1.getMenuItem("canteen-samsa")?.price, 555);
+    assert.equal(store1.getOrder("YU-2000")?.total, 555);
+    assert.equal(store1.getLoyaltyPoints("+7 701 000 11 22"), 120);
+    assert.ok(store1.listMenu().length >= 20, "новые позиции seed-меню должны долиться");
+
+    const seat = store1.getSeat("T-03");
+    assert.ok(seat);
+    seat.status = "occupied";
+    seat.bookedBy = "Мирас";
+    seat.expiresAt = new Date(Date.now() + 20 * 60000).toISOString();
+    seat.sensorState = "seated";
+    store1.saveSeat(seat);
+
+    const sessionToken = store1.createAdminSession(60_000);
+    store1.close();
+    store1 = null;
+
+    // Имитируем перезапуск сервера на той же базе SQLite
+    store2 = createStore(tmpDir);
+    assert.equal(store2.getMenuItem("canteen-samsa")?.price, 555);
+    assert.equal(store2.getOrder("YU-2000")?.total, 555);
+    assert.equal(store2.getSeat("T-03")?.status, "occupied");
+    assert.equal(store2.getSeat("T-03")?.bookedBy, "Мирас");
+    assert.equal(store2.isValidAdminToken(sessionToken), true);
+  } finally {
+    store1?.close();
+    store2?.close();
+    fs.rmSync(tmpDir, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
   }
 });
 
