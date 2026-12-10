@@ -5,8 +5,12 @@ import { AdminPanel } from "./components/AdminPanel";
 import { KitchenDisplay } from "./components/KitchenDisplay";
 import { PickupBoard } from "./components/PickupBoard";
 import { registerServiceWorker } from "./lib/pwa";
+import { installStandaloneApi, isStandaloneMode } from "./lib/standaloneApi";
 import "./index.css";
 
+if (isStandaloneMode()) {
+  installStandaloneApi();
+}
 void registerServiceWorker();
 
 /** Tiny hash router: "#/admin", "#/board", "#/kitchen", otherwise main site. */

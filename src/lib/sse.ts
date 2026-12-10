@@ -5,6 +5,10 @@ import type {
   ServiceMode,
   VenueName,
 } from "../data/menu";
+import {
+  isStandaloneMode,
+  subscribeStandaloneEvents,
+} from "./standaloneApi";
 
 export interface LiveOrderEventPayload {
   id: string;
@@ -37,7 +41,13 @@ function parsePayload<T>(raw: string): T | null {
 }
 
 export function subscribeLiveEvents(handlers: LiveEventsHandlers): () => void {
-  if (typeof window === "undefined" || typeof EventSource === "undefined") {
+  if (typeof window === "undefined") {
+    return () => {};
+  }
+  if (isStandaloneMode()) {
+    return subscribeStandaloneEvents(handlers);
+  }
+  if (typeof EventSource === "undefined") {
     return () => {};
   }
 

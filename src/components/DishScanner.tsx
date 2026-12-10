@@ -14,6 +14,7 @@ import {
 } from "lucide-react";
 import { getEffectiveDishPrice } from "../data/menu";
 import type { DishAnalysisResult, MenuItem } from "../data/menu";
+import { resolveAssetUrl } from "../lib/assets";
 import { SafeImage } from "./SafeImage";
 
 interface DishScannerProps {
@@ -240,13 +241,14 @@ export function DishScanner({
 
   async function handleSampleDishTest(item: MenuItem) {
     stopCamera();
-    setPreviewUrl(item.image);
+    const imageUrl = resolveAssetUrl(item.image);
+    setPreviewUrl(imageUrl);
     setAnalysisError(null);
     setAnalyzing(true);
     setResult(null);
 
     try {
-      const response = await fetch(item.image);
+      const response = await fetch(imageUrl);
       if (!response.ok) {
         throw new Error(t("Үлгі фото жүктелмеді."));
       }

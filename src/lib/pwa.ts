@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { resolveAssetUrl } from "./assets";
 
 interface BeforeInstallPromptEvent extends Event {
   prompt: () => Promise<void>;
@@ -29,7 +30,7 @@ export async function registerServiceWorker(): Promise<ServiceWorkerRegistration
     return null;
   }
   try {
-    return await navigator.serviceWorker.register("/sw.js");
+    return await navigator.serviceWorker.register(resolveAssetUrl("/sw.js"));
   } catch {
     return null;
   }
@@ -83,14 +84,16 @@ export async function showLocalNotification(
     return;
   }
 
+  const iconUrl = resolveAssetUrl("/icons/icon-192.png");
+
   try {
     if ("serviceWorker" in navigator) {
       const reg = await navigator.serviceWorker.getRegistration();
       if (reg) {
         await reg.showNotification(title, {
           body,
-          icon: "/icons/icon-192.png",
-          badge: "/icons/icon-192.png",
+          icon: iconUrl,
+          badge: iconUrl,
         });
         return;
       }
@@ -102,7 +105,7 @@ export async function showLocalNotification(
   try {
     new Notification(title, {
       body,
-      icon: "/icons/icon-192.png",
+      icon: iconUrl,
     });
   } catch {
     // Ignore browser Notification API errors in restricted iframes

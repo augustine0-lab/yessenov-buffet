@@ -2,27 +2,27 @@
   "name": "Yessenov Buffet · 2-қабат & Кампус",
   "short_name": "Yessenov Buffet",
   "description": "Yessenov University тамақтану кеңістігі: CANTEEN, URBO Coffee, YoGood, 3D үстел брондау, Kaspi QR және үзіліске алдын ала тапсырыс.",
-  "start_url": "/",
-  "scope": "/",
+  "start_url": "./",
+  "scope": "./",
   "display": "standalone",
   "background_color": "#F7F5F4",
   "theme_color": "#6B1D2F",
   "lang": "kk",
   "icons": [
     {
-      "src": "/icons/icon-192.png",
+      "src": "./icons/icon-192.png",
       "sizes": "192x192",
       "type": "image/png",
       "purpose": "any maskable"
     },
     {
-      "src": "/icons/icon-512.png",
+      "src": "./icons/icon-512.png",
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "any maskable"
     },
     {
-      "src": "/icons/icon.svg",
+      "src": "./icons/icon.svg",
       "sizes": "any",
       "type": "image/svg+xml",
       "purpose": "any"

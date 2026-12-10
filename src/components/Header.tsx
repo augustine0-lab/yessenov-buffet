@@ -1,6 +1,7 @@
 import { t, setLang, useLang } from "../i18n";
 import { Download, ShoppingBag } from "lucide-react";
 import { usePwaInstall } from "../lib/pwa";
+import { resolveAssetUrl } from "../lib/assets";
 
 interface HeaderProps {
   cartCount: number;
@@ -20,7 +21,7 @@ export function Header({ cartCount, onOpenCart }: HeaderProps) {
           className="flex items-center gap-3 shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#6B1D2F] rounded"
         >
           <img
-            src="/assets/aistudio/i_7ab7c0b3.webp"
+            src={resolveAssetUrl("/assets/aistudio/i_7ab7c0b3.webp")}
             alt="Yessenov University"
             className="h-8 sm:h-9 w-auto object-contain"
           />

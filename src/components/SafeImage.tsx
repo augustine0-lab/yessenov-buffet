@@ -1,5 +1,6 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { UtensilsCrossed } from "lucide-react";
+import { resolveAssetUrl } from "../lib/assets";
 
 interface SafeImageProps {
   src: string;
@@ -14,9 +15,14 @@ export function SafeImage({
   className = "",
   fallbackTitle,
 }: SafeImageProps) {
+  const resolvedSrc = resolveAssetUrl(src);
   const [hasError, setHasError] = useState(false);
 
-  if (hasError || !src) {
+  useEffect(() => {
+    setHasError(false);
+  }, [resolvedSrc]);
+
+  if (hasError || !resolvedSrc) {
     return (
       <div
         className={`flex flex-col items-center justify-center bg-gradient-to-br from-stone-100 to-stone-200 text-stone-500 p-4 text-center ${className}`}
@@ -35,7 +41,7 @@ export function SafeImage({
 
   return (
     <img
-      src={src}
+      src={resolvedSrc}
       alt={alt}
       referrerPolicy="no-referrer"
       onError={() => setHasError(true)}

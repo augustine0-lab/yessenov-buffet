@@ -14,11 +14,11 @@ interface NotificationPayloadData {
 
 const CACHE_NAME = "yessenov-buffet-v1";
 const PRECACHE_URLS: ReadonlyArray<string> = [
-  "/",
-  "/manifest.webmanifest",
-  "/icons/icon.svg",
-  "/icons/icon-192.png",
-  "/assets/aistudio/i_7ab7c0b3.webp",
+  "./",
+  "./manifest.webmanifest",
+  "./icons/icon.svg",
+  "./icons/icon-192.png",
+  "./assets/aistudio/i_7ab7c0b3.webp",
 ];
 
 self.addEventListener("install", (event: ExtendableEvent) => {
@@ -52,14 +52,20 @@ self.addEventListener("fetch", (event: FetchEvent) => {
   const url = new URL(req.url);
   if (url.origin !== self.location.origin) return;
 
+  const scopePath = new URL(self.registration.scope).pathname;
+  const relPath = url.pathname.startsWith(scopePath)
+    ? `/${url.pathname.slice(scopePath.length)}`
+    : url.pathname;
+
   // Never intercept API calls, SSE streams or Vite HMR/dev module requests
   if (
     url.pathname.startsWith("/api/") ||
-    url.pathname.startsWith("/@vite") ||
-    url.pathname.startsWith("/@fs") ||
-    url.pathname.startsWith("/@react-refresh") ||
-    url.pathname.startsWith("/src/") ||
-    url.pathname.startsWith("/node_modules/")
+    relPath.startsWith("/api/") ||
+    relPath.startsWith("/@vite") ||
+    relPath.startsWith("/@fs") ||
+    relPath.startsWith("/@react-refresh") ||
+    (relPath.startsWith("/src/") && !relPath.startsWith("/src/assets/")) ||
+    relPath.startsWith("/node_modules/")
   ) {
     return;
   }
@@ -74,7 +80,10 @@ self.addEventListener("fetch", (event: FetchEvent) => {
         return res;
       })
       .catch(async (): Promise<Response> => {
-        const cached = (await caches.match(req)) ?? (await caches.match("/"));
+        const cached =
+          (await caches.match(req)) ??
+          (await caches.match("./")) ??
+          (await caches.match("/"));
         return cached ?? new Response("Offline", { status: 503 });
       })
   );
@@ -84,7 +93,7 @@ self.addEventListener("push", (event: PushEvent) => {
   let payload: PushPayload = {
     title: "Yessenov Buffet · 2-қабат",
     body: "Тапсырысыңыз немесе жаңа піскен өнім туралы жаңарту бар!",
-    url: "/",
+    url: self.registration.scope || "./",
   };
   if (event.data) {
     try {
@@ -114,8 +123,8 @@ self.addEventListener("push", (event: PushEvent) => {
   event.waitUntil(
     self.registration.showNotification(payload.title, {
       body: payload.body,
-      icon: "/icons/icon-192.png",
-      badge: "/icons/icon-192.png",
+      icon: "./icons/icon-192.png",
+      badge: "./icons/icon-192.png",
       data: { url: payload.url },
     })
   );
@@ -130,7 +139,7 @@ self.addEventListener("notificationclick", (event: NotificationEvent) => {
   const targetUrl =
     rawData && typeof rawData.url === "string" && rawData.url
       ? rawData.url
-      : "/";
+      : self.registration.scope || "./";
   event.waitUntil(
     self.clients
       .matchAll({ type: "window", includeUncontrolled: true })

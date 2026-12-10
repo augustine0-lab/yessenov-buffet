@@ -14,6 +14,7 @@ import { setLang, t, useLang } from "../i18n";
 import { TIME_ZONE } from "../data/hours";
 import type { BoardOrderEntry, FreshBatchAlert } from "../data/menu";
 import { subscribeLiveEvents } from "../lib/sse";
+import { resolveAssetUrl } from "../lib/assets";
 
 interface BoardResponse {
   orders: BoardOrderEntry[];
@@ -193,7 +194,7 @@ export function PickupBoard() {
           <div className="flex items-center gap-3">
             <div className="bg-white rounded-lg px-2 py-1">
               <img
-                src="/assets/aistudio/i_7ab7c0b3.webp"
+                src={resolveAssetUrl("/assets/aistudio/i_7ab7c0b3.webp")}
                 alt="Yessenov University"
                 className="h-7 w-auto object-contain"
               />

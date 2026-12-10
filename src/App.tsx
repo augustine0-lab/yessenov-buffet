@@ -39,6 +39,7 @@ import { CampusDiningSection } from "./components/CampusDiningSection";
 import { KaspiQrModal } from "./components/KaspiQrModal";
 import { HoursTable, OpenBadge } from "./components/OpeningHours";
 import { subscribeLiveEvents } from "./lib/sse";
+import { resolveAssetUrl } from "./lib/assets";
 import {
   registerClientPushPreference,
   showLocalNotification,
@@ -800,7 +801,7 @@ export default function App() {
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-stone-500">
           <div className="flex flex-wrap items-center gap-3">
             <img
-              src="/assets/aistudio/i_7ab7c0b3.webp"
+              src={resolveAssetUrl("/assets/aistudio/i_7ab7c0b3.webp")}
               alt="Yessenov University"
               className="h-7 w-auto object-contain"
             />
