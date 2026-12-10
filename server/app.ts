@@ -9,6 +9,13 @@ import { createTelegramNotifier } from "./telegram.ts";
 
 export function createApp(store: BuffetStore, events: EventHub): express.Express {
   const app = express();
+  app.set("trust proxy", true);
+  app.use("/api", (req, res, next) => {
+    if (req.path !== "/events") {
+      res.setHeader("Cache-Control", "private, no-store");
+    }
+    next();
+  });
   app.use(express.json({ limit: "12mb" }));
 
   const auth = createAuth(store);

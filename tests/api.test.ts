@@ -891,3 +891,20 @@ test("YoGood: все 40 позиций с отдельными фото, выб�
       comboOrder.appliedCombos.includes("combo-sweet")
   );
 });
+
+test("Cache-Control: динамический API отключает кэш CDN, а SSE сохраняет no-transform", async () => {
+  const healthRes = await fetch(`${BASE}/api/health`);
+  assert.equal(healthRes.status, 200);
+  assert.equal(healthRes.headers.get("cache-control"), "private, no-store");
+
+  const menuRes = await fetch(`${BASE}/api/menu`);
+  assert.equal(menuRes.status, 200);
+  assert.equal(menuRes.headers.get("cache-control"), "private, no-store");
+
+  const controller = new AbortController();
+  const sseRes = await fetch(`${BASE}/api/events`, { signal: controller.signal });
+  assert.equal(sseRes.status, 200);
+  assert.equal(sseRes.headers.get("cache-control"), "no-cache, no-transform");
+  controller.abort();
+  await sseRes.body?.cancel().catch(() => undefined);
+});

@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "tsx server.ts",
-    "start": "NODE_ENV=production tsx server.ts",
+    "start": "NODE_ENV=production node --experimental-strip-types server.ts",
     "build": "vite build && npm run build:sw",
     "build:sw": "esbuild src/sw.ts --bundle --format=iife --target=es2022 --minify --outfile=dist/sw.js",
     "preview": "vite preview",

@@ -1,0 +1,109 @@
+name: Deploy to Firebase
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  deploy:
+    if: github.event_name == 'workflow_dispatch' || vars.FIREBASE_DEPLOY_ENABLED == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Verify required secrets
+        env:
+          GCP_SA_KEY: ${{ secrets.GCP_SA_KEY }}
+          FIREBASE_PROJECT_ID: ${{ secrets.FIREBASE_PROJECT_ID }}
+        run: |
+          if [ -z "$FIREBASE_PROJECT_ID" ]; then
+            echo "::error::Missing repository secret FIREBASE_PROJECT_ID"
+            exit 1
+          fi
+          if [ -z "$GCP_SA_KEY" ]; then
+            echo "::error::Missing repository secret GCP_SA_KEY"
+            exit 1
+          fi
+
+      - name: Install, lint, test, and build
+        run: |
+          npm install --no-audit --no-fund
+          npm run lint
+          npm test
+          npm run build
+
+      - name: Authenticate to Google Cloud
+        uses: google-github-actions/auth@v2
+        with:
+          credentials_json: ${{ secrets.GCP_SA_KEY }}
+
+      - name: Set up Cloud SDK
+        uses: google-github-actions/setup-gcloud@v2
+        with:
+          project_id: ${{ secrets.FIREBASE_PROJECT_ID }}
+
+      - name: Deploy backend to Cloud Run
+        env:
+          FIREBASE_PROJECT_ID: ${{ secrets.FIREBASE_PROJECT_ID }}
+          ADMIN_PASSWORD: ${{ secrets.ADMIN_PASSWORD }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          KASPI_MERCHANT_NAME: ${{ secrets.KASPI_MERCHANT_NAME }}
+          KASPI_PAY_URL: ${{ secrets.KASPI_PAY_URL }}
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          TELEGRAM_BOT_USERNAME: ${{ secrets.TELEGRAM_BOT_USERNAME }}
+        run: |
+          node -e '
+            const fs = require("fs");
+            const vars = {
+              NODE_ENV: "production",
+              DATA_DIR: "/tmp/data",
+            };
+            for (const key of [
+              "ADMIN_PASSWORD",
+              "GEMINI_API_KEY",
+              "KASPI_MERCHANT_NAME",
+              "KASPI_PAY_URL",
+              "TELEGRAM_BOT_TOKEN",
+              "TELEGRAM_CHAT_ID",
+              "TELEGRAM_BOT_USERNAME",
+            ]) {
+              const val = process.env[key];
+              if (val) vars[key] = val;
+            }
+            const lines = Object.entries(vars).map(
+              ([k, v]) => `${k}: ${JSON.stringify(v)}`
+            );
+            fs.writeFileSync("/tmp/cloudrun-env.yaml", lines.join("\n") + "\n", {
+              mode: 0o600,
+            });
+          '
+          gcloud run deploy yessenov-buffet-api \
+            --source . \
+            --project "$FIREBASE_PROJECT_ID" \
+            --region europe-west1 \
+            --platform managed \
+            --allow-unauthenticated \
+            --max-instances 1 \
+            --memory 512Mi \
+            --cpu 1 \
+            --timeout 300 \
+            --env-vars-file /tmp/cloudrun-env.yaml
+          rm -f /tmp/cloudrun-env.yaml
+
+      - name: Deploy frontend and rewrites to Firebase Hosting
+        env:
+          FIREBASE_PROJECT_ID: ${{ secrets.FIREBASE_PROJECT_ID }}
+        run: |
+          npx --yes firebase-tools deploy \
+            --only hosting \
+            --project "$FIREBASE_PROJECT_ID" \
+            --non-interactive
