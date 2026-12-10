@@ -25,6 +25,15 @@ function buildQrMatrix(seedText: string): boolean[][] {
     () => Array<boolean | null>(size).fill(null)
   );
 
+  const setCell = (r: number, c: number, val: boolean) => {
+    const row = matrix[r];
+    if (row && c >= 0 && c < size) {
+      row[c] = val;
+    }
+  };
+  const getCell = (r: number, c: number): boolean | null =>
+    matrix[r]?.[c] ?? null;
+
   function placeFinder(top: number, left: number) {
     for (let r = -1; r <= 7; r++) {
       for (let c = -1; c <= 7; c++) {
@@ -32,7 +41,7 @@ function buildQrMatrix(seedText: string): boolean[][] {
         const cc = left + c;
         if (rr < 0 || rr >= size || cc < 0 || cc >= size) continue;
         if (r === -1 || r === 7 || c === -1 || c === 7) {
-          matrix[rr][cc] = false;
+          setCell(rr, cc, false);
         } else if (
           r === 0 ||
           r === 6 ||
@@ -40,9 +49,9 @@ function buildQrMatrix(seedText: string): boolean[][] {
           c === 6 ||
           (r >= 2 && r <= 4 && c >= 2 && c <= 4)
         ) {
-          matrix[rr][cc] = true;
+          setCell(rr, cc, true);
         } else {
-          matrix[rr][cc] = false;
+          setCell(rr, cc, false);
         }
       }
     }
@@ -57,15 +66,18 @@ function buildQrMatrix(seedText: string): boolean[][] {
     for (let c = 0; c < 5; c++) {
       const rr = 16 + r;
       const cc = 16 + c;
-      matrix[rr][cc] =
-        r === 0 || r === 4 || c === 0 || c === 4 || (r === 2 && c === 2);
+      setCell(
+        rr,
+        cc,
+        r === 0 || r === 4 || c === 0 || c === 4 || (r === 2 && c === 2)
+      );
     }
   }
 
   // Timing patterns
   for (let i = 8; i <= size - 9; i++) {
-    if (matrix[6][i] === null) matrix[6][i] = i % 2 === 0;
-    if (matrix[i][6] === null) matrix[i][6] = i % 2 === 0;
+    if (getCell(6, i) === null) setCell(6, i, i % 2 === 0);
+    if (getCell(i, 6) === null) setCell(i, 6, i % 2 === 0);
   }
 
   // Deterministic bit stream from seedText
@@ -78,11 +90,11 @@ function buildQrMatrix(seedText: string): boolean[][] {
   let state = hash >>> 0;
   for (let r = 0; r < size; r++) {
     for (let c = 0; c < size; c++) {
-      if (matrix[r][c] !== null) continue;
+      if (getCell(r, c) !== null) continue;
       state ^= state << 13;
       state ^= state >>> 17;
       state ^= state << 5;
-      matrix[r][c] = (state & 1) === 1;
+      setCell(r, c, (state & 1) === 1);
     }
   }
 

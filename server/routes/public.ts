@@ -65,7 +65,7 @@ export function createPublicRouter(
 
   router.post("/api/menu/:id/fresh-batch", requireAdmin, (req, res) => {
     const result = store.announceFreshBatch(
-      req.params.id,
+      req.params.id ?? "",
       Number(req.body?.quantity)
     );
     if (!result) {

@@ -434,6 +434,7 @@ export class BuffetStore {
     }
 
     const nextStatus = STATUS_SEQUENCE[currentIdx + 1];
+    if (!nextStatus) return false;
     const stepMeta = DELIVERY_STEPS.find((s) => s.key === nextStatus);
     const etaByStatus: Record<DeliveryStatus, number> = {
       received: 12,

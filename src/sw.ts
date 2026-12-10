@@ -1,5 +1,19 @@
+export {};
+
+declare const self: ServiceWorkerGlobalScope;
+
+interface PushPayload {
+  title: string;
+  body: string;
+  url: string;
+}
+
+interface NotificationPayloadData {
+  url?: unknown;
+}
+
 const CACHE_NAME = "yessenov-buffet-v1";
-const PRECACHE_URLS = [
+const PRECACHE_URLS: ReadonlyArray<string> = [
   "/",
   "/manifest.webmanifest",
   "/icons/icon.svg",
@@ -7,7 +21,7 @@ const PRECACHE_URLS = [
   "/assets/aistudio/i_7ab7c0b3.webp",
 ];
 
-self.addEventListener("install", (event) => {
+self.addEventListener("install", (event: ExtendableEvent) => {
   event.waitUntil(
     caches
       .open(CACHE_NAME)
@@ -16,7 +30,7 @@ self.addEventListener("install", (event) => {
   );
 });
 
-self.addEventListener("activate", (event) => {
+self.addEventListener("activate", (event: ExtendableEvent) => {
   event.waitUntil(
     caches
       .keys()
@@ -31,7 +45,7 @@ self.addEventListener("activate", (event) => {
   );
 });
 
-self.addEventListener("fetch", (event) => {
+self.addEventListener("fetch", (event: FetchEvent) => {
   const req = event.request;
   if (req.method !== "GET") return;
 
@@ -55,30 +69,41 @@ self.addEventListener("fetch", (event) => {
       .then((res) => {
         if (res && res.status === 200 && res.type === "basic") {
           const clone = res.clone();
-          caches.open(CACHE_NAME).then((cache) => cache.put(req, clone));
+          void caches.open(CACHE_NAME).then((cache) => cache.put(req, clone));
         }
         return res;
       })
-      .catch(() =>
-        caches.match(req).then((cached) => cached || caches.match("/"))
-      )
+      .catch(async (): Promise<Response> => {
+        const cached = (await caches.match(req)) ?? (await caches.match("/"));
+        return cached ?? new Response("Offline", { status: 503 });
+      })
   );
 });
 
-self.addEventListener("push", (event) => {
-  let payload = {
+self.addEventListener("push", (event: PushEvent) => {
+  let payload: PushPayload = {
     title: "Yessenov Buffet · 2-қабат",
     body: "Тапсырысыңыз немесе жаңа піскен өнім туралы жаңарту бар!",
     url: "/",
   };
   if (event.data) {
     try {
-      const parsed = event.data.json();
+      const parsed: unknown = event.data.json();
       if (parsed && typeof parsed === "object") {
+        const record = parsed as Record<string, unknown>;
         payload = {
-          title: parsed.title || payload.title,
-          body: parsed.body || payload.body,
-          url: parsed.url || payload.url,
+          title:
+            typeof record.title === "string" && record.title
+              ? record.title
+              : payload.title,
+          body:
+            typeof record.body === "string" && record.body
+              ? record.body
+              : payload.body,
+          url:
+            typeof record.url === "string" && record.url
+              ? record.url
+              : payload.url,
         };
       }
     } catch {
@@ -96,16 +121,24 @@ self.addEventListener("push", (event) => {
   );
 });
 
-self.addEventListener("notificationclick", (event) => {
+self.addEventListener("notificationclick", (event: NotificationEvent) => {
   event.notification.close();
+  const rawData = event.notification.data as
+    | NotificationPayloadData
+    | null
+    | undefined;
   const targetUrl =
-    (event.notification.data && event.notification.data.url) || "/";
+    rawData && typeof rawData.url === "string" && rawData.url
+      ? rawData.url
+      : "/";
   event.waitUntil(
     self.clients
       .matchAll({ type: "window", includeUncontrolled: true })
       .then((clients) => {
         for (const client of clients) {
-          if ("focus" in client) return client.focus();
+          if ("focus" in client) {
+            return client.focus();
+          }
         }
         return self.clients.openWindow(targetUrl);
       })

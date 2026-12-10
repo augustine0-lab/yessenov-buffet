@@ -71,7 +71,7 @@ export function getLocalClock(now: Date = new Date()): LocalClock {
 }
 
 function toMinutes(hhmm: string): number {
-  const [h, m] = hhmm.split(":").map(Number);
+  const [h = 0, m = 0] = hhmm.split(":").map(Number);
   return h * 60 + m;
 }
 
@@ -175,8 +175,9 @@ export function getBreakSlotsForNow(
   const { minutes } = getLocalClock(now);
   const upcomingToday = BREAK_SLOTS.filter((s) => toMinutes(s.time) >= minutes + 10);
 
-  if (upcomingToday.length > 0) {
-    const nextId = upcomingToday[0].id;
+  const nextUpcoming = upcomingToday[0];
+  if (nextUpcoming) {
+    const nextId = nextUpcoming.id;
     return BREAK_SLOTS.map((s) => ({
       ...s,
       isToday: toMinutes(s.time) >= minutes + 10,

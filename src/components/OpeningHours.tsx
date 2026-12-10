@@ -25,7 +25,7 @@ export function OpenBadge({ onDark = false }: { onDark?: boolean }) {
     : status.isToday
       ? t("Жабық · бүгін {time}-де ашылады", { time: status.opensAt })
       : t("Жабық · {day} {time}-де ашылады", {
-          day: t(DAY_NAMES_KK[status.opensDay]).toLowerCase(),
+          day: t(DAY_NAMES_KK[status.opensDay] ?? "").toLowerCase(),
           time: status.opensAt,
         });
   return (
@@ -54,7 +54,7 @@ export function HoursTable() {
               h.day === today ? "font-semibold text-[#6B1D2F]" : "text-stone-500"
             }
           >
-            {t(DAY_NAMES_KK[h.day])}
+            {t(DAY_NAMES_KK[h.day] ?? "")}
           </dt>
           <dd
             className={`tabular-nums ${

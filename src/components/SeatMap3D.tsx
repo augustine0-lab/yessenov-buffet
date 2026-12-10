@@ -487,12 +487,13 @@ export function SeatMap3D({
           back.castShadow = true;
           chair.add(back);
           if (!isSofa) {
-            for (const [lx, lz] of [
+            const legOffsets: ReadonlyArray<readonly [number, number]> = [
               [-0.2, -0.2],
               [0.2, -0.2],
               [-0.2, 0.2],
               [0.2, 0.2],
-            ]) {
+            ];
+            for (const [lx, lz] of legOffsets) {
               const l = new THREE.Mesh(
                 track(new THREE.BoxGeometry(0.05, 0.42, 0.05)),
                 legMat
@@ -637,7 +638,8 @@ export function SeatMap3D({
       pointer.y = -((clientY - rect.top) / rect.height) * 2 + 1;
       raycaster.setFromCamera(pointer, camera);
       const hits = raycaster.intersectObjects(hitMeshes, false);
-      return hits.length ? (hits[0].object.userData.seatId as string) : null;
+      const firstHit = hits[0];
+      return firstHit ? (firstHit.object.userData.seatId as string) : null;
     };
 
     let downX = 0;

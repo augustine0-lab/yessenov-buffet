@@ -36,6 +36,28 @@ async function startServer() {
   process.on("SIGTERM", shutdown);
 
   if (process.env.NODE_ENV !== "production") {
+    const { build: esbuildBuild } = await import("esbuild");
+    const swEntry = path.resolve(__dirname, "src/sw.ts");
+    app.get("/sw.js", async (_req, res) => {
+      try {
+        const result = await esbuildBuild({
+          entryPoints: [swEntry],
+          bundle: true,
+          write: false,
+          format: "iife",
+          target: "es2022",
+        });
+        const code = result.outputFiles?.[0]?.text ?? "";
+        res
+          .type("application/javascript; charset=utf-8")
+          .setHeader("Cache-Control", "no-cache")
+          .send(code);
+      } catch (err) {
+        console.error("Failed to compile service worker:", err);
+        res.status(500).type("text/plain").send("Service worker build error");
+      }
+    });
+
     const { createServer: createViteServer } = await import("vite");
     const vite = await createViteServer({
       server: { middlewareMode: true },

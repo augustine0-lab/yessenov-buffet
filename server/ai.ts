@@ -15,6 +15,7 @@ import type {
   MealPlanResponse,
   MealPlanSuggestion,
   MenuItem,
+  MenuOption,
   VenueName,
 } from "../src/data/menu.ts";
 import type { BuffetStore } from "./store.ts";
@@ -98,7 +99,7 @@ export function createAiRouter(store: BuffetStore): express.Router {
       const dataUrlMatch = /^data:(image\/[a-zA-Z0-9.+-]+);base64,/.exec(
         imageBase64
       );
-      if (dataUrlMatch) {
+      if (dataUrlMatch?.[1]) {
         detectedMime = dataUrlMatch[1].toLowerCase();
       } else if (typeof mimeType === "string" && mimeType.trim()) {
         detectedMime = mimeType.trim().toLowerCase();
@@ -110,9 +111,11 @@ export function createAiRouter(store: BuffetStore): express.Router {
         ? detectedMime
         : "image/jpeg";
 
-      const cleanBase64 = imageBase64.includes(",")
-        ? imageBase64.split(",")[1].trim()
-        : imageBase64.trim();
+      const commaIdx = imageBase64.indexOf(",");
+      const cleanBase64 =
+        commaIdx >= 0
+          ? imageBase64.slice(commaIdx + 1).trim()
+          : imageBase64.trim();
 
       if (!cleanBase64 || cleanBase64.length > 9_000_000) {
         res.status(400).json({ error: "Сурет көлемі тым үлкен (ең көбі 6 МБ)." });
@@ -704,16 +707,18 @@ ${JSON.stringify(menuCatalogSummary, null, 2)}
       };
       const picks: DishPick[] = [];
       for (const item of availableItems) {
-        const opts =
+        const rawOpts: MenuOption[] = [];
+        const defOpt = getDefaultMenuOption(item);
+        if (defOpt) rawOpts.push(defOpt);
+        const minOpt =
           item.options && item.options.length > 0
-            ? [
-                getDefaultMenuOption(item)!,
-                [...item.options].sort((a, b) => a.price - b.price)[0],
-              ].filter(
-                (v, i, arr) =>
-                  v && arr.findIndex((x) => x.label === v.label) === i
-              )
-            : [undefined];
+            ? [...item.options].sort((a, b) => a.price - b.price)[0]
+            : undefined;
+        if (minOpt && !rawOpts.some((x) => x.label === minOpt.label)) {
+          rawOpts.push(minOpt);
+        }
+        const opts: Array<MenuOption | undefined> =
+          rawOpts.length > 0 ? rawOpts : [undefined];
 
         for (const opt of opts) {
           const price = getEffectiveDishPrice(item, nowMs, opt?.price).price;
@@ -827,7 +832,7 @@ ${JSON.stringify(menuCatalogSummary, null, 2)}
             const f1 = topFoods[i];
             const f2 = topFoods[j];
             const d = topDrinks[0];
-            if (f1.item.id === f2.item.id) continue;
+            if (!f1 || !f2 || !d || f1.item.id === f2.item.id) continue;
             const title =
               uiLang === "ru"
                 ? "Сытный сет на большую перемену"

@@ -97,7 +97,7 @@ export function createAdminRouter(
       res.status(400).json({ error: "Мәртебе қате." });
       return;
     }
-    const result = store.setOrderStatusTo(req.params.id, requestedStatus);
+    const result = store.setOrderStatusTo(req.params.id ?? "", requestedStatus);
     if (!result) {
       res.status(404).json({ error: "Тапсырыс табылмады." });
       return;
@@ -157,7 +157,7 @@ export function createAdminRouter(
   });
 
   router.put("/api/admin/menu/:id", requireAdmin, (req, res) => {
-    const item = store.getMenuItem(req.params.id);
+    const item = store.getMenuItem(req.params.id ?? "");
     if (!item) {
       res.status(404).json({ error: "Өнім табылмады." });
       return;
@@ -178,7 +178,7 @@ export function createAdminRouter(
   });
 
   router.delete("/api/admin/menu/:id", requireAdmin, (req, res) => {
-    if (!store.deleteMenuItem(req.params.id)) {
+    if (!store.deleteMenuItem(req.params.id ?? "")) {
       res.status(404).json({ error: "Өнім табылмады." });
       return;
     }
@@ -234,7 +234,7 @@ export function createAdminRouter(
   });
 
   router.put("/api/admin/promos/:code", requireAdmin, (req, res) => {
-    const promo = store.getPromo(req.params.code.toUpperCase());
+    const promo = store.getPromo((req.params.code ?? "").toUpperCase());
     if (!promo) {
       res.status(404).json({ error: "Промокод табылмады." });
       return;
@@ -245,7 +245,7 @@ export function createAdminRouter(
   });
 
   router.delete("/api/admin/promos/:code", requireAdmin, (req, res) => {
-    if (!store.deletePromo(req.params.code.toUpperCase())) {
+    if (!store.deletePromo((req.params.code ?? "").toUpperCase())) {
       res.status(404).json({ error: "Промокод табылмады." });
       return;
     }
@@ -257,7 +257,7 @@ export function createAdminRouter(
   });
 
   router.delete("/api/admin/reviews/:id", requireAdmin, (req, res) => {
-    if (!store.deleteReview(req.params.id)) {
+    if (!store.deleteReview(req.params.id ?? "")) {
       res.status(404).json({ error: "Пікір табылмады." });
       return;
     }

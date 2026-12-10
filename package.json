@@ -6,10 +6,11 @@
   "scripts": {
     "dev": "tsx server.ts",
     "start": "NODE_ENV=production tsx server.ts",
-    "build": "vite build",
+    "build": "vite build && npm run build:sw",
+    "build:sw": "esbuild src/sw.ts --bundle --format=iife --target=es2022 --minify --outfile=dist/sw.js",
     "preview": "vite preview",
     "clean": "rm -rf dist server.js",
-    "lint": "tsc --noEmit",
+    "lint": "tsc --noEmit && tsc -p tsconfig.sw.json --noEmit",
     "test": "node --import tsx --test tests/*.test.ts"
   },
   "dependencies": {

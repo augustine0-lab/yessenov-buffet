@@ -78,7 +78,7 @@ export function CampusDiningSection({
       return t("Жабық · бүгін {time}-де ашылады", { time: s.opensAt });
     }
     return t("Жабық · {day} {time}-де ашылады", {
-      day: t(DAY_NAMES_KK[s.opensDay]).toLowerCase(),
+      day: t(DAY_NAMES_KK[s.opensDay] ?? "").toLowerCase(),
       time: s.opensAt,
     });
   }

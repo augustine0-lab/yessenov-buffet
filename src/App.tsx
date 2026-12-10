@@ -285,7 +285,8 @@ export default function App() {
     if (seats.some((s) => s.id === qrSeatParam)) {
       document.getElementById("booking")?.scrollIntoView({ behavior: "smooth" });
     } else {
-      setSelectedSeatId(seats[0].id);
+      const firstSeat = seats[0];
+      if (firstSeat) setSelectedSeatId(firstSeat.id);
       setCartSeatId(null);
     }
   }, [qrSeatParam, seats]);

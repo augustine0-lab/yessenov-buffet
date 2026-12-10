@@ -711,4 +711,15 @@ test("Telegram: публичный bot-info, защита admin-статуса �
   assert.ok(statusData.logs.some((l: { id: string }) => l.id === testData.entry.id));
 });
 
+test("Service Worker: src/sw.ts компилируется в TypeScript и отдаётся по /sw.js", async () => {
+  const res = await fetch(`${BASE}/sw.js`);
+  assert.equal(res.status, 200);
+  const contentType = res.headers.get("content-type") ?? "";
+  assert.ok(contentType.includes("javascript"));
+  const body = await res.text();
+  assert.ok(body.includes("yessenov-buffet-v1"));
+  assert.ok(body.includes("/api/"));
+});
+
+
 
