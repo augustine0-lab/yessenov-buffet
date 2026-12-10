@@ -334,12 +334,15 @@ export function MenuSection({
                   className="w-full h-full object-cover"
                 />
               </div>
-              <div className="p-3.5 pb-2">
+              <div className="p-3.5 pb-1.5">
                 <p className="text-xs font-semibold text-[#6B1D2F]">
                   URBO coffee
                 </p>
                 <p className="text-sm font-semibold text-[#181416] mt-0.5">
                   {t("Кофе, Айс Латте & Шай")}
+                </p>
+                <p className="text-xs text-stone-500 mt-1">
+                  {t("790–2 490 ₸ · 29 позиция")}
                 </p>
               </div>
             </button>
@@ -382,10 +385,13 @@ export function MenuSection({
                   className="w-full h-full object-cover"
                 />
               </div>
-              <div className="p-3.5 pb-2">
+              <div className="p-3.5 pb-1.5">
                 <p className="text-xs font-semibold text-[#6B1D2F]">YoGood</p>
                 <p className="text-sm font-semibold text-[#181416] mt-0.5">
                   {t("Балмұздақ & Табиғи йогурт")}
+                </p>
+                <p className="text-xs text-stone-500 mt-1">
+                  {t("250–1 290 ₸ · 40 позиция")}
                 </p>
               </div>
             </button>

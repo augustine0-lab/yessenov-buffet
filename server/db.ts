@@ -297,7 +297,7 @@ export function buildSeedInitialOrder(nowMs: number = Date.now()): Order {
         name: "URBO Капучино (0.3 л)",
         price: 1190,
         quantity: 1,
-        image: "/src/assets/images/urbo_cappuccino_cup_1795582286473.jpg",
+        image: "/assets/menu/urbo/urbo_cappuccino.jpg",
       },
     ],
     subtotal: 2090,
@@ -719,6 +719,7 @@ export function openDatabase(dataDir: string): DatabaseSync {
         insertMeta.run("orderCounter", "1043");
         insertMeta.run("batchCounter", String(seed.nextBatchCounter));
         insertMeta.run("initialized", "1");
+        insertMeta.run("urboYogoodSplitV1", "1");
       }
       db.exec("COMMIT");
     } catch (err) {
@@ -744,9 +745,77 @@ export function openDatabase(dataDir: string): DatabaseSync {
       .prepare("SELECT COALESCE(MAX(sort_order), -1) AS max_order FROM menu_items")
       .get() as { max_order: number };
     let nextOrder = Number(maxOrderRow?.max_order ?? -1) + 1;
+    const splitMeta = db
+      .prepare("SELECT value FROM meta WHERE key = 'urboYogoodSplitV1'")
+      .get() as { value: string } | undefined;
 
     db.exec("BEGIN IMMEDIATE");
     try {
+      if (!splitMeta || splitMeta.value !== "1") {
+        const legacyGroupedIds = [
+          "urbo-flat-white-mocha",
+          "urbo-cocoa-chocolate",
+          "urbo-mocha-cup",
+          "urbo-latte-art",
+          "urbo-ice-coffee",
+          "urbo-frappuccino-bumble",
+          "urbo-fresh-smoothie",
+          "urbo-milkshake",
+          "urbo-author-tea",
+          "yogood-cone",
+          "yogood-alatau-sundae",
+          "yogood-natural-yogurt",
+          "yogood-iced-yogurt",
+          "yogood-fruit-tea",
+          "yogood-milk-tea",
+          "yogood-snowy-alatau",
+          "yogood-softserve-cone",
+          "yogood-passion-tapioca",
+          "yogood-berry-smoothie",
+          "yogood-pineapple-smoothie",
+        ];
+        const deleteLegacyMenu = db.prepare(
+          "DELETE FROM menu_items WHERE id = ?"
+        );
+        for (const legacyId of legacyGroupedIds) {
+          deleteLegacyMenu.run(legacyId);
+          existingSet.delete(legacyId);
+        }
+
+        const retainedUrboIds = new Set([
+          "urbo-espresso",
+          "urbo-americano",
+          "urbo-cappuccino",
+          "urbo-latte",
+          "urbo-raf",
+        ]);
+        const updateRetainedMenu = db.prepare(
+          `UPDATE menu_items
+           SET venue = ?, name = ?, category = ?, price = ?, available = ?, stock_count = ?, data_json = ?
+           WHERE id = ?`
+        );
+        for (const item of seed.items) {
+          if (
+            retainedUrboIds.has(item.id) &&
+            existingSet.has(item.id) &&
+            !deletedSet.has(item.id)
+          ) {
+            updateRetainedMenu.run(
+              item.venue,
+              item.name,
+              item.category,
+              Math.round(item.price),
+              item.available === false ? 0 : 1,
+              typeof item.stockCount === "number" ? item.stockCount : null,
+              JSON.stringify(item),
+              item.id
+            );
+          }
+        }
+
+        insertMeta.run("urboYogoodSplitV1", "1");
+      }
+
       for (const item of seed.items) {
         if (!existingSet.has(item.id) && !deletedSet.has(item.id)) {
           insertMenu.run(

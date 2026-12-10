@@ -778,6 +778,116 @@ test("WeDrink: все 45 позиций с отдельными фото, выб
   assert.equal(wedrinkLoc.menuItemsCount, 45);
 });
 
+test("URBO coffee: все 29 позиций с отдельными фото, выбор объёма и заказ авторских напитков", async () => {
+  const menuRes = await fetch(`${BASE}/api/menu`);
+  assert.equal(menuRes.status, 200);
+  const menuData = await menuRes.json();
+  const urboItems = menuData.items.filter(
+    (i: { venue: string }) => i.venue === "URBO coffee"
+  ) as Array<{ id: string; venue: string; image: string }>;
+  assert.equal(urboItems.length, 29);
 
+  const seenImages = new Set<string>();
+  for (const item of urboItems) {
+    assert.ok(
+      item.image.startsWith("/assets/menu/urbo/"),
+      `Unexpected image path for ${item.id}: ${item.image}`
+    );
+    assert.equal(
+      seenImages.has(item.image),
+      false,
+      `Duplicate image ${item.image}`
+    );
+    seenImages.add(item.image);
+    const diskPath = path.join(
+      process.cwd(),
+      "public",
+      item.image.replace(/^\/+/, "")
+    );
+    assert.equal(fs.existsSync(diskPath), true, `Missing disk image ${diskPath}`);
+  }
 
+  const orderRes = await fetch(
+    `${BASE}/api/orders`,
+    json({
+      customerName: "Нұрлан",
+      phone: "+77052223344",
+      address: "Зал",
+      serviceMode: "pickup",
+      items: [
+        { dishId: "urbo-raf", quantity: 1, optionLabel: "0.4 л" },
+        { dishId: "urbo-ice-fury-urbech", quantity: 1 },
+      ],
+    })
+  );
+  assert.equal(orderRes.status, 201);
+  const { order } = await orderRes.json();
+  assert.equal(order.subtotal, 4180);
+});
 
+test("YoGood: все 40 позиций с отдельными фото, выбор размера S/M и комбо Тәтті үзіліс", async () => {
+  const menuRes = await fetch(`${BASE}/api/menu`);
+  assert.equal(menuRes.status, 200);
+  const menuData = await menuRes.json();
+  const yogoodItems = menuData.items.filter(
+    (i: { venue: string }) => i.venue === "YoGood"
+  ) as Array<{ id: string; venue: string; image: string }>;
+  assert.equal(yogoodItems.length, 40);
+
+  const seenImages = new Set<string>();
+  for (const item of yogoodItems) {
+    assert.ok(
+      item.image.startsWith("/assets/menu/yogood/"),
+      `Unexpected image path for ${item.id}: ${item.image}`
+    );
+    assert.equal(
+      seenImages.has(item.image),
+      false,
+      `Duplicate image ${item.image}`
+    );
+    seenImages.add(item.image);
+    const diskPath = path.join(
+      process.cwd(),
+      "public",
+      item.image.replace(/^\/+/, "")
+    );
+    assert.equal(fs.existsSync(diskPath), true, `Missing disk image ${diskPath}`);
+  }
+
+  const sizeOrderRes = await fetch(
+    `${BASE}/api/orders`,
+    json({
+      customerName: "Динара",
+      phone: "+77053334455",
+      address: "Зал",
+      serviceMode: "pickup",
+      items: [
+        { dishId: "yogood-iced-yogurt-mango", quantity: 1, optionLabel: "M (500 мл)" },
+      ],
+    })
+  );
+  assert.equal(sizeOrderRes.status, 201);
+  const { order: sizeOrder } = await sizeOrderRes.json();
+  assert.equal(sizeOrder.subtotal, 1290);
+
+  const comboRes = await fetch(
+    `${BASE}/api/orders`,
+    json({
+      customerName: "Айбек",
+      phone: "+77054445566",
+      address: "Зал",
+      serviceMode: "pickup",
+      items: [
+        { dishId: "canteen-croissant", quantity: 1 },
+        { dishId: "yogood-yogurt-strawberry", quantity: 1 },
+      ],
+    })
+  );
+  assert.equal(comboRes.status, 201);
+  const { order: comboOrder } = await comboRes.json();
+  assert.equal(comboOrder.comboDiscount, 180);
+  assert.ok(
+    Array.isArray(comboOrder.appliedCombos) &&
+      comboOrder.appliedCombos.includes("combo-sweet")
+  );
+});
