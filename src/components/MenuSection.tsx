@@ -20,6 +20,7 @@ import {
   VENUE_MICROWAVE_IMAGE,
   VENUE_URBO_IMAGE,
   VENUE_URBO_MENU_IMAGE,
+  VENUE_WEDRINK_IMAGE,
   VENUE_YOGOOD_IMAGE,
   VENUE_YOGOOD_MENU_IMAGE,
   getEffectiveDishPrice,
@@ -45,6 +46,8 @@ interface MenuSectionProps {
   onAddToCart: (item: MenuItem) => void;
   onAddCombo: (combo: StudentCombo) => void;
   onSelectDish: (item: MenuItem) => void;
+  selectedVenue?: "Барлығы" | VenueName;
+  onVenueChange?: (venue: "Барлығы" | VenueName) => void;
 }
 
 function formatClock(iso?: string): string {
@@ -75,10 +78,14 @@ export function MenuSection({
   onAddToCart,
   onAddCombo,
   onSelectDish,
+  selectedVenue,
+  onVenueChange,
 }: MenuSectionProps) {
-  const [activeVenue, setActiveVenue] = useState<"Барлығы" | VenueName>(
+  const [localVenue, setLocalVenue] = useState<"Барлығы" | VenueName>(
     "Барлығы"
   );
+  const activeVenue = selectedVenue ?? localVenue;
+  const setActiveVenue = onVenueChange ?? setLocalVenue;
   const [activeCategory, setActiveCategory] = useState<
     "Барлығы" | DishCategory
   >("Барлығы");
@@ -103,6 +110,26 @@ export function MenuSection({
     return () => clearInterval(timer);
   }, []);
 
+  function handleVenueSelect(venue: "Барлығы" | VenueName) {
+    setActiveVenue(venue);
+    if (
+      activeCategory !== "Барлығы" &&
+      venue !== "Барлығы" &&
+      !items.some((i) => i.venue === venue && i.category === activeCategory)
+    ) {
+      setActiveCategory("Барлығы");
+    }
+  }
+
+  const visibleCategories: ReadonlyArray<"Барлығы" | DishCategory> =
+    activeVenue === "Барлығы"
+      ? CATEGORIES
+      : CATEGORIES.filter(
+          (c) =>
+            c === "Барлығы" ||
+            items.some((i) => i.venue === activeVenue && i.category === c)
+        );
+
   const dailySpecials = items.filter(
     (i) =>
       (i.dailyDiscountPercent ?? 0) > 0 &&
@@ -111,12 +138,18 @@ export function MenuSection({
   );
 
   const priceCeiling = Math.max(...items.map((i) => i.price), 1000);
+  const effectiveCategory =
+    activeVenue === "Барлығы" ||
+    activeCategory === "Барлығы" ||
+    visibleCategories.includes(activeCategory)
+      ? activeCategory
+      : "Барлығы";
   const filtered = items
     .filter((item) => {
       const matchesVenue =
         activeVenue === "Барлығы" || item.venue === activeVenue;
       const matchesCategory =
-        activeCategory === "Барлығы" || item.category === activeCategory;
+        effectiveCategory === "Барлығы" || item.category === effectiveCategory;
       const q = query.trim().toLowerCase();
       // Search both the original (Kazakh) and the translated text
       const haystack = [
@@ -216,7 +249,7 @@ export function MenuSection({
         <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-6 mb-8">
           <div className="max-w-2xl">
             <p className="text-xs font-semibold tracking-wide text-[#6B1D2F] mb-2">
-              {t("2-қабат: CANTEEN · URBO coffee · YoGood")}
+              {t("CANTEEN · URBO coffee · YoGood · WeDrink")}
             </p>
             <h2 className="font-display text-2xl sm:text-3xl lg:text-4xl font-semibold text-[#181416] tracking-tight text-balance">
               {t("Тиімді бағадағы пісірмелер, кофе және балмұздақ мәзірі")}
@@ -243,12 +276,14 @@ export function MenuSection({
           </div>
         </div>
 
-        {/* 2nd Floor Real 3 Outlets + Microwave Showcase */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-8">
+        {/* Outlets + Microwave Showcase */}
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4 mb-8">
           <button
             type="button"
             onClick={() =>
-              setActiveVenue(activeVenue === "CANTEEN" ? "Барлығы" : "CANTEEN")
+              handleVenueSelect(
+                activeVenue === "CANTEEN" ? "Барлығы" : "CANTEEN"
+              )
             }
             className={`text-left bg-white rounded-xl border overflow-hidden transition-all cursor-pointer ${
               activeVenue === "CANTEEN"
@@ -285,7 +320,7 @@ export function MenuSection({
             <button
               type="button"
               onClick={() =>
-                setActiveVenue(
+                handleVenueSelect(
                   activeVenue === "URBO coffee" ? "Барлығы" : "URBO coffee"
                 )
               }
@@ -333,7 +368,9 @@ export function MenuSection({
             <button
               type="button"
               onClick={() =>
-                setActiveVenue(activeVenue === "YoGood" ? "Барлығы" : "YoGood")
+                handleVenueSelect(
+                  activeVenue === "YoGood" ? "Барлығы" : "YoGood"
+                )
               }
               className="text-left cursor-pointer"
             >
@@ -368,6 +405,42 @@ export function MenuSection({
               </button>
             </div>
           </div>
+
+          <button
+            type="button"
+            onClick={() =>
+              handleVenueSelect(
+                activeVenue === "WeDrink" ? "Барлығы" : "WeDrink"
+              )
+            }
+            className={`text-left bg-white rounded-xl border overflow-hidden transition-all cursor-pointer flex flex-col justify-between ${
+              activeVenue === "WeDrink"
+                ? "border-[#6B1D2F] ring-1 ring-[#6B1D2F]"
+                : "border-stone-200 hover:border-stone-300"
+            }`}
+          >
+            <div>
+              <div className="aspect-[16/10] bg-stone-200 overflow-hidden">
+                <SafeImage
+                  src={VENUE_WEDRINK_IMAGE}
+                  alt="WeDrink"
+                  fallbackTitle="WeDrink"
+                  className="w-full h-full object-cover"
+                />
+              </div>
+              <div className="p-3.5 pb-2">
+                <p className="text-xs font-semibold text-[#6B1D2F]">WeDrink</p>
+                <p className="text-sm font-semibold text-[#181416] mt-0.5">
+                  {t("Бабл-ти, жеміс шайлары & сандэ")}
+                </p>
+              </div>
+            </div>
+            <div className="px-3.5 pb-3">
+              <p className="text-xs text-stone-500">
+                {t("400–1 200 ₸ · 45 позиция")}
+              </p>
+            </div>
+          </button>
 
           <div className="bg-white rounded-xl border border-stone-200 overflow-hidden">
             <div className="aspect-[16/10] bg-stone-200 overflow-hidden">
@@ -684,7 +757,7 @@ export function MenuSection({
                   role="tab"
                   aria-selected={isActive}
                   type="button"
-                  onClick={() => setActiveVenue(venue)}
+                  onClick={() => handleVenueSelect(venue)}
                   className={`px-4 py-2 text-xs sm:text-sm font-semibold rounded-lg border transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                     isActive
                       ? "bg-[#6B1D2F] text-white border-[#6B1D2F]"
@@ -702,8 +775,8 @@ export function MenuSection({
             aria-label={t("Мәзір санаттары")}
             className="flex items-center gap-1.5 p-1 bg-stone-200/75 rounded-lg overflow-x-auto w-fit max-w-full"
           >
-            {CATEGORIES.map((category) => {
-              const isActive = activeCategory === category;
+            {visibleCategories.map((category) => {
+              const isActive = effectiveCategory === category;
               return (
                 <button
                   key={category}

@@ -203,7 +203,7 @@ export function PickupBoard() {
                 {t("2-қабат · Беру таблосы")}
               </h1>
               <p className="text-xs text-stone-400">
-                CANTEEN · URBO coffee · YoGood
+                CANTEEN · URBO coffee · YoGood · WeDrink
               </p>
             </div>
           </div>

@@ -6,9 +6,17 @@
 // Цены URBO coffee и YoGood сверены с реальными досками меню в public/assets/aistudio.
 // Цены CANTEEN (кроме самсы и круассана), вес и КБЖУ — ориентировочные.
 
+import { WEDRINK_MENU_ITEMS } from "./wedrink.ts";
+
 // ---------- Отделы, категории, зоны ----------
 
-export const VENUES = ["Барлығы", "CANTEEN", "URBO coffee", "YoGood"] as const;
+export const VENUES = [
+  "Барлығы",
+  "CANTEEN",
+  "URBO coffee",
+  "YoGood",
+  "WeDrink",
+] as const;
 export type VenueName = Exclude<(typeof VENUES)[number], "Барлығы">;
 
 export const CATEGORIES = [
@@ -21,6 +29,12 @@ export const CATEGORIES = [
   "YoGood Йогурт & Мұзды йогурт",
   "YoGood Балмұздақ & Сандей",
   "YoGood Жеміс & Сүтті шай",
+  "WeDrink Балмұздақ & Сандэ",
+  "WeDrink Ірімшік көбікті шай",
+  "WeDrink Кофе",
+  "WeDrink Сүтті шай",
+  "WeDrink Жеміс шайлары",
+  "WeDrink Милкшейк & Қарлы десерт",
 ] as const;
 export type DishCategory = Exclude<(typeof CATEGORIES)[number], "Барлығы">;
 
@@ -40,6 +54,7 @@ export const HERO_IMAGE = `${AISTUDIO}/WhatsApp_Image_2026-11-25_at_09.46.06__3_
 export const VENUE_CANTEEN_IMAGE = `${AISTUDIO}/WhatsApp_Image_2026-11-25_at_09.46.19_0cbb184b.jpeg`;
 export const VENUE_URBO_IMAGE = `${AISTUDIO}/WhatsApp_Image_2026-11-25_at_09.46.06__2__01b5a406.jpeg`;
 export const VENUE_YOGOOD_IMAGE = `${AISTUDIO}/WhatsApp_Image_2026-11-25_at_09.46.04__1__44dff63b.jpeg`;
+export const VENUE_WEDRINK_IMAGE = "/assets/menu/wedrink/venue_wedrink.jpg";
 export const VENUE_MICROWAVE_IMAGE = `${AISTUDIO}/WhatsApp_Image_2026-11-25_at_09.46.05__3__671482d2.jpeg`;
 export const VENUE_ATRIUM_IMAGE = `${AISTUDIO}/WhatsApp_Image_2026-11-25_at_09.46.06_18bad893.jpeg`;
 export const VENUE_URBO_MENU_IMAGE = `${AISTUDIO}/WhatsApp_Image_2026-11-24_at_10.28.24_50e86c56.jpeg`;
@@ -1442,4 +1457,5 @@ export const MENU_ITEMS: MenuItem[] = [
     isMadeToOrder: true,
     available: true,
   },
+  ...WEDRINK_MENU_ITEMS,
 ];

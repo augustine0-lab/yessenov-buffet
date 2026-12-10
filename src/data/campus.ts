@@ -69,7 +69,7 @@ export const CAMPUS_LOCATIONS: ReadonlyArray<CampusLocation> = [
     building: "Бас корпус",
     description:
       "Қолтаңбалы жеміс шайлары, тапиокамен сүтті сусындар, салқын лимонадтар және вафли рожоктағы жұмсақ балмұздақ бұрышы.",
-    priceRange: "550–950 ₸",
+    priceRange: "400–1 200 ₸",
     schedule: [
       { day: 1, open: "09:00", close: "18:00" },
       { day: 2, open: "09:00", close: "18:00" },
@@ -81,9 +81,9 @@ export const CAMPUS_LOCATIONS: ReadonlyArray<CampusLocation> = [
     ],
     scheduleSummary: "Дс–Сб 09:00–18:00 · Жс демалыс",
     tags: ["Bubble tea", "Жеміс шайлары", "Балмұздақ"],
-    highlights: ["Матча латте", "Маракуйя-боба шайы", "Клубника сусыны"],
+    highlights: ["Тон Тон сүтті босс", "Сандэ про макс", "Супер жеміс шайы"],
     halal: true,
-    onlineOrder: false,
+    onlineOrder: true,
     walkMinutes: 2,
   },
   {

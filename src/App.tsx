@@ -23,6 +23,7 @@ import type {
   MenuOption,
   Order,
   StudentCombo,
+  VenueName,
 } from "./data/menu";
 import { Header } from "./components/Header";
 import { SafeImage } from "./components/SafeImage";
@@ -96,6 +97,9 @@ export default function App() {
   const [isCartOpen, setIsCartOpen] = useState(false);
   const [selectedDish, setSelectedDish] = useState<MenuItem | null>(null);
   const [kaspiModalOrder, setKaspiModalOrder] = useState<Order | null>(null);
+  const [selectedMenuVenue, setSelectedMenuVenue] = useState<
+    "Барлығы" | VenueName
+  >("Барлығы");
 
   const [orders, setOrders] = useState<Order[]>([]);
   const [activeOrderId, setActiveOrderId] = useState<string>(DEMO_ORDER_ID);
@@ -753,6 +757,8 @@ export default function App() {
           onAddToCart={(dish) => addToCart(dish, 1)}
           onAddCombo={handleAddCombo}
           onSelectDish={(dish) => setSelectedDish(dish)}
+          selectedVenue={selectedMenuVenue}
+          onVenueChange={setSelectedMenuVenue}
         />
 
         {/* Live Order & Delivery Status Tracker */}
@@ -771,6 +777,7 @@ export default function App() {
         <CampusDiningSection
           freeSeats={freeSeatsCount}
           totalSeats={seats.length}
+          onOpenVenueMenu={(venue) => setSelectedMenuVenue(venue)}
         />
       </main>
 

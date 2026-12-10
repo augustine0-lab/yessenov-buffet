@@ -171,8 +171,8 @@ export function createAiRouter(store: BuffetStore): express.Router {
         visualKeywords: item.visualKeywords,
       }));
 
-      const prompt = `Сіз Yessenov University 2-қабатындағы CANTEEN буфеті, URBO Coffee кофеханасы және YoGood балмұздақ-йогурт бөлімінің жасанды интеллект (ЖИ) нутрициологиялық сарапшысысыз.
-Ескерту: Бұл қабатта ыстық мейрамхана тағамдары жоқ — негізінен пісірмелер (самса, круассан, бәліш), сэндвичтер, кофе, шай, балмұздақ, йогурт және жеңіл тіскебасарлар сатылады.
+      const prompt = `Сіз Yessenov University 2-қабатындағы CANTEEN буфеті, URBO Coffee кофеханасы, YoGood балмұздақ-йогурт бөлімі және 3-қабаттағы WeDrink бұрышының жасанды интеллект (ЖИ) нутрициологиялық сарапшысысыз.
+Ескерту: Бұл бөлімдерде ыстық мейрамхана тағамдары жоқ — негізінен пісірмелер (самса, круассан, бәліш), сэндвичтер, кофе, бабл-ти, жеміс шайлары, балмұздақ, сандэ, йогурт және жеңіл тіскебасарлар сатылады.
 
 Төменде 2-қабат мәзірі берілген:
 ${JSON.stringify(menuCatalogSummary, null, 2)}
@@ -441,7 +441,10 @@ ${JSON.stringify(menuCatalogSummary, null, 2)}
         )
       : [];
     const venueFilter =
-      venue === "CANTEEN" || venue === "URBO coffee" || venue === "YoGood"
+      venue === "CANTEEN" ||
+      venue === "URBO coffee" ||
+      venue === "YoGood" ||
+      venue === "WeDrink"
         ? (venue as VenueName)
         : null;
     const calorieCap =
@@ -560,6 +563,8 @@ ${JSON.stringify(menuCatalogSummary, null, 2)}
       return (
         item.id === "canteen-cold-drinks" ||
         item.id === "canteen-askhana-americano" ||
+        (item.venue === "WeDrink" &&
+          item.category !== "WeDrink Балмұздақ & Сандэ") ||
         item.category.includes("Кофе") ||
         item.category.includes("шай") ||
         item.category.includes("Смузи")
@@ -569,6 +574,7 @@ ${JSON.stringify(menuCatalogSummary, null, 2)}
     function isSweetItem(item: MenuItem): boolean {
       return (
         item.venue === "YoGood" ||
+        item.category === "WeDrink Балмұздақ & Сандэ" ||
         item.id === "canteen-croissant" ||
         item.id === "canteen-snacks" ||
         item.category.includes("Милкшейк")
@@ -899,7 +905,7 @@ ${JSON.stringify(menuCatalogSummary, null, 2)}
           carbs: i.nutrition.carbs,
         }));
 
-        const aiPrompt = `You are a student meal planner for Yessenov University 2nd floor buffet (CANTEEN, URBO coffee, YoGood).
+        const aiPrompt = `You are a student meal planner for Yessenov University buffet (2nd floor CANTEEN, URBO coffee, YoGood, and 3rd floor WeDrink).
 Select up to 3 meal plans (1-3 items each) from the catalog below.
 Constraints:
 - Max total price: ${numericBudget} KZT (combo discounts in combos: combo-morning=200, combo-break=200, combo-budget=150, combo-sweet=180 may lower total).

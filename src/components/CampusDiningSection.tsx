@@ -13,6 +13,7 @@ import { t } from "../i18n";
 import { getCampusLocationsWithStatus } from "../data/campus";
 import type { CampusLocationWithStatus } from "../data/campus";
 import { DAY_NAMES_KK } from "../data/hours";
+import type { VenueName } from "../data/menu";
 
 interface CampusApiLocation extends CampusLocationWithStatus {
   freeSeats?: number;
@@ -23,6 +24,7 @@ interface CampusApiLocation extends CampusLocationWithStatus {
 interface CampusDiningSectionProps {
   freeSeats: number;
   totalSeats: number;
+  onOpenVenueMenu?: (venue: "Барлығы" | VenueName) => void;
 }
 
 type CampusFilter = "all" | "open" | "halal" | "online";
@@ -30,6 +32,7 @@ type CampusFilter = "all" | "open" | "halal" | "online";
 export function CampusDiningSection({
   freeSeats,
   totalSeats,
+  onOpenVenueMenu,
 }: CampusDiningSectionProps) {
   const [locations, setLocations] = useState<CampusApiLocation[]>(() =>
     getCampusLocationsWithStatus()
@@ -269,6 +272,11 @@ export function CampusDiningSection({
                       )}
                       <a
                         href="#menu"
+                        onClick={() => {
+                          onOpenVenueMenu?.(
+                            loc.id === "wedrink" ? "WeDrink" : "Барлығы"
+                          );
+                        }}
                         className="px-3 py-1.5 rounded-lg bg-[#6B1D2F] hover:bg-[#521422] text-white text-xs font-semibold transition-colors"
                       >
                         {t("Мәзірге өту")}

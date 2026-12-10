@@ -46,12 +46,26 @@ export function createPublicRouter(
     store.sweepExpiredSeats();
     const seats = store.listSeats();
     const freeSeats = seats.filter((s) => s.status === "free").length;
-    const menuItemsCount = store.listMenu().length;
-    const locations = getCampusLocationsWithStatus().map((loc) =>
-      loc.id === "floor2-buffet"
-        ? { ...loc, freeSeats, totalSeats: seats.length, menuItemsCount }
-        : loc
-    );
+    const menuItems = store.listMenu();
+    const floor2Count = menuItems.filter((m) => m.venue !== "WeDrink").length;
+    const wedrinkCount = menuItems.filter((m) => m.venue === "WeDrink").length;
+    const locations = getCampusLocationsWithStatus().map((loc) => {
+      if (loc.id === "floor2-buffet") {
+        return {
+          ...loc,
+          freeSeats,
+          totalSeats: seats.length,
+          menuItemsCount: floor2Count,
+        };
+      }
+      if (loc.id === "wedrink") {
+        return {
+          ...loc,
+          menuItemsCount: wedrinkCount,
+        };
+      }
+      return loc;
+    });
     res.json({ locations });
   });
 
@@ -499,7 +513,12 @@ export function createPublicRouter(
         pointsUsed,
         status: "received",
         courierName: isDineInOrPickup
-          ? "2-қабат CANTEEN · URBO · YoGood"
+          ? validatedItems.length > 0 &&
+            validatedItems.every(
+              (it) => store.getMenuItem(it.dishId)?.venue === "WeDrink"
+            )
+            ? "3-қабат WeDrink сөресі"
+            : "CANTEEN · URBO · YoGood · WeDrink"
           : "Кампус курьері",
         courierPhone: "+7 (7292) 78-87-88",
         estimatedMinutes: isDineInOrPickup ? 6 : 15,

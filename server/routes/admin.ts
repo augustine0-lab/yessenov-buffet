@@ -1,5 +1,5 @@
 import express from "express";
-import { CATEGORIES } from "../../src/data/menu.ts";
+import { CATEGORIES, VENUES } from "../../src/data/menu.ts";
 import type { MenuItem, PromoCode } from "../../src/data/menu.ts";
 import type { EventHub } from "../events.ts";
 import type { TelegramNotifier } from "../telegram.ts";
@@ -7,7 +7,9 @@ import { BuffetStore, STATUS_SEQUENCE } from "../store.ts";
 
 const HERO_IMAGE_FALLBACK =
   "/assets/aistudio/WhatsApp_Image_2026-11-25_at_09.46.06__3__e9ef166d.jpeg";
-const VENUE_VALUES = ["CANTEEN", "URBO coffee", "YoGood"];
+const VENUE_VALUES: ReadonlyArray<string> = VENUES.filter(
+  (v) => v !== "Барлығы"
+);
 const CATEGORY_VALUES = CATEGORIES.filter((c) => c !== "Барлығы");
 
 function applyMenuFields(

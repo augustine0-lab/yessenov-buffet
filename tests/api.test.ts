@@ -721,5 +721,63 @@ test("Service Worker: src/sw.ts компилируется в TypeScript и от
   assert.ok(body.includes("/api/"));
 });
 
+test("WeDrink: все 45 позиций с отдельными фото, выбор объёма и отображение в /api/campus", async () => {
+  const menuRes = await fetch(`${BASE}/api/menu`);
+  assert.equal(menuRes.status, 200);
+  const menuData = await menuRes.json();
+  const wedrinkItems = menuData.items.filter(
+    (i: { venue: string }) => i.venue === "WeDrink"
+  ) as Array<{ id: string; venue: string; image: string }>;
+  assert.equal(wedrinkItems.length, 45);
+
+  const seenImages = new Set<string>();
+  for (const item of wedrinkItems) {
+    assert.ok(
+      item.image.startsWith("/assets/menu/wedrink/"),
+      `Unexpected image path for ${item.id}: ${item.image}`
+    );
+    assert.equal(
+      seenImages.has(item.image),
+      false,
+      `Duplicate image ${item.image}`
+    );
+    seenImages.add(item.image);
+    const diskPath = path.join(
+      process.cwd(),
+      "public",
+      item.image.replace(/^\/+/, "")
+    );
+    assert.equal(fs.existsSync(diskPath), true, `Missing disk image ${diskPath}`);
+  }
+
+  const orderRes = await fetch(
+    `${BASE}/api/orders`,
+    json({
+      customerName: "Аружан",
+      phone: "+77051112233",
+      address: "Зал",
+      serviceMode: "pickup",
+      items: [
+        { dishId: "wedrink-milk-trio", quantity: 1, optionLabel: "500 мл" },
+      ],
+    })
+  );
+  assert.equal(orderRes.status, 201);
+  const { order } = await orderRes.json();
+  assert.equal(order.subtotal, 750);
+  assert.equal(order.courierName, "3-қабат WeDrink сөресі");
+
+  const campusRes = await fetch(`${BASE}/api/campus`);
+  assert.equal(campusRes.status, 200);
+  const campusData = await campusRes.json();
+  const wedrinkLoc = campusData.locations.find(
+    (l: { id: string }) => l.id === "wedrink"
+  );
+  assert.ok(wedrinkLoc);
+  assert.equal(wedrinkLoc.onlineOrder, true);
+  assert.equal(wedrinkLoc.menuItemsCount, 45);
+});
+
+
 
 
