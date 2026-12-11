@@ -1,5 +1,5 @@
 import { t } from "../i18n";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Clock, Flame, Minus, Plus, X } from "lucide-react";
 import { getDefaultMenuOption, getEffectiveDishPrice } from "../data/menu";
 import type { MenuItem, MenuOption } from "../data/menu";
@@ -8,6 +8,7 @@ import { DishReviews, Stars } from "./DishReviews";
 
 interface DishDetailModalProps {
   dish: MenuItem | null;
+  defaultAuthor?: string;
   onClose: () => void;
   onAddToCart: (dish: MenuItem, quantity: number, option?: MenuOption) => void;
   onReviewPosted: () => void;
@@ -33,6 +34,7 @@ function formatRemainingTime(minutes: number): string {
 
 export function DishDetailModal({
   dish,
+  defaultAuthor,
   onClose,
   onAddToCart,
   onReviewPosted,
@@ -41,6 +43,15 @@ export function DishDetailModal({
   const [selectedOption, setSelectedOption] = useState<MenuOption | undefined>(
     () => (dish ? getDefaultMenuOption(dish) : undefined)
   );
+
+  useEffect(() => {
+    if (!dish) return;
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") onClose();
+    };
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [dish, onClose]);
 
   if (!dish) return null;
 
@@ -278,7 +289,11 @@ export function DishDetailModal({
             </div>
           </div>
 
-          <DishReviews dishId={dish.id} onPosted={onReviewPosted} />
+          <DishReviews
+            dishId={dish.id}
+            defaultAuthor={defaultAuthor}
+            onPosted={onReviewPosted}
+          />
 
           {/* Sticky Purchase Bar */}
           <div className="mt-7 pt-5 border-t border-stone-200 flex flex-wrap items-center justify-between gap-4">

@@ -311,32 +311,31 @@ export function DishScanner({
   return (
     <section
       id="scanner"
-      className="py-16 sm:py-20 border-t border-stone-200 bg-white"
+      className="py-6 sm:py-8 bg-white animate-fade-in"
     >
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <div className="max-w-2xl mb-10">
-          <p className="text-xs font-semibold tracking-wide text-[#6B1D2F] mb-2">
-            {t("Жасанды интеллект (ЖИ) арқылы фото-талдау")}
-          </p>
-          <h2 className="font-display text-2xl sm:text-3xl lg:text-4xl font-semibold text-[#181416] tracking-tight text-balance">
+      <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8">
+        <div className="max-w-2xl mb-6">
+          <div className="flex flex-wrap items-center gap-2 mb-2">
+            <p className="text-xs font-semibold tracking-wide text-[#6B1D2F]">
+              {t("Жасанды интеллект (ЖИ) арқылы фото-талдау")}
+            </p>
+            {!aiConfigured && (
+              <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-stone-100 text-stone-700 border border-stone-200">
+                {t("Дайын үлгі өнімдер арқылы жылдам талдау қолжетімді")}
+              </span>
+            )}
+          </div>
+          <h2 className="font-display text-2xl sm:text-3xl font-bold text-[#181416] tracking-tight text-balance">
             {t("Пісірме, кофе немесе балмұздақ фотосын ЖИ арқылы талдаңыз")}
           </h2>
-          <p className="mt-3 text-base text-stone-600 leading-relaxed">
+          <p className="mt-2 text-sm sm:text-base text-stone-600 leading-relaxed">
             {t("Кез келген өнімді суретке түсіріңіз немесе телефоннан жүктеңіз (сурет автоматты түрде жеңілдетіледі). ЖИ құрамын, калориясын, БЖУ мөлшерін, аллергендерін және 2-қабаттағы бағасы мен мерзімін көрсетеді.")}
           </p>
         </div>
-        {!aiConfigured && (
-          <p
-            role="note"
-            className="mb-8 max-w-2xl text-xs text-amber-900 bg-amber-50 border border-amber-200 rounded-lg px-4 py-3 leading-relaxed"
-          >
-            {t("Демо-режим: Gemini кілті қосылмаған. Төмендегі үлгі суреттер жұмыс істейді, ал өз фотоңызды талдау үшін .env.local файлына GEMINI_API_KEY қосыңыз.")}
-          </p>
-        )}
 
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-stretch">
           {/* Left: Camera / Drag-and-Drop Upload Zone */}
-          <div className="lg:col-span-6 bg-[#F7F5F4] border border-stone-200 rounded-xl p-6 flex flex-col justify-between">
+          <div className="lg:col-span-6 bg-[#F7F5F4] border border-stone-200 rounded-2xl p-5 sm:p-6 flex flex-col justify-between">
             <div>
               <div
                 onDragOver={(e) => {
@@ -350,10 +349,14 @@ export function DishScanner({
                     fileInputRef.current?.click();
                   }
                 }}
-                className={`relative aspect-[4/3] w-full rounded-lg overflow-hidden bg-[#181416] border transition-colors flex items-center justify-center ${
+                className={`relative aspect-[4/3] w-full rounded-xl overflow-hidden transition-colors flex items-center justify-center ${
+                  cameraActive || previewUrl
+                    ? "bg-[#181416] border border-stone-300"
+                    : "bg-white border-2 border-dashed border-stone-300 hover:border-[#6B1D2F]/60"
+                } ${
                   isDragging
                     ? "border-[#6B1D2F] ring-2 ring-[#6B1D2F]/40"
-                    : "border-stone-300"
+                    : ""
                 } ${!cameraActive && !analyzing ? "cursor-pointer" : ""}`}
               >
                 {cameraActive ? (
@@ -372,13 +375,13 @@ export function DishScanner({
                   />
                 ) : (
                   <div className="flex flex-col items-center justify-center text-center px-6 py-8">
-                    <div className="w-12 h-12 rounded-lg bg-white/10 border border-white/15 flex items-center justify-center text-white mb-4">
+                    <div className="w-12 h-12 rounded-xl bg-[#6B1D2F]/10 border border-[#6B1D2F]/15 flex items-center justify-center text-[#6B1D2F] mb-4">
                       <ScanLine className="w-6 h-6" strokeWidth={1.75} />
                     </div>
-                    <p className="text-sm font-semibold text-white">
+                    <p className="text-sm font-semibold text-[#181416]">
                       {t("Суретті осында тастаңыз немесе таңдау үшін басыңыз")}
                     </p>
-                    <p className="mt-1.5 text-xs text-stone-300 max-w-xs">
+                    <p className="mt-1.5 text-xs text-stone-500 max-w-xs">
                       {t("Смартфон фотосы автоматты түрде 1024px JPEG форматына қысылып, қатесіз талданады")}
                     </p>
                   </div>

@@ -95,16 +95,16 @@ export function MealPlanner({ onAddMealPlan }: MealPlannerProps) {
   return (
     <section
       id="planner"
-      className="py-14 sm:py-16 border-t border-stone-200 bg-white"
+      className="py-6 sm:py-8 bg-white animate-fade-in"
     >
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <div className="max-w-2xl mb-8">
+      <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8">
+        <div className="max-w-2xl mb-6">
           <div className="inline-flex items-center gap-2 text-xs font-semibold text-[#6B1D2F] mb-2">
             <Sparkles className="w-4 h-4" />
             <span>{t("Студентке арналған ақылды көмекші")}</span>
           </div>
-          <h2 className="font-display text-2xl sm:text-3xl font-semibold text-[#181416] tracking-tight text-balance">
-            {t("Бюджет пен КБЖУ бойынша ЖИ-подбор")}
+          <h2 className="font-display text-2xl sm:text-3xl font-bold text-[#181416] tracking-tight text-balance">
+            {t("Бюджет пен калория бойынша ақылды таңдау")}
           </h2>
           <p className="mt-2 text-sm sm:text-base text-stone-600">
             {t("Қалтаңыздағы бюджетті, мақсатты және аллергендерді көрсетіңіз — жүйе комбо-жеңілдіктерді ескеріп, дайын мәзір жинайды.")}

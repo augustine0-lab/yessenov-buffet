@@ -2,18 +2,20 @@ import { t, useLang } from "./i18n";
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
   Armchair,
-  ArrowDownRight,
   BellRing,
   Camera,
-  Clock,
-  MapPin,
-  Radio,
+  Compass,
+  ReceiptText,
+  User,
+  UtensilsCrossed,
+  Wand2,
   X,
 } from "lucide-react";
 import {
-  HERO_IMAGE,
   MENU_ITEMS,
+  calculateComboSavings,
   getDefaultMenuOption,
+  getEffectiveDishPrice,
 } from "./data/menu";
 import type {
   DiningSeat,
@@ -26,7 +28,7 @@ import type {
   VenueName,
 } from "./data/menu";
 import { Header } from "./components/Header";
-import { SafeImage } from "./components/SafeImage";
+import type { AppTab } from "./components/Header";
 import { SeatBookingSection } from "./components/SeatBookingSection";
 import { DishScanner } from "./components/DishScanner";
 import { MealPlanner } from "./components/MealPlanner";
@@ -36,10 +38,20 @@ import { CartDrawer, getCartEntryKey } from "./components/CartDrawer";
 import type { CartEntry } from "./components/CartDrawer";
 import { DeliveryTracker } from "./components/DeliveryTracker";
 import { CampusDiningSection } from "./components/CampusDiningSection";
+import { StudentProfileSection } from "./components/StudentProfileSection";
 import { KaspiQrModal } from "./components/KaspiQrModal";
 import { HoursTable, OpenBadge } from "./components/OpeningHours";
 import { subscribeLiveEvents } from "./lib/sse";
 import { resolveAssetUrl } from "./lib/assets";
+import {
+  clearStudentProfile,
+  hydrateCart,
+  loadStudentProfile,
+  saveCart,
+  saveStudentProfile,
+  syncCartWithMenu,
+} from "./lib/studentProfile";
+import type { StudentProfile } from "./lib/studentProfile";
 import {
   registerClientPushPreference,
   showLocalNotification,
@@ -62,7 +74,9 @@ function readStoredList(key: string): string[] {
   try {
     const raw = localStorage.getItem(key);
     const parsed = raw ? JSON.parse(raw) : [];
-    return Array.isArray(parsed) ? parsed.filter((x) => typeof x === "string") : [];
+    return Array.isArray(parsed)
+      ? parsed.filter((x): x is string => typeof x === "string")
+      : [];
   } catch {
     return [];
   }
@@ -88,13 +102,27 @@ export default function App() {
   const qrScrolledRef = useRef(false);
   const [qrSeatParam] = useState<string | null>(() => readSeatParamFromUrl());
 
+  const [activeTab, setActiveTab] = useState<AppTab>(() =>
+    qrSeatParam ? "seats" : "menu"
+  );
+  const [campusSubTab, setCampusSubTab] = useState<
+    "locations" | "planner" | "scanner"
+  >("locations");
+
+  const [studentProfile, setStudentProfile] = useState<StudentProfile>(() =>
+    loadStudentProfile()
+  );
+  const [loyaltyPoints, setLoyaltyPoints] = useState(0);
+  const [loyaltyLoading, setLoyaltyLoading] = useState(false);
+  const [pendingPromoCode, setPendingPromoCode] = useState<string | null>(null);
+
   const [seats, setSeats] = useState<DiningSeat[]>([]);
   const [selectedSeatId, setSelectedSeatId] = useState<string>(
     () => qrSeatParam ?? "T-01"
   );
   const [cartSeatId, setCartSeatId] = useState<string | null>(qrSeatParam);
 
-  const [cart, setCart] = useState<CartEntry[]>([]);
+  const [cart, setCart] = useState<CartEntry[]>(() => hydrateCart(MENU_ITEMS));
   const [isCartOpen, setIsCartOpen] = useState(false);
   const [selectedDish, setSelectedDish] = useState<MenuItem | null>(null);
   const [kaspiModalOrder, setKaspiModalOrder] = useState<Order | null>(null);
@@ -112,6 +140,10 @@ export default function App() {
   const [favorites, setFavorites] = useState<string[]>(() =>
     readStoredList("silo-favorites")
   );
+
+  useEffect(() => {
+    saveCart(cart);
+  }, [cart]);
 
   function rememberOrder(id: string) {
     setMyOrderIds((prev) => {
@@ -177,7 +209,9 @@ export default function App() {
         if (!res.ok) return;
         const data = await res.json();
         if (Array.isArray(data.items)) {
-          setMenuItems(data.items as MenuItem[]);
+          const nextItems = data.items as MenuItem[];
+          setMenuItems(nextItems);
+          setCart((prev) => syncCartWithMenu(prev, nextItems));
         }
         if (Array.isArray(data.freshAlerts)) {
           const alerts = data.freshAlerts as FreshBatchAlert[];
@@ -231,6 +265,32 @@ export default function App() {
       // Silent background sync retry on next poll
     }
   }, [myOrderIds]);
+
+  const fetchLoyalty = useCallback(async (phoneValue: string) => {
+    const digits = phoneValue.replace(/\D/g, "");
+    if (digits.length < 10) {
+      setLoyaltyPoints(0);
+      return;
+    }
+    setLoyaltyLoading(true);
+    try {
+      const res = await fetch(
+        `/api/loyalty?phone=${encodeURIComponent(phoneValue)}`
+      );
+      if (res.ok) {
+        const data = await res.json();
+        setLoyaltyPoints(typeof data.points === "number" ? data.points : 0);
+      }
+    } catch {
+      // ignore offline
+    } finally {
+      setLoyaltyLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    void fetchLoyalty(studentProfile.phone);
+  }, [studentProfile.phone, fetchLoyalty]);
 
   const myOrderIdsRef = useRef(myOrderIds);
   myOrderIdsRef.current = myOrderIds;
@@ -288,7 +348,8 @@ export default function App() {
     if (!qrSeatParam || qrScrolledRef.current || seats.length === 0) return;
     qrScrolledRef.current = true;
     if (seats.some((s) => s.id === qrSeatParam)) {
-      document.getElementById("booking")?.scrollIntoView({ behavior: "smooth" });
+      setActiveTab("seats");
+      window.scrollTo({ top: 0, behavior: "smooth" });
     } else {
       const firstSeat = seats[0];
       if (firstSeat) setSelectedSeatId(firstSeat.id);
@@ -303,7 +364,9 @@ export default function App() {
       const prev = lastStatusRef.current[order.id];
       lastStatusRef.current[order.id] = order.status;
       if (prev && prev !== order.status && order.status === "packing") {
-        const msg = t("Тапсырыс #{id} дайын — сөреден алыңыз!", { id: order.id });
+        const msg = t("Тапсырыс #{id} дайын — сөреден алыңыз!", {
+          id: order.id,
+        });
         setReadyToast(msg);
         void showLocalNotification(t("Yessenov · 2-қабат"), msg);
       }
@@ -348,7 +411,9 @@ export default function App() {
     });
     const data = await res.json();
     if (!res.ok) {
-      throw new Error(t(data.error || "") || t("Үстелді брондау мүмкін болмады."));
+      throw new Error(
+        t(data.error || "") || t("Үстелді брондау мүмкін болмады.")
+      );
     }
     if (data.seat) {
       const updated = data.seat as DiningSeat;
@@ -367,7 +432,9 @@ export default function App() {
     });
     const data = await res.json();
     if (!res.ok) {
-      throw new Error(t(data.error || "") || t("Орын күйін жаңарту сәтсіз аяқталды."));
+      throw new Error(
+        t(data.error || "") || t("Орын күйін жаңарту сәтсіз аяқталды.")
+      );
     }
     if (data.seat) {
       const updated = data.seat as DiningSeat;
@@ -384,7 +451,9 @@ export default function App() {
     });
     const data = await res.json();
     if (!res.ok) {
-      throw new Error(t(data.error || "") || t("Орынды сақтау мүмкін болмады."));
+      throw new Error(
+        t(data.error || "") || t("Орынды сақтау мүмкін болмады.")
+      );
     }
     if (data.seat) {
       const updated = data.seat as DiningSeat;
@@ -398,7 +467,8 @@ export default function App() {
   function handleOrderToSeat(seat: DiningSeat) {
     setCartSeatId(seat.id);
     if (cart.length === 0) {
-      document.getElementById("menu")?.scrollIntoView({ behavior: "smooth" });
+      setActiveTab("menu");
+      window.scrollTo({ top: 0, behavior: "smooth" });
     } else {
       setIsCartOpen(true);
     }
@@ -511,10 +581,62 @@ export default function App() {
     setCart([]);
     setIsCartOpen(false);
     void fetchMenu(false);
+    const loyaltyTarget = studentProfile.phone || order.phone;
+    if (loyaltyTarget) {
+      void fetchLoyalty(loyaltyTarget);
+    }
     if (order.paymentMethod === "online" && order.paymentStatus !== "paid") {
       setKaspiModalOrder(order);
     }
-    document.getElementById("delivery")?.scrollIntoView({ behavior: "smooth" });
+    setActiveTab("orders");
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  }
+
+  function handleSaveProfile(next: StudentProfile) {
+    const saved = saveStudentProfile(next);
+    setStudentProfile(saved);
+  }
+
+  function handleMergeProfile(patch: Partial<StudentProfile>) {
+    setStudentProfile((prev) => {
+      const next: StudentProfile = {
+        ...prev,
+        name: patch.name?.trim() ? patch.name.trim() : prev.name,
+        phone: patch.phone?.trim() ? patch.phone.trim() : prev.phone,
+        group: patch.group?.trim() ? patch.group.trim() : prev.group,
+        defaultAddress: patch.defaultAddress?.trim()
+          ? patch.defaultAddress.trim()
+          : prev.defaultAddress,
+        telegramHandle: patch.telegramHandle?.trim()
+          ? patch.telegramHandle.trim()
+          : prev.telegramHandle,
+        defaultServiceMode: patch.defaultServiceMode ?? prev.defaultServiceMode,
+      };
+      return saveStudentProfile(next);
+    });
+  }
+
+  function handleClearProfile() {
+    setStudentProfile(clearStudentProfile());
+    setLoyaltyPoints(0);
+  }
+
+  function handleClearCart() {
+    setCart([]);
+  }
+
+  function handleApplyPromoFromProfile(code: string) {
+    setPendingPromoCode(code);
+    if (cart.length > 0) {
+      setIsCartOpen(true);
+    } else {
+      openTabAndScroll("menu");
+    }
+  }
+
+  function handleRateDish(dishId: string) {
+    const dish = menuItems.find((m) => m.id === dishId);
+    if (dish) setSelectedDish(dish);
   }
 
   async function handleAdvanceOrder(id: string) {
@@ -528,6 +650,12 @@ export default function App() {
         setOrders((prev) =>
           prev.map((o) => (o.id === updated.id ? updated : o))
         );
+        if (updated.status === "delivered") {
+          const loyaltyTarget = studentProfile.phone || updated.phone;
+          if (loyaltyTarget) {
+            void fetchLoyalty(loyaltyTarget);
+          }
+        }
       }
     }
   }
@@ -553,22 +681,78 @@ export default function App() {
   }
 
   const cartCount = cart.reduce((sum, item) => sum + item.quantity, 0);
+  const cartSubtotal = cart.reduce((sum, entry) => {
+    const { price } = getEffectiveDishPrice(
+      entry.dish,
+      Date.now(),
+      entry.option?.price
+    );
+    return sum + price * entry.quantity;
+  }, 0);
+  const cartCombo = calculateComboSavings(
+    cart.map((e) => ({ dishId: e.dish.id, quantity: e.quantity }))
+  );
+  const cartTotal = Math.max(0, cartSubtotal - cartCombo.discount);
   const freeSeatsCount = seats.filter((s) => s.status === "free").length;
+  const activeOrdersCount = orders.filter(
+    (o) => myOrderIds.includes(o.id) && o.status !== "delivered"
+  ).length;
+
+  function openTabAndScroll(tab: AppTab) {
+    setActiveTab(tab);
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  }
+
+  const mobileTabs: ReadonlyArray<{
+    id: AppTab;
+    label: string;
+    icon: typeof UtensilsCrossed;
+    badge?: number;
+  }> = [
+    { id: "menu", label: t("Мәзір"), icon: UtensilsCrossed },
+    { id: "seats", label: t("Үстелдер"), icon: Armchair, badge: freeSeatsCount },
+    {
+      id: "orders",
+      label: t("Тапсырыс"),
+      icon: ReceiptText,
+      badge: activeOrdersCount > 0 ? activeOrdersCount : undefined,
+    },
+    { id: "campus", label: t("Кампус"), icon: Compass },
+    {
+      id: "profile",
+      label: t("Профиль"),
+      icon: User,
+      badge: loyaltyPoints > 0 ? loyaltyPoints : undefined,
+    },
+  ];
 
   return (
     <div id="top" className="min-h-screen flex flex-col bg-[#F7F5F4] text-[#181416]">
-      <Header cartCount={cartCount} onOpenCart={() => setIsCartOpen(true)} />
+      <Header
+        activeTab={activeTab}
+        onSelectTab={setActiveTab}
+        freeSeatsCount={freeSeatsCount}
+        activeOrdersCount={activeOrdersCount}
+        loyaltyPoints={loyaltyPoints}
+        cartCount={cartCount}
+        cartTotal={cartTotal}
+        onOpenCart={() => setIsCartOpen(true)}
+      />
 
       {/* Live Fresh-Bake Notification Toast */}
       {toastAlert && (
-        <div className="fixed bottom-5 right-5 z-40 max-w-sm bg-[#181416] text-white border border-stone-700 rounded-xl shadow-xl p-4 flex items-start gap-3">
+        <div className="fixed bottom-24 md:bottom-6 right-4 z-40 max-w-sm bg-[#181416] text-white border border-stone-700 rounded-2xl shadow-xl p-4 flex items-start gap-3">
           <BellRing className="w-5 h-5 text-[#F4B8C4] shrink-0 mt-0.5" />
           <div className="flex-1 min-w-0">
             <p className="text-xs font-semibold text-[#F4B8C4]">
               {toastAlert.venue} {t("· Жаңа піскен партия")}
             </p>
             <p className="mt-1 text-xs text-stone-200 leading-relaxed">
-              {t("Жаңа піскен өнім: {name} ({qty} дана) — {venue} сөресінде!", { name: t(toastAlert.dishName), qty: toastAlert.quantity, venue: toastAlert.venue })}
+              {t("Жаңа піскен өнім: {name} ({qty} дана) — {venue} сөресінде!", {
+                name: t(toastAlert.dishName),
+                qty: toastAlert.quantity,
+                venue: toastAlert.venue,
+              })}
             </p>
           </div>
           <button
@@ -585,7 +769,7 @@ export default function App() {
       {readyToast && (
         <div
           role="status"
-          className="fixed bottom-5 left-5 z-40 max-w-sm bg-emerald-700 text-white rounded-xl shadow-xl p-4 flex items-start gap-3"
+          className="fixed bottom-24 md:bottom-6 left-4 z-40 max-w-sm bg-emerald-700 text-white rounded-2xl shadow-xl p-4 flex items-start gap-3"
         >
           <BellRing className="w-5 h-5 shrink-0 mt-0.5" />
           <p className="flex-1 text-sm font-semibold">{readyToast}</p>
@@ -600,193 +784,179 @@ export default function App() {
         </div>
       )}
 
-      <main className="flex-1">
-        {/* URBO Burgundy Architectural Split Hero */}
-        <section className="bg-white pt-10 pb-12 sm:pt-14 sm:pb-16">
-          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-            <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-stretch">
-              <div className="lg:col-span-6 flex flex-col justify-center py-2">
-                <div className="flex flex-wrap items-center gap-2 text-xs font-semibold text-[#6B1D2F] mb-3">
-                  <span>{t("Yessenov University · 2-қабат")}</span>
-                  <span aria-hidden="true">·</span>
-                  <span>CANTEEN · URBO coffee · YoGood</span>
-                </div>
-                <h1 className="font-display text-3xl sm:text-4xl lg:text-[2.65rem] font-bold text-[#181416] leading-[1.15] tracking-tight text-balance">
-                  {t("2-қабаттағы тиімді буфет, кофе және ақылды орын брондау")}
-                </h1>
-                <p className="mt-5 text-base text-stone-600 leading-relaxed max-w-xl">
-                  {t("Бұл қабатта ыстық тамақтар жоқ — CANTEEN-нен жаңа піскен самса, круассан мен сэндвич (микротолқында жылыту бар), URBO-дан кофе және YoGood-тан балмұздақ пен йогурт алыңыз. Өнімдердің дайындалған уақыты мен срогы нақты уақытта көрсетіледі.")}
-                </p>
+      {/* App Shell Active Screen */}
+      <main className="flex-1 pb-24 md:pb-12">
+        {activeTab === "menu" && (
+          <MenuSection
+            items={menuItems}
+            cart={cart}
+            freshAlerts={freshAlerts}
+            notificationsEnabled={notificationsEnabled}
+            onToggleNotifications={() => void handleToggleNotifications()}
+            favorites={favorites}
+            onToggleFavorite={toggleFavorite}
+            onAddToCart={(dish) => addToCart(dish, 1)}
+            onUpdateCartQuantity={updateCartQuantity}
+            onAddCombo={handleAddCombo}
+            onSelectDish={(dish) => setSelectedDish(dish)}
+            freeSeatsCount={freeSeatsCount}
+            onOpenSeats={() => openTabAndScroll("seats")}
+            onOpenPlanner={() => {
+              setCampusSubTab("planner");
+              openTabAndScroll("campus");
+            }}
+            selectedVenue={selectedMenuVenue}
+            onVenueChange={setSelectedMenuVenue}
+            profileAllergens={studentProfile.excludedAllergens}
+            autoApplyProfileAllergens={studentProfile.autoApplyAllergens}
+            studentName={studentProfile.name}
+            loyaltyPoints={loyaltyPoints}
+            onOpenProfile={() => openTabAndScroll("profile")}
+          />
+        )}
 
-                <div className="mt-8 flex flex-wrap items-center gap-3.5">
-                  <a
-                    href="#booking"
-                    className="inline-flex items-center gap-2 px-6 py-3 text-sm font-semibold text-white bg-[#6B1D2F] hover:bg-[#521422] rounded-lg transition-colors whitespace-nowrap shrink-0"
-                  >
-                    <Armchair className="w-4 h-4" />
-                    <span>{t("Орын брондау")}</span>
-                    <ArrowDownRight className="w-4 h-4" />
-                  </a>
-                  <a
-                    href="#scanner"
-                    className="inline-flex items-center gap-2 px-5 py-3 text-sm font-semibold text-[#181416] bg-[#F7F5F4] border border-stone-200 hover:border-stone-300 rounded-lg transition-colors whitespace-nowrap shrink-0"
-                  >
-                    <Camera className="w-4 h-4 text-[#6B1D2F]" />
-                    <span>{t("ЖИ фото-талдау")}</span>
-                  </a>
-                </div>
-              </div>
+        {activeTab === "seats" && (
+          <SeatBookingSection
+            seats={seats}
+            selectedSeatId={selectedSeatId}
+            qrSeatId={
+              qrSeatParam && seats.some((s) => s.id === qrSeatParam)
+                ? qrSeatParam
+                : null
+            }
+            defaultBookedBy={studentProfile.name}
+            defaultGroupOrPhone={studentProfile.group || studentProfile.phone}
+            onSaveProfileHint={(bookedName, contactOrGroup) => {
+              const trimmedContact = contactOrGroup.trim();
+              const digitsCount = trimmedContact.replace(/\D/g, "").length;
+              handleMergeProfile({
+                name: bookedName,
+                ...(trimmedContact
+                  ? digitsCount >= 10
+                    ? { phone: trimmedContact }
+                    : { group: trimmedContact }
+                  : {}),
+              });
+            }}
+            onSelectSeat={(id) => setSelectedSeatId(id)}
+            onBookSeat={handleBookSeat}
+            onLeaveSeat={handleLeaveSeat}
+            onStaySeat={handleStaySeat}
+            onOrderToSeat={handleOrderToSeat}
+          />
+        )}
 
-              <div className="lg:col-span-6">
-                <div className="relative aspect-[16/10] lg:aspect-auto lg:h-full min-h-[200px] sm:min-h-[290px] rounded-xl overflow-hidden bg-[#181416] border border-stone-200">
-                  <SafeImage
-                    src={HERO_IMAGE}
-                    alt={t("Yessenov University 2-қабат URBO coffee және тамақтану залы")}
-                    fallbackTitle={t("Yessenov University 2-қабат")}
-                    className="w-full h-full object-cover"
-                  />
-                  <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/80 via-black/40 to-transparent p-5 flex items-end justify-between gap-4 text-white">
-                    <div>
-                      <p className="text-xs text-stone-200">
-                        {t("2-қабат залы · URBO × CANTEEN × YoGood")}
-                      </p>
-                      <p className="font-display text-base sm:text-lg font-semibold mt-0.5">
-                        {seats.length > 0
-                          ? t("Қазір {freeSeatsCount} бос үстел ашық", { freeSeatsCount })
-                          : t("12 үстел онлайн бақылауда")}
-                      </p>
-                    </div>
-                    <span className="shrink-0">
-                      <OpenBadge onDark />
-                    </span>
-                  </div>
-                </div>
+        {activeTab === "orders" && (
+          <DeliveryTracker
+            orders={orders}
+            activeOrderId={activeOrderId}
+            onSelectOrder={(id) => setActiveOrderId(id)}
+            onAdvanceOrder={handleAdvanceOrder}
+            onLookupOrder={handleLookupOrder}
+            myOrderIds={myOrderIds}
+            onReorder={handleReorder}
+            onOpenKaspiQr={(o) => setKaspiModalOrder(o)}
+            onRateDish={handleRateDish}
+            onGoToMenu={() => openTabAndScroll("menu")}
+          />
+        )}
+
+        {activeTab === "campus" && (
+          <div className="bg-[#F7F5F4]">
+            <div className="bg-white border-b border-stone-200/80">
+              <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 py-3 flex items-center gap-2 overflow-x-auto no-scrollbar">
+                {(
+                  [
+                    { id: "locations", label: t("Кампус нүктелері"), icon: Compass },
+                    { id: "planner", label: t("Ақылды таңдау"), icon: Wand2 },
+                    { id: "scanner", label: t("Фото-сканер"), icon: Camera },
+                  ] as const
+                ).map((sub) => {
+                  const Icon = sub.icon;
+                  const active = campusSubTab === sub.id;
+                  return (
+                    <button
+                      key={sub.id}
+                      type="button"
+                      aria-pressed={active}
+                      onClick={() => setCampusSubTab(sub.id)}
+                      className={`inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                        active
+                          ? "bg-[#6B1D2F] text-white"
+                          : "bg-[#F7F5F4] text-stone-700 hover:text-[#181416] border border-stone-200"
+                      }`}
+                    >
+                      <Icon className="w-4 h-4" />
+                      <span>{sub.label}</span>
+                    </button>
+                  );
+                })}
               </div>
             </div>
 
-            {/* 4-column Architectural Strip */}
-            <div
-              id="order-flow"
-              className="mt-10 bg-[#F7F5F4] border border-stone-200 rounded-xl grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 divide-y sm:divide-y-0 sm:divide-x divide-stone-200"
-            >
-              <div className="p-4 sm:p-5 flex items-start gap-3">
-                <MapPin
-                  className="w-5 h-5 text-[#6B1D2F] shrink-0 mt-0.5"
-                  strokeWidth={1.75}
-                />
-                <div>
-                  <p className="text-xs text-stone-500">{t("3 бөлім бір жерде")}</p>
-                  <p className="mt-0.5 text-sm font-semibold text-[#181416]">
-                    CANTEEN · URBO · YoGood
-                  </p>
-                </div>
-              </div>
-              <div className="p-4 sm:p-5 flex items-start gap-3">
-                <Clock
-                  className="w-5 h-5 text-[#6B1D2F] shrink-0 mt-0.5"
-                  strokeWidth={1.75}
-                />
-                <div>
-                  <p className="text-xs text-stone-500">{t("Балғындық & Срок")}</p>
-                  <p className="mt-0.5 text-sm font-semibold text-[#181416] tabular-nums">
-                    {t("Дайындалу уақыты + хабарлама")}
-                  </p>
-                </div>
-              </div>
-              <div className="p-4 sm:p-5 flex items-start gap-3">
-                <Radio
-                  className="w-5 h-5 text-[#6B1D2F] shrink-0 mt-0.5"
-                  strokeWidth={1.75}
-                />
-                <div>
-                  <p className="text-xs text-stone-500">{t("Орын брондау (25–45 м)")}</p>
-                  <p className="mt-0.5 text-sm font-semibold text-[#181416]">
-                    {t("Тұрғанда автоматты босайды")}
-                  </p>
-                </div>
-              </div>
-              <div className="p-4 sm:p-5 flex items-start gap-3">
-                <Camera
-                  className="w-5 h-5 text-[#6B1D2F] shrink-0 mt-0.5"
-                  strokeWidth={1.75}
-                />
-                <div>
-                  <p className="text-xs text-stone-500">{t("ЖИ фото-талдау")}</p>
-                  <p className="mt-0.5 text-sm font-semibold text-[#181416]">
-                    {t("Құрам, калория, баға")}
-                  </p>
-                </div>
-              </div>
-            </div>
+            {campusSubTab === "locations" && (
+              <CampusDiningSection
+                freeSeats={freeSeatsCount}
+                totalSeats={seats.length}
+                onOpenVenueMenu={(venue) => {
+                  setSelectedMenuVenue(venue);
+                  openTabAndScroll("menu");
+                }}
+                onOpenSeatBooking={() => openTabAndScroll("seats")}
+              />
+            )}
+
+            {campusSubTab === "planner" && (
+              <MealPlanner onAddMealPlan={handleAddMealPlan} />
+            )}
+
+            {campusSubTab === "scanner" && (
+              <DishScanner
+                menuItems={menuItems}
+                onAddToCart={(dish) => addToCart(dish, 1)}
+                onSelectDish={(dish) => setSelectedDish(dish)}
+              />
+            )}
           </div>
-        </section>
+        )}
 
-        {/* 2nd-Floor Seat Booking & Auto-Release Section */}
-        <SeatBookingSection
-          seats={seats}
-          selectedSeatId={selectedSeatId}
-          qrSeatId={
-            qrSeatParam && seats.some((s) => s.id === qrSeatParam)
-              ? qrSeatParam
-              : null
-          }
-          onSelectSeat={(id) => setSelectedSeatId(id)}
-          onBookSeat={handleBookSeat}
-          onLeaveSeat={handleLeaveSeat}
-          onStaySeat={handleStaySeat}
-          onOrderToSeat={handleOrderToSeat}
-        />
-
-        {/* AI Dish Photo Recognition */}
-        <DishScanner
-          menuItems={menuItems}
-          onAddToCart={(dish) => addToCart(dish, 1)}
-          onSelectDish={(dish) => setSelectedDish(dish)}
-        />
-
-        {/* Smart / AI Meal Planner by Budget & Nutrition */}
-        <MealPlanner onAddMealPlan={handleAddMealPlan} />
-
-        {/* Interactive Menu + Freshness & Outlets */}
-        <MenuSection
-          items={menuItems}
-          freshAlerts={freshAlerts}
-          notificationsEnabled={notificationsEnabled}
-          onToggleNotifications={() => void handleToggleNotifications()}
-          favorites={favorites}
-          onToggleFavorite={toggleFavorite}
-          onAddToCart={(dish) => addToCart(dish, 1)}
-          onAddCombo={handleAddCombo}
-          onSelectDish={(dish) => setSelectedDish(dish)}
-          selectedVenue={selectedMenuVenue}
-          onVenueChange={setSelectedMenuVenue}
-        />
-
-        {/* Live Order & Delivery Status Tracker */}
-        <DeliveryTracker
-          orders={orders}
-          activeOrderId={activeOrderId}
-          onSelectOrder={(id) => setActiveOrderId(id)}
-          onAdvanceOrder={handleAdvanceOrder}
-          onLookupOrder={handleLookupOrder}
-          myOrderIds={myOrderIds}
-          onReorder={handleReorder}
-          onOpenKaspiQr={(o) => setKaspiModalOrder(o)}
-        />
-
-        {/* Campus-Wide Dining Locations */}
-        <CampusDiningSection
-          freeSeats={freeSeatsCount}
-          totalSeats={seats.length}
-          onOpenVenueMenu={(venue) => setSelectedMenuVenue(venue)}
-        />
+        {activeTab === "profile" && (
+          <StudentProfileSection
+            profile={studentProfile}
+            onSaveProfile={handleSaveProfile}
+            onClearProfile={handleClearProfile}
+            loyaltyPoints={loyaltyPoints}
+            loyaltyLoading={loyaltyLoading}
+            onRefreshLoyalty={() => void fetchLoyalty(studentProfile.phone)}
+            orders={orders}
+            myOrderIds={myOrderIds}
+            favorites={favorites}
+            menuItems={menuItems}
+            seats={seats}
+            cartCount={cartCount}
+            activePromoCode={pendingPromoCode}
+            notificationsEnabled={notificationsEnabled}
+            onToggleNotifications={() => void handleToggleNotifications()}
+            onToggleFavorite={toggleFavorite}
+            onAddToCart={(dish) => addToCart(dish, 1)}
+            onSelectDish={(dish) => setSelectedDish(dish)}
+            onReorder={handleReorder}
+            onInspectOrder={(orderId) => {
+              setActiveOrderId(orderId);
+              openTabAndScroll("orders");
+            }}
+            onApplyPromoCode={handleApplyPromoFromProfile}
+            onGoToMenu={() => openTabAndScroll("menu")}
+            onGoToSeats={() => openTabAndScroll("seats")}
+          />
+        )}
       </main>
 
-      {/* Quiet Editorial Footer with Official Yessenov University Logo */}
-      <footer className="border-t border-stone-200 bg-white">
+      {/* Compact Editorial Footer */}
+      <footer className="border-t border-stone-200 bg-white pb-20 md:pb-4">
         <div
           id="hours"
-          className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-8 pb-2 grid grid-cols-1 sm:grid-cols-2 gap-6"
+          className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 pt-6 pb-2 grid grid-cols-1 sm:grid-cols-2 gap-6"
         >
           <div>
             <h3 className="font-display text-sm font-semibold text-[#181416]">
@@ -798,41 +968,47 @@ export default function App() {
           </div>
           <HoursTable />
         </div>
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-stone-500">
-          <div className="flex flex-wrap items-center gap-3">
+
+        <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 py-6 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-stone-500 border-t border-stone-100 mt-4">
+          <div className="flex flex-wrap items-center justify-center sm:justify-start gap-2.5">
             <img
               src={resolveAssetUrl("/assets/aistudio/i_7ab7c0b3.webp")}
               alt="Yessenov University"
-              className="h-7 w-auto object-contain"
+              className="h-6 w-auto object-contain"
             />
             <span aria-hidden="true">·</span>
-            <span>{t("32-ші шағын аудан, 1, Ақтау · 2-қабат: CANTEEN · URBO · YoGood")}</span>
+            <span>{t("32-ші шағын аудан, 1, Ақтау · 4 нүкте: CANTEEN · URBO · YoGood · WeDrink")}</span>
           </div>
-          <div className="flex flex-wrap items-center justify-center gap-x-6 gap-y-2">
-            <a
-              href="#booking"
-              className="hover:text-[#6B1D2F] transition-colors whitespace-nowrap"
-            >
-              {t("Орын брондау")}
-            </a>
-            <a
-              href="#scanner"
-              className="hover:text-[#6B1D2F] transition-colors whitespace-nowrap"
-            >
-              {t("Фото-талдау")}
-            </a>
-            <a
-              href="#menu"
-              className="hover:text-[#6B1D2F] transition-colors whitespace-nowrap"
+
+          <div className="flex flex-wrap items-center justify-center gap-x-5 gap-y-2">
+            <button
+              type="button"
+              onClick={() => openTabAndScroll("menu")}
+              className="hover:text-[#6B1D2F] transition-colors cursor-pointer"
             >
               {t("Мәзір")}
-            </a>
-            <a
-              href="#campus"
-              className="hover:text-[#6B1D2F] transition-colors whitespace-nowrap"
+            </button>
+            <button
+              type="button"
+              onClick={() => openTabAndScroll("seats")}
+              className="hover:text-[#6B1D2F] transition-colors cursor-pointer"
+            >
+              {t("Үстелдер")}
+            </button>
+            <button
+              type="button"
+              onClick={() => openTabAndScroll("campus")}
+              className="hover:text-[#6B1D2F] transition-colors cursor-pointer"
             >
               {t("Кампус нүктелері")}
-            </a>
+            </button>
+            <button
+              type="button"
+              onClick={() => openTabAndScroll("profile")}
+              className="hover:text-[#6B1D2F] transition-colors cursor-pointer"
+            >
+              {t("Профиль")}
+            </button>
             <a
               href="#/board"
               className="hover:text-[#6B1D2F] transition-colors whitespace-nowrap"
@@ -851,16 +1027,77 @@ export default function App() {
             >
               {t("Қызметкерлерге")}
             </a>
-            <button
-              type="button"
-              onClick={() => setIsCartOpen(true)}
-              className="hover:text-[#6B1D2F] transition-colors cursor-pointer whitespace-nowrap"
-            >
-              {t("Себет (")}{cartCount})
-            </button>
           </div>
         </div>
       </footer>
+
+      {/* Floating Cart Pill Bar */}
+      {cartCount > 0 && !isCartOpen && (
+        <div className="fixed inset-x-3 bottom-[74px] md:bottom-6 z-30 flex justify-center pointer-events-none">
+          <button
+            type="button"
+            onClick={() => setIsCartOpen(true)}
+            className="pointer-events-auto w-full max-w-md bg-[#6B1D2F] hover:bg-[#521422] text-white rounded-2xl shadow-xl shadow-[#6B1D2F]/25 px-4 py-3 flex items-center justify-between gap-3 transition-transform active:scale-[0.99] cursor-pointer"
+          >
+            <div className="flex items-center gap-2.5 min-w-0">
+              <span className="inline-flex items-center justify-center w-7 h-7 rounded-lg bg-white/15 font-mono tabular-nums text-xs font-bold shrink-0">
+                {cartCount}
+              </span>
+              <div className="text-left min-w-0">
+                <p className="text-xs sm:text-sm font-semibold leading-tight truncate">
+                  {t("Себетке өту")}
+                </p>
+                {cartCombo.discount > 0 && (
+                  <p className="text-[11px] text-emerald-200 font-mono tabular-nums truncate">
+                    {t("Комбо −{n} ₸", {
+                      n: cartCombo.discount.toLocaleString("ru-RU"),
+                    })}
+                  </p>
+                )}
+              </div>
+            </div>
+            <span className="font-mono tabular-nums text-sm sm:text-base font-bold shrink-0">
+              {cartTotal.toLocaleString("ru-RU")} ₸ →
+            </span>
+          </button>
+        </div>
+      )}
+
+      {/* Mobile Bottom Tab Navigation */}
+      <nav
+        aria-label={t("Негізгі бөлімдер")}
+        className="md:hidden fixed inset-x-0 bottom-0 z-40 bg-white/95 backdrop-blur-md border-t border-stone-200 pb-[env(safe-area-inset-bottom)]"
+      >
+        <div className="grid grid-cols-5 h-16">
+          {mobileTabs.map((tab) => {
+            const Icon = tab.icon;
+            const active = activeTab === tab.id;
+            return (
+              <button
+                key={tab.id}
+                type="button"
+                aria-current={active ? "page" : undefined}
+                onClick={() => openTabAndScroll(tab.id)}
+                className={`relative flex flex-col items-center justify-center gap-1 min-w-0 px-0.5 text-[10px] font-semibold transition-colors cursor-pointer ${
+                  active ? "text-[#6B1D2F]" : "text-stone-500 hover:text-[#181416]"
+                }`}
+              >
+                <div className="relative">
+                  <Icon className="w-5 h-5" strokeWidth={active ? 2.2 : 1.75} />
+                  {tab.badge !== undefined && (
+                    <span className="absolute -top-1.5 -right-2.5 px-1 min-w-[16px] h-4 rounded-full bg-[#6B1D2F] text-white text-[9px] font-mono font-bold flex items-center justify-center">
+                      {tab.badge}
+                    </span>
+                  )}
+                </div>
+                <span className="leading-tight truncate max-w-full">
+                  {tab.label}
+                </span>
+              </button>
+            );
+          })}
+        </div>
+      </nav>
 
       <DishDetailModal
         key={selectedDish?.id ?? "closed"}
@@ -869,6 +1106,7 @@ export default function App() {
             ? menuItems.find((m) => m.id === selectedDish.id) ?? selectedDish
             : null
         }
+        defaultAuthor={studentProfile.name}
         onClose={() => setSelectedDish(null)}
         onAddToCart={(dish, qty, opt) => addToCart(dish, qty, opt)}
         onReviewPosted={() => void fetchMenu(false)}
@@ -877,11 +1115,19 @@ export default function App() {
       <CartDrawer
         isOpen={isCartOpen}
         items={cart}
+        menuItems={menuItems}
         seats={seats}
         initialSeatId={cartSeatId}
+        profile={studentProfile}
+        initialPromoCode={pendingPromoCode}
+        onConsumeInitialPromo={() => setPendingPromoCode(null)}
         onClose={() => setIsCartOpen(false)}
         onUpdateQuantity={updateCartQuantity}
         onRemoveItem={removeCartItem}
+        onQuickAddDish={(dish) => addToCart(dish, 1)}
+        onClearCart={handleClearCart}
+        onSaveProfileFromCheckout={handleMergeProfile}
+        onOpenProfile={() => openTabAndScroll("profile")}
         onOrderCreated={handleOrderCreated}
       />
 

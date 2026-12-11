@@ -29,17 +29,27 @@ function readName(): string {
 /** Reviews list + "leave a review" form for one dish. */
 export function DishReviews({
   dishId,
+  defaultAuthor,
   onPosted,
 }: {
   dishId: string;
+  defaultAuthor?: string;
   onPosted: () => void;
 }) {
   const [reviews, setReviews] = useState<Review[]>([]);
-  const [author, setAuthor] = useState(readName);
+  const [author, setAuthor] = useState(
+    () => defaultAuthor?.trim() || readName()
+  );
   const [rating, setRating] = useState(0);
   const [text, setText] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    if (!author.trim() && defaultAuthor?.trim()) {
+      setAuthor(defaultAuthor.trim());
+    }
+  }, [defaultAuthor, author]);
 
   async function load() {
     try {

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   Armchair,
   ArrowLeft,
@@ -6,15 +6,20 @@ import {
   CheckCircle2,
   ChefHat,
   Clock,
+  Maximize2,
+  Minimize2,
   Sparkles,
   Volume2,
   VolumeX,
 } from "lucide-react";
 import { setLang, t, useLang } from "../i18n";
 import { TIME_ZONE } from "../data/hours";
-import type { BoardOrderEntry, FreshBatchAlert } from "../data/menu";
+import { VENUES } from "../data/menu";
+import type { BoardOrderEntry, FreshBatchAlert, VenueName } from "../data/menu";
 import { subscribeLiveEvents } from "../lib/sse";
 import { resolveAssetUrl } from "../lib/assets";
+import { filterBoardOrders } from "../lib/staffHelpers";
+import { OpenBadge } from "./OpeningHours";
 
 interface BoardResponse {
   orders: BoardOrderEntry[];
@@ -72,10 +77,15 @@ export function PickupBoard() {
     freeSeats: 0,
     totalSeats: 12,
   });
+  const [venueFilter, setVenueFilter] = useState<"Барлығы" | VenueName>(
+    "Барлығы"
+  );
   const [clock, setClock] = useState(() => formatAqtauClock(new Date()));
   const [sseLive, setSseLive] = useState(false);
   const [soundEnabled, setSoundEnabled] = useState(false);
+  const [isFullscreen, setIsFullscreen] = useState(false);
   const [highlightedIds, setHighlightedIds] = useState<string[]>([]);
+  const [alertIndex, setAlertIndex] = useState(0);
 
   const soundEnabledRef = useRef(soundEnabled);
   soundEnabledRef.current = soundEnabled;
@@ -107,12 +117,14 @@ export function PickupBoard() {
           (id) => !prevPackingIdsRef.current.has(id)
         );
         if (newlyReady.length > 0) {
-          setHighlightedIds((prev) => Array.from(new Set([...prev, ...newlyReady])));
+          setHighlightedIds((prev) =>
+            Array.from(new Set([...prev, ...newlyReady]))
+          );
           setTimeout(() => {
             setHighlightedIds((prev) =>
               prev.filter((id) => !newlyReady.includes(id))
             );
-          }, 5000);
+          }, 6000);
         }
         if (newlyPacking.length > 0 && soundEnabledRef.current) {
           playReadyChime();
@@ -134,6 +146,26 @@ export function PickupBoard() {
       setClock(formatAqtauClock(new Date()));
     }, 1000);
     return () => clearInterval(tick);
+  }, []);
+
+  useEffect(() => {
+    if (board.freshAlerts.length <= 1) {
+      setAlertIndex(0);
+      return;
+    }
+    const ticker = setInterval(() => {
+      setAlertIndex((i) => (i + 1) % board.freshAlerts.length);
+    }, 8000);
+    return () => clearInterval(ticker);
+  }, [board.freshAlerts.length]);
+
+  useEffect(() => {
+    const handleFsChange = () => {
+      setIsFullscreen(Boolean(document.fullscreenElement));
+    };
+    document.addEventListener("fullscreenchange", handleFsChange);
+    return () =>
+      document.removeEventListener("fullscreenchange", handleFsChange);
   }, []);
 
   useEffect(() => {
@@ -172,12 +204,35 @@ export function PickupBoard() {
     };
   }, [loadBoard]);
 
-  const preparingOrders = board.orders.filter(
+  async function toggleFullscreen() {
+    try {
+      if (document.fullscreenElement) {
+        await document.exitFullscreen();
+      } else {
+        await document.documentElement.requestFullscreen();
+      }
+    } catch {
+      // Fullscreen unavailable in restricted environments
+    }
+  }
+
+  const scopedOrders = useMemo(
+    () => filterBoardOrders(board.orders, venueFilter),
+    [board.orders, venueFilter]
+  );
+
+  const preparingOrders = scopedOrders.filter(
     (o) => o.status === "received" || o.status === "preparing"
   );
-  const readyOrders = board.orders.filter(
+  const readyOrders = scopedOrders.filter(
     (o) => o.status === "packing" || o.status === "delivering"
   );
+
+  function serviceModeBadge(mode: BoardOrderEntry["serviceMode"]): string {
+    if (mode === "dine_in") return t("2-қабат залы");
+    if (mode === "delivery") return t("Аудиторияға");
+    return t("Өзім аламын");
+  }
 
   function getReadyBadge(order: BoardOrderEntry): string {
     if (order.status === "packing") return t("Сөреде дайын");
@@ -186,30 +241,38 @@ export function PickupBoard() {
     return t("Беру аймағында");
   }
 
+  const freeSeatsRatio =
+    board.totalSeats > 0
+      ? Math.round((board.freeSeats / board.totalSeats) * 100)
+      : 0;
+  const activeAlert =
+    board.freshAlerts[alertIndex % Math.max(1, board.freshAlerts.length)] ??
+    null;
+
   return (
     <div className="min-h-screen bg-[#120F11] text-white flex flex-col">
       {/* Top Bar */}
-      <header className="border-b border-white/10 bg-[#181416]">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3.5 flex flex-wrap items-center justify-between gap-4">
-          <div className="flex items-center gap-3">
-            <div className="bg-white rounded-lg px-2 py-1">
+      <header className="border-b border-white/10 bg-[#181416] sticky top-0 z-30">
+        <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 py-3 flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
+            <div className="bg-white rounded-lg px-2 py-1 shrink-0">
               <img
                 src={resolveAssetUrl("/assets/aistudio/i_7ab7c0b3.webp")}
                 alt="Yessenov University"
-                className="h-7 w-auto object-contain"
+                className="h-6 sm:h-7 w-auto object-contain"
               />
             </div>
-            <div>
-              <h1 className="font-display text-base sm:text-xl font-bold tracking-tight">
+            <div className="min-w-0">
+              <h1 className="font-display text-sm sm:text-xl font-bold tracking-tight truncate">
                 {t("2-қабат · Беру таблосы")}
               </h1>
-              <p className="text-xs text-stone-400">
+              <p className="text-[11px] sm:text-xs text-stone-400 truncate">
                 CANTEEN · URBO coffee · YoGood · WeDrink
               </p>
             </div>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2.5 sm:gap-3">
+          <div className="flex flex-wrap items-center gap-1.5 sm:gap-2.5">
             <span
               className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold border ${
                 sseLive
@@ -222,11 +285,13 @@ export function PickupBoard() {
                   sseLive ? "bg-emerald-400 animate-pulse" : "bg-amber-400"
                 }`}
               />
-              {sseLive ? t("Тікелей эфир") : t("Қосылуда...")}
+              <span className="hidden sm:inline">
+                {sseLive ? t("Тікелей эфир") : t("Қосылуда...")}
+              </span>
             </span>
 
-            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-lg bg-white/5 border border-white/10 font-mono tabular-nums text-sm sm:text-base font-semibold text-white">
-              <Clock className="w-4 h-4 text-[#F4B8C4]" />
+            <span className="inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-1 rounded-lg bg-white/5 border border-white/10 font-mono tabular-nums text-xs sm:text-base font-semibold text-white">
+              <Clock className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-[#F4B8C4]" />
               {clock}
             </span>
 
@@ -237,7 +302,8 @@ export function PickupBoard() {
                 setSoundEnabled(next);
                 if (next) playReadyChime();
               }}
-              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold border transition-colors cursor-pointer ${
+              aria-label={soundEnabled ? t("Дыбыс қосулы") : t("Дыбысты қосу")}
+              className={`inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-lg text-xs font-semibold border transition-colors cursor-pointer ${
                 soundEnabled
                   ? "bg-[#6B1D2F] border-[#8f2940] text-white"
                   : "bg-white/5 border-white/10 text-stone-300 hover:text-white"
@@ -248,7 +314,25 @@ export function PickupBoard() {
               ) : (
                 <VolumeX className="w-3.5 h-3.5" />
               )}
-              <span>{soundEnabled ? t("Дыбыс қосулы") : t("Дыбысты қосу")}</span>
+              <span className="hidden sm:inline">
+                {soundEnabled ? t("Дыбыс қосулы") : t("Дыбысты қосу")}
+              </span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => void toggleFullscreen()}
+              aria-label={
+                isFullscreen ? t("Толық экраннан шығу") : t("Толық экран")
+              }
+              title={isFullscreen ? t("Толық экраннан шығу") : t("Толық экран")}
+              className="hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-white/5 border border-white/10 text-stone-300 hover:text-white transition-colors cursor-pointer"
+            >
+              {isFullscreen ? (
+                <Minimize2 className="w-3.5 h-3.5" />
+              ) : (
+                <Maximize2 className="w-3.5 h-3.5" />
+              )}
             </button>
 
             <div className="inline-flex rounded-lg border border-white/15 overflow-hidden text-xs font-semibold">
@@ -257,7 +341,7 @@ export function PickupBoard() {
                   key={l}
                   type="button"
                   onClick={() => setLang(l)}
-                  className={`px-2.5 py-1.5 cursor-pointer ${
+                  className={`px-2 sm:px-2.5 py-1.5 cursor-pointer ${
                     lang === l
                       ? "bg-[#6B1D2F] text-white"
                       : "bg-transparent text-stone-300 hover:bg-white/10"
@@ -273,26 +357,52 @@ export function PickupBoard() {
               onClick={() => {
                 window.location.hash = "";
               }}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white/5 border border-white/10 text-xs font-semibold text-stone-200 hover:text-white hover:bg-white/10"
+              aria-label={t("Сайтқа оралу")}
+              className="inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-lg bg-white/5 border border-white/10 text-xs font-semibold text-stone-200 hover:text-white hover:bg-white/10"
             >
               <ArrowLeft className="w-3.5 h-3.5" />
-              <span>{t("Сайтқа оралу")}</span>
+              <span className="hidden sm:inline">{t("Сайтқа оралу")}</span>
             </a>
           </div>
+        </div>
+
+        {/* Venue Scope Bar */}
+        <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 pb-3 flex items-center gap-2 overflow-x-auto no-scrollbar">
+          {VENUES.map((v) => {
+            const active = venueFilter === v;
+            const count = filterBoardOrders(board.orders, v).length;
+            return (
+              <button
+                key={v}
+                type="button"
+                onClick={() => setVenueFilter(v)}
+                className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold border whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
+                  active
+                    ? "bg-[#6B1D2F] text-white border-[#8f2940]"
+                    : "bg-white/5 text-stone-300 border-white/10 hover:text-white hover:bg-white/10"
+                }`}
+              >
+                <span>{v === "Барлығы" ? t("Барлығы") : v}</span>
+                <span className="px-1.5 py-0.5 rounded bg-black/25 text-[10px] font-mono tabular-nums">
+                  {count}
+                </span>
+              </button>
+            );
+          })}
         </div>
       </header>
 
       {/* Main Split Board */}
-      <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 grid grid-cols-1 lg:grid-cols-2 gap-6">
+      <main className="flex-1 max-w-7xl w-full mx-auto px-3 sm:px-6 lg:px-8 py-5 sm:py-6 grid grid-cols-1 lg:grid-cols-2 gap-5 sm:gap-6">
         {/* Left: Preparing */}
-        <section className="bg-[#181416] border border-white/10 rounded-2xl p-5 sm:p-6 flex flex-col">
+        <section className="bg-[#181416] border border-white/10 rounded-2xl p-4 sm:p-6 flex flex-col">
           <div className="flex items-center justify-between gap-3 pb-4 border-b border-white/10">
             <div className="flex items-center gap-2.5">
-              <div className="w-9 h-9 rounded-xl bg-amber-500/15 border border-amber-500/30 flex items-center justify-center text-amber-300">
+              <div className="w-9 h-9 rounded-xl bg-amber-500/15 border border-amber-500/30 flex items-center justify-center text-amber-300 shrink-0">
                 <ChefHat className="w-5 h-5" />
               </div>
               <div>
-                <h2 className="font-display text-xl sm:text-2xl font-bold text-white">
+                <h2 className="font-display text-lg sm:text-2xl font-bold text-white">
                   {t("Дайындалуда")}
                 </h2>
                 <p className="text-xs text-stone-400">
@@ -317,16 +427,19 @@ export function PickupBoard() {
                   className="bg-white/[0.04] border border-white/10 rounded-xl p-4 flex flex-col justify-between gap-3"
                 >
                   <div className="flex items-start justify-between gap-2">
-                    <span className="font-mono tabular-nums text-2xl sm:text-3xl font-bold text-white tracking-tight">
+                    <span className="font-mono tabular-nums text-xl sm:text-2xl xl:text-3xl font-bold text-white tracking-tight whitespace-nowrap">
                       #{order.id}
                     </span>
-                    <span className="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-amber-500/15 text-amber-300 border border-amber-500/25">
+                    <span className="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-amber-500/15 text-amber-300 border border-amber-500/25 shrink-0">
                       {order.status === "received"
                         ? t("Қабылданды")
                         : t("Әзірленуде")}
                     </span>
                   </div>
                   <div className="flex flex-wrap items-center gap-1.5">
+                    <span className="px-2 py-0.5 rounded bg-white/10 text-[11px] font-semibold text-stone-300">
+                      {serviceModeBadge(order.serviceMode)}
+                    </span>
                     {order.venues.map((v) => (
                       <span
                         key={v}
@@ -348,14 +461,14 @@ export function PickupBoard() {
         </section>
 
         {/* Right: Ready for pickup */}
-        <section className="bg-emerald-950/30 border border-emerald-500/35 rounded-2xl p-5 sm:p-6 flex flex-col">
+        <section className="bg-emerald-950/30 border border-emerald-500/35 rounded-2xl p-4 sm:p-6 flex flex-col">
           <div className="flex items-center justify-between gap-3 pb-4 border-b border-emerald-500/25">
             <div className="flex items-center gap-2.5">
-              <div className="w-9 h-9 rounded-xl bg-emerald-500/20 border border-emerald-400/40 flex items-center justify-center text-emerald-300">
+              <div className="w-9 h-9 rounded-xl bg-emerald-500/20 border border-emerald-400/40 flex items-center justify-center text-emerald-300 shrink-0">
                 <CheckCircle2 className="w-5 h-5" />
               </div>
               <div>
-                <h2 className="font-display text-xl sm:text-2xl font-bold text-emerald-200">
+                <h2 className="font-display text-lg sm:text-2xl font-bold text-emerald-200">
                   {t("Алуға дайын!")}
                 </h2>
                 <p className="text-xs text-emerald-300/75">
@@ -379,20 +492,27 @@ export function PickupBoard() {
                 return (
                   <div
                     key={order.id}
-                    className={`rounded-xl p-5 border transition-all duration-300 flex flex-col justify-between gap-3 ${
+                    className={`rounded-xl p-4 sm:p-5 border transition-all duration-300 flex flex-col justify-between gap-3 ${
                       isHighlighted
                         ? "bg-emerald-500/25 border-emerald-300 ring-2 ring-emerald-400 shadow-lg shadow-emerald-900/40"
                         : "bg-emerald-500/10 border-emerald-500/35"
                     }`}
                   >
                     <div className="flex items-start justify-between gap-2">
-                      <span className="font-mono tabular-nums text-4xl sm:text-5xl font-extrabold text-white tracking-tight">
+                      <span className="font-mono tabular-nums text-2xl sm:text-3xl xl:text-4xl font-extrabold text-white tracking-tight whitespace-nowrap">
                         #{order.id}
                       </span>
-                      <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold bg-emerald-400 text-[#120F11]">
-                        <BellRing className="w-3 h-3" />
-                        {getReadyBadge(order)}
-                      </span>
+                      <div className="flex flex-col items-end gap-1">
+                        {isHighlighted && (
+                          <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-white text-emerald-900 animate-pulse">
+                            {t("Жаңа дайын!")}
+                          </span>
+                        )}
+                        <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold bg-emerald-400 text-[#120F11]">
+                          <BellRing className="w-3 h-3" />
+                          {getReadyBadge(order)}
+                        </span>
+                      </div>
                     </div>
                     <div className="flex flex-wrap items-center gap-1.5">
                       {order.venues.map((v) => (
@@ -417,29 +537,38 @@ export function PickupBoard() {
         </section>
       </main>
 
-      {/* Bottom Live Ticker */}
+      {/* Bottom Live Ticker & Hall Occupancy */}
       <footer className="border-t border-white/10 bg-[#181416]">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs sm:text-sm">
-          <div className="inline-flex items-center gap-2 text-stone-200 font-semibold">
-            <Armchair className="w-4 h-4 text-emerald-400 shrink-0" />
-            <span>
-              {t("2-қабаттағы бос үстелдер: {free} / {total}", {
-                free: board.freeSeats,
-                total: board.totalSeats,
-              })}
-            </span>
+        <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 py-3.5 flex flex-col md:flex-row md:items-center justify-between gap-3 text-xs sm:text-sm">
+          <div className="flex flex-wrap items-center gap-3 sm:gap-4">
+            <OpenBadge onDark />
+            <div className="inline-flex items-center gap-2 text-stone-200 font-semibold">
+              <Armchair className="w-4 h-4 text-emerald-400 shrink-0" />
+              <span>
+                {t("2-қабаттағы бос үстелдер: {free} / {total}", {
+                  free: board.freeSeats,
+                  total: board.totalSeats,
+                })}
+              </span>
+              <span className="hidden sm:inline-block w-16 h-1.5 bg-white/10 rounded-full overflow-hidden">
+                <span
+                  className="block h-full bg-emerald-400 rounded-full transition-all"
+                  style={{ width: `${freeSeatsRatio}%` }}
+                />
+              </span>
+            </div>
           </div>
 
-          {board.freshAlerts[0] && (
-            <div className="inline-flex items-center gap-2 text-[#F4B8C4] font-medium">
+          {activeAlert && (
+            <div className="inline-flex items-center gap-2 text-[#F4B8C4] font-medium min-w-0">
               <Sparkles className="w-4 h-4 shrink-0" />
-              <span>
+              <span className="truncate">
                 {t(
                   "Жаңа піскен өнім: {name} ({qty} дана) — {venue} сөресінде!",
                   {
-                    name: t(board.freshAlerts[0].dishName),
-                    qty: board.freshAlerts[0].quantity,
-                    venue: board.freshAlerts[0].venue,
+                    name: t(activeAlert.dishName),
+                    qty: activeAlert.quantity,
+                    venue: activeAlert.venue,
                   }
                 )}
               </span>

@@ -33,6 +33,9 @@ interface SeatBookingSectionProps {
   seats: DiningSeat[];
   selectedSeatId: string;
   qrSeatId?: string | null;
+  defaultBookedBy?: string;
+  defaultGroupOrPhone?: string;
+  onSaveProfileHint?: (name: string, groupOrPhone: string) => void;
   onSelectSeat: (id: string) => void;
   onBookSeat: (
     seatId: string,
@@ -106,6 +109,9 @@ export function SeatBookingSection({
   seats,
   selectedSeatId,
   qrSeatId,
+  defaultBookedBy,
+  defaultGroupOrPhone,
+  onSaveProfileHint,
   onSelectSeat,
   onBookSeat,
   onLeaveSeat,
@@ -122,13 +128,27 @@ export function SeatBookingSection({
   const [viewMode, setViewMode] = useState<"3d" | "list">("3d");
   const [copiedQr, setCopiedQr] = useState(false);
 
-  const [bookedBy, setBookedBy] = useState("");
-  const [groupOrPhone, setGroupOrPhone] = useState("");
+  const [bookedBy, setBookedBy] = useState(() => defaultBookedBy ?? "");
+  const [groupOrPhone, setGroupOrPhone] = useState(
+    () => defaultGroupOrPhone ?? ""
+  );
   const [guests, setGuests] = useState(1);
   const [durationMinutes, setDurationMinutes] = useState(30);
   const [submitting, setSubmitting] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
   const [actionNotice, setActionNotice] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!bookedBy.trim() && defaultBookedBy?.trim()) {
+      setBookedBy(defaultBookedBy.trim());
+    }
+  }, [defaultBookedBy, bookedBy]);
+
+  useEffect(() => {
+    if (!groupOrPhone.trim() && defaultGroupOrPhone?.trim()) {
+      setGroupOrPhone(defaultGroupOrPhone.trim());
+    }
+  }, [defaultGroupOrPhone, groupOrPhone]);
 
   useEffect(() => {
     const timer = setInterval(() => {
@@ -184,7 +204,7 @@ export function SeatBookingSection({
   const leavingCount = seats.filter((s) => s.status === "leaving").length;
 
   const durationPresets = selectedSeat
-    ? [1, 15, 25, 30, 45].filter((m) => m <= selectedSeat.maxMinutes)
+    ? [15, 25, 30, 45].filter((m) => m <= selectedSeat.maxMinutes)
     : [15, 30, 45];
 
   async function handleBookSubmit(e: React.FormEvent) {
@@ -200,8 +220,9 @@ export function SeatBookingSection({
         guests: Math.min(guests, selectedSeat.capacity),
         durationMinutes: Math.min(durationMinutes, selectedSeat.maxMinutes),
       });
-      setBookedBy("");
-      setGroupOrPhone("");
+      onSaveProfileHint?.(bookedBy.trim(), groupOrPhone.trim());
+      if (!defaultBookedBy?.trim()) setBookedBy("");
+      if (!defaultGroupOrPhone?.trim()) setGroupOrPhone("");
       setActionNotice(
         t("{label} {min} минутқа сәтті брондалды.", { label: t(selectedSeat.label), min: Math.min(durationMinutes, selectedSeat.maxMinutes) })
       );
@@ -255,7 +276,7 @@ export function SeatBookingSection({
   return (
     <section
       id="booking"
-      className="py-16 sm:py-20 border-t border-stone-200 bg-[#F7F5F4]"
+      className="py-8 sm:py-10 bg-[#F7F5F4] animate-fade-in"
     >
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         {qrSeat && (
@@ -363,7 +384,7 @@ export function SeatBookingSection({
 
         {/* Filter Controls */}
         <div className="mt-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-          <div className="flex items-center gap-2 overflow-x-auto pb-1">
+          <div className="flex flex-wrap items-center gap-2">
             {SEAT_ZONES.map((zone) => {
               const active = zoneFilter === zone;
               return (
@@ -723,7 +744,7 @@ export function SeatBookingSection({
                                   : "bg-[#F7F5F4] text-stone-700 border-stone-200 hover:border-stone-300"
                               }`}
                             >
-                              {mins === 1 ? t("1 мин (Тест)") : t("{mins} мин", { mins })}
+                              {t("{mins} мин", { mins })}
                             </button>
                           ))}
                         </div>

@@ -1,0 +1,804 @@
+import { useEffect, useMemo, useState } from "react";
+import {
+  Armchair,
+  Bell,
+  BellRing,
+  Check,
+  Coins,
+  Heart,
+  Monitor,
+  Plus,
+  ReceiptText,
+  RefreshCw,
+  RotateCcw,
+  ShieldAlert,
+  Tag,
+  Trash2,
+  User,
+} from "lucide-react";
+import { t } from "../i18n";
+import {
+  ALLERGEN_FILTER_RULES,
+  DELIVERY_STEPS,
+  getEffectiveDishPrice,
+} from "../data/menu";
+import type {
+  AllergenKey,
+  DiningSeat,
+  MenuItem,
+  Order,
+  ServiceMode,
+} from "../data/menu";
+import {
+  AVAILABLE_PROMOS,
+  getProfileInitials,
+  isProfileFilled,
+} from "../lib/studentProfile";
+import type { StudentProfile } from "../lib/studentProfile";
+import { SafeImage } from "./SafeImage";
+
+interface StudentProfileSectionProps {
+  profile: StudentProfile;
+  onSaveProfile: (next: StudentProfile) => void;
+  onClearProfile: () => void;
+  loyaltyPoints: number;
+  loyaltyLoading: boolean;
+  onRefreshLoyalty: () => void;
+  orders: Order[];
+  myOrderIds: string[];
+  favorites: string[];
+  menuItems: MenuItem[];
+  seats: DiningSeat[];
+  cartCount: number;
+  activePromoCode: string | null;
+  notificationsEnabled: boolean;
+  onToggleNotifications: () => void;
+  onToggleFavorite: (dishId: string) => void;
+  onAddToCart: (item: MenuItem) => void;
+  onSelectDish: (item: MenuItem) => void;
+  onReorder: (order: Order) => void;
+  onInspectOrder: (orderId: string) => void;
+  onApplyPromoCode: (code: string) => void;
+  onGoToMenu: () => void;
+  onGoToSeats: () => void;
+}
+
+function formatOrderDate(iso: string): string {
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return "";
+  return date.toLocaleString("ru-RU", {
+    day: "2-digit",
+    month: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+  });
+}
+
+export function StudentProfileSection({
+  profile,
+  onSaveProfile,
+  onClearProfile,
+  loyaltyPoints,
+  loyaltyLoading,
+  onRefreshLoyalty,
+  orders,
+  myOrderIds,
+  favorites,
+  menuItems,
+  seats,
+  cartCount,
+  activePromoCode,
+  notificationsEnabled,
+  onToggleNotifications,
+  onToggleFavorite,
+  onAddToCart,
+  onSelectDish,
+  onReorder,
+  onInspectOrder,
+  onApplyPromoCode,
+  onGoToMenu,
+  onGoToSeats,
+}: StudentProfileSectionProps) {
+  const [draft, setDraft] = useState<StudentProfile>(profile);
+  const [savedToast, setSavedToast] = useState(false);
+
+  useEffect(() => {
+    setDraft(profile);
+  }, [profile]);
+
+  const phoneDigits = profile.phone.replace(/\D/g, "");
+  const hasValidPhone = phoneDigits.length >= 10;
+  const initials = getProfileInitials(profile.name);
+  const filled = isProfileFilled(profile);
+
+  const myOrders = useMemo(() => {
+    const filtered = orders.filter((o) => myOrderIds.includes(o.id));
+    return [...filtered].sort(
+      (a, b) =>
+        new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
+    );
+  }, [orders, myOrderIds]);
+
+  const totalSpent = useMemo(
+    () => myOrders.reduce((sum, o) => sum + o.total, 0),
+    [myOrders]
+  );
+
+  const favoriteItems = useMemo(() => {
+    const byId = new Map(menuItems.map((m) => [m.id, m]));
+    const out: MenuItem[] = [];
+    for (const id of favorites) {
+      const item = byId.get(id);
+      if (item) out.push(item);
+    }
+    return out;
+  }, [favorites, menuItems]);
+
+  const activeSeat = useMemo(() => {
+    const normalizedName = profile.name.trim().toLowerCase();
+    if (normalizedName.length < 2) return null;
+    return (
+      seats.find(
+        (s) =>
+          s.status !== "free" &&
+          s.bookedBy &&
+          s.bookedBy.trim().toLowerCase() === normalizedName
+      ) ?? null
+    );
+  }, [seats, profile.name]);
+
+  function toggleAllergen(key: AllergenKey) {
+    setDraft((prev) => ({
+      ...prev,
+      excludedAllergens: prev.excludedAllergens.includes(key)
+        ? prev.excludedAllergens.filter((k) => k !== key)
+        : [...prev.excludedAllergens, key],
+    }));
+  }
+
+  function handleSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    onSaveProfile(draft);
+    setSavedToast(true);
+    setTimeout(() => setSavedToast(false), 2500);
+  }
+
+  const nowMs = Date.now();
+
+  return (
+    <section
+      id="profile"
+      className="py-6 sm:py-8 bg-[#F7F5F4] animate-fade-in"
+    >
+      <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 space-y-6">
+        {/* Digital Yessenov Student Card & Bonus Wallet */}
+        <div className="bg-gradient-to-br from-[#6B1D2F] via-[#5A1626] to-[#2B1218] text-white rounded-2xl p-5 sm:p-6 shadow-lg">
+          <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-6">
+            <div className="flex items-start sm:items-center gap-4 min-w-0">
+              <div className="w-14 h-14 sm:w-16 sm:h-16 rounded-2xl bg-white/15 border border-white/20 flex items-center justify-center shrink-0 font-display text-xl sm:text-2xl font-bold">
+                {initials || <User className="w-7 h-7 text-white" />}
+              </div>
+              <div className="min-w-0 space-y-1.5">
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="text-[11px] font-semibold uppercase tracking-wider text-white/75">
+                    Yessenov Buffet ID
+                  </span>
+                  {profile.group && (
+                    <span className="px-2 py-0.5 rounded-full bg-white/15 text-[11px] font-mono font-semibold text-white">
+                      {profile.group}
+                    </span>
+                  )}
+                </div>
+                <h1 className="font-display text-xl sm:text-2xl font-bold tracking-tight truncate">
+                  {profile.name || t("Yessenov студенті")}
+                </h1>
+                <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-white/80">
+                  {profile.phone && (
+                    <span className="font-mono tabular-nums">{profile.phone}</span>
+                  )}
+                  <span>
+                    {t("Тапсырыстар")}:{" "}
+                    <strong className="font-mono tabular-nums text-white">
+                      {myOrders.length}
+                    </strong>
+                  </span>
+                  <span>
+                    {t("Таңдаулылар")}:{" "}
+                    <strong className="font-mono tabular-nums text-white">
+                      {favoriteItems.length}
+                    </strong>
+                  </span>
+                  <span>
+                    {t("Жалпы сома")}:{" "}
+                    <strong className="font-mono tabular-nums text-white">
+                      {totalSpent.toLocaleString("ru-RU")} ₸
+                    </strong>
+                  </span>
+                </div>
+
+                {activeSeat && (
+                  <button
+                    type="button"
+                    onClick={onGoToSeats}
+                    className="mt-1 inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-500/20 border border-emerald-300/40 text-emerald-100 hover:bg-emerald-500/30 text-xs font-semibold transition-colors cursor-pointer"
+                  >
+                    <Armchair className="w-3.5 h-3.5" />
+                    <span>
+                      {t("Сіздің белсенді үстеліңіз: {label}", {
+                        label: t(activeSeat.label),
+                      })}
+                    </span>
+                  </button>
+                )}
+              </div>
+            </div>
+
+            {/* Translucent Bonus Wallet */}
+            <div className="bg-white/10 border border-white/15 rounded-2xl p-4 sm:min-w-[260px] shrink-0">
+              <div className="flex items-center justify-between gap-3">
+                <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-white/85">
+                  <Coins className="w-4 h-4 text-amber-300" />
+                  <span>{t("Бонус әмияны")}</span>
+                </span>
+                {hasValidPhone && (
+                  <button
+                    type="button"
+                    onClick={onRefreshLoyalty}
+                    disabled={loyaltyLoading}
+                    aria-label={t("Бонус балансын жаңарту")}
+                    className="p-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-white transition-colors cursor-pointer disabled:opacity-50"
+                  >
+                    <RefreshCw
+                      className={`w-3.5 h-3.5 ${loyaltyLoading ? "animate-spin" : ""}`}
+                    />
+                  </button>
+                )}
+              </div>
+              <div className="mt-2 flex items-baseline gap-2">
+                <span className="font-mono tabular-nums text-2xl sm:text-3xl font-extrabold text-white">
+                  {loyaltyPoints.toLocaleString("ru-RU")}
+                </span>
+                <span className="text-sm font-semibold text-white/90">
+                  {t("балл")}
+                </span>
+                <span className="ml-auto text-[11px] font-mono text-white/75">
+                  {t("1 балл = 1 ₸")}
+                </span>
+              </div>
+              <p className="mt-1.5 text-[11px] text-white/80 leading-relaxed">
+                {hasValidPhone
+                  ? t("5% кэшбэк · тапсырыстың 30% дейін төлеу")
+                  : t("Баллды көру үшін телефон нөміріңізді сақтаңыз")}
+              </p>
+            </div>
+          </div>
+        </div>
+
+        {/* Two-Column Hub */}
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+          {/* Left Column: Autofill Form + My Order History */}
+          <div className="lg:col-span-7 space-y-6">
+            {/* Personal Details & Preferences Form */}
+            <form
+              onSubmit={handleSubmit}
+              className="bg-white border border-stone-200 rounded-2xl p-5 sm:p-6 space-y-5"
+            >
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <h2 className="font-display text-lg font-bold text-[#181416]">
+                    {t("Жеке деректер және автотолтыру")}
+                  </h2>
+                  <p className="text-xs text-stone-500 mt-0.5">
+                    {t("Тапсырыс беру мен үстел брондау кезінде автоматты толтырылады")}
+                  </p>
+                </div>
+                {savedToast && (
+                  <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-semibold">
+                    <Check className="w-3.5 h-3.5" />
+                    <span>{t("Профиль сақталды")}</span>
+                  </span>
+                )}
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                  <label
+                    htmlFor="profile-name"
+                    className="block text-xs font-semibold text-stone-600 mb-1"
+                  >
+                    {t("Аты-жөніңіз")}
+                  </label>
+                  <input
+                    id="profile-name"
+                    type="text"
+                    value={draft.name}
+                    onChange={(e) =>
+                      setDraft((prev) => ({ ...prev, name: e.target.value }))
+                    }
+                    placeholder={t("Мысалы: Арман Серікұлы")}
+                    className="w-full px-3.5 py-2.5 text-sm bg-[#F7F5F4] border border-stone-200 rounded-xl focus:outline-none focus:bg-white focus:border-[#6B1D2F]"
+                  />
+                </div>
+
+                <div>
+                  <label
+                    htmlFor="profile-phone"
+                    className="block text-xs font-semibold text-stone-600 mb-1"
+                  >
+                    {t("Телефон нөмірі")}
+                  </label>
+                  <input
+                    id="profile-phone"
+                    type="tel"
+                    value={draft.phone}
+                    onChange={(e) =>
+                      setDraft((prev) => ({ ...prev, phone: e.target.value }))
+                    }
+                    placeholder="+7 707 000 00 00"
+                    className="w-full px-3.5 py-2.5 text-sm bg-[#F7F5F4] border border-stone-200 rounded-xl focus:outline-none focus:bg-white focus:border-[#6B1D2F]"
+                  />
+                </div>
+
+                <div>
+                  <label
+                    htmlFor="profile-group"
+                    className="block text-xs font-semibold text-stone-600 mb-1"
+                  >
+                    {t("Оқу тобы")}
+                  </label>
+                  <input
+                    id="profile-group"
+                    type="text"
+                    value={draft.group}
+                    onChange={(e) =>
+                      setDraft((prev) => ({ ...prev, group: e.target.value }))
+                    }
+                    placeholder={t("Мысалы: ИС-23-1")}
+                    className="w-full px-3.5 py-2.5 text-sm bg-[#F7F5F4] border border-stone-200 rounded-xl focus:outline-none focus:bg-white focus:border-[#6B1D2F]"
+                  />
+                </div>
+
+                <div>
+                  <label
+                    htmlFor="profile-address"
+                    className="block text-xs font-semibold text-stone-600 mb-1"
+                  >
+                    {t("Әдепкі аудитория / кабинет")}
+                  </label>
+                  <input
+                    id="profile-address"
+                    type="text"
+                    value={draft.defaultAddress}
+                    onChange={(e) =>
+                      setDraft((prev) => ({
+                        ...prev,
+                        defaultAddress: e.target.value,
+                      }))
+                    }
+                    placeholder={t("Мысалы: Бас корпус, 314-аудитория")}
+                    className="w-full px-3.5 py-2.5 text-sm bg-[#F7F5F4] border border-stone-200 rounded-xl focus:outline-none focus:bg-white focus:border-[#6B1D2F]"
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 items-end">
+                <div>
+                  <label
+                    htmlFor="profile-telegram"
+                    className="block text-xs font-semibold text-stone-600 mb-1"
+                  >
+                    {t("Telegram (@username — міндетті емес)")}
+                  </label>
+                  <input
+                    id="profile-telegram"
+                    type="text"
+                    value={draft.telegramHandle}
+                    onChange={(e) =>
+                      setDraft((prev) => ({
+                        ...prev,
+                        telegramHandle: e.target.value,
+                      }))
+                    }
+                    placeholder={t("Мысалы: @student_yu")}
+                    className="w-full px-3.5 py-2.5 text-sm bg-[#F7F5F4] border border-stone-200 rounded-xl focus:outline-none focus:bg-white focus:border-[#6B1D2F]"
+                  />
+                </div>
+
+                <div>
+                  <span className="block text-xs font-semibold text-stone-600 mb-1.5">
+                    {t("Әдепкі алу тәсілі")}
+                  </span>
+                  <div className="grid grid-cols-3 gap-1.5">
+                    {(
+                      [
+                        { id: "dine_in", label: t("2-қабат залы") },
+                        { id: "pickup", label: t("Өзім аламын") },
+                        { id: "delivery", label: t("Аудиторияға") },
+                      ] as ReadonlyArray<{ id: ServiceMode; label: string }>
+                    ).map((mode) => (
+                      <button
+                        key={mode.id}
+                        type="button"
+                        onClick={() =>
+                          setDraft((prev) => ({
+                            ...prev,
+                            defaultServiceMode: mode.id,
+                          }))
+                        }
+                        className={`px-2 py-2 text-[11px] sm:text-xs font-semibold rounded-xl border transition-colors cursor-pointer truncate ${
+                          draft.defaultServiceMode === mode.id
+                            ? "border-[#6B1D2F] bg-[#6B1D2F] text-white"
+                            : "border-stone-200 bg-[#F7F5F4] text-stone-700 hover:border-stone-300"
+                        }`}
+                      >
+                        {mode.label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              </div>
+
+              {/* Allergens & Dietary Preferences */}
+              <div className="pt-4 border-t border-stone-100 space-y-3">
+                <div className="flex items-center gap-2 text-xs font-semibold text-[#181416]">
+                  <ShieldAlert className="w-4 h-4 text-[#6B1D2F]" />
+                  <span>{t("Аллергендер мен талғамдар")}</span>
+                </div>
+                <div className="flex flex-wrap gap-2">
+                  {ALLERGEN_FILTER_RULES.map((rule) => {
+                    const active = draft.excludedAllergens.includes(rule.key);
+                    return (
+                      <button
+                        key={rule.key}
+                        type="button"
+                        aria-pressed={active}
+                        onClick={() => toggleAllergen(rule.key)}
+                        className={`px-3 py-1.5 text-xs font-semibold rounded-full border transition-colors cursor-pointer ${
+                          active
+                            ? "bg-[#181416] text-white border-[#181416]"
+                            : "bg-[#F7F5F4] text-stone-700 border-stone-200 hover:border-stone-300"
+                        }`}
+                      >
+                        {t(rule.label)}
+                      </button>
+                    );
+                  })}
+                </div>
+                <label className="flex items-center gap-2 text-xs text-stone-700 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={draft.autoApplyAllergens}
+                    onChange={(e) =>
+                      setDraft((prev) => ({
+                        ...prev,
+                        autoApplyAllergens: e.target.checked,
+                      }))
+                    }
+                    className="accent-[#6B1D2F]"
+                  />
+                  <span>
+                    {t("Мәзірде аллергендерді автоматты түрде жасыру")}
+                  </span>
+                </label>
+              </div>
+
+              <div className="flex flex-wrap items-center justify-between gap-3 pt-2">
+                <button
+                  type="submit"
+                  className="inline-flex items-center justify-center gap-2 px-5 py-2.5 text-sm font-semibold text-white bg-[#6B1D2F] hover:bg-[#521422] rounded-xl transition-colors cursor-pointer"
+                >
+                  <Check className="w-4 h-4" />
+                  <span>{t("Профильді сақтау")}</span>
+                </button>
+
+                {filled && (
+                  <button
+                    type="button"
+                    onClick={onClearProfile}
+                    className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold text-stone-500 hover:text-red-700 transition-colors cursor-pointer"
+                  >
+                    <Trash2 className="w-3.5 h-3.5" />
+                    <span>{t("Тазарту")}</span>
+                  </button>
+                )}
+              </div>
+            </form>
+
+            {/* My Order History */}
+            <div className="bg-white border border-stone-200 rounded-2xl p-5 sm:p-6 space-y-4">
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex items-center gap-2">
+                  <ReceiptText className="w-4 h-4 text-[#6B1D2F]" />
+                  <h2 className="font-display text-lg font-bold text-[#181416]">
+                    {t("Менің тапсырыстарым")}
+                  </h2>
+                </div>
+                <span className="text-xs font-mono text-stone-500 tabular-nums">
+                  {myOrders.length}
+                </span>
+              </div>
+
+              {myOrders.length === 0 ? (
+                <div className="bg-[#F7F5F4] border border-stone-200/80 rounded-xl py-8 px-5 text-center space-y-3">
+                  <p className="text-sm font-semibold text-[#181416]">
+                    {t("Тапсырыс тарихы әзірге бос")}
+                  </p>
+                  <p className="text-xs text-stone-500">
+                    {t("Рәсімделген тапсырыстар осында сақталады — кез келгенін бір батырмамен қайталай аласыз.")}
+                  </p>
+                  <button
+                    type="button"
+                    onClick={onGoToMenu}
+                    className="px-4 py-2 text-xs font-semibold text-white bg-[#6B1D2F] hover:bg-[#521422] rounded-xl transition-colors cursor-pointer"
+                  >
+                    {t("Мәзірге өту")}
+                  </button>
+                </div>
+              ) : (
+                <div className="space-y-3">
+                  {myOrders.map((order) => {
+                    const stepMeta = DELIVERY_STEPS.find(
+                      (s) => s.key === order.status
+                    );
+                    const delivered = order.status === "delivered";
+                    return (
+                      <div
+                        key={order.id}
+                        className="bg-[#F7F5F4] border border-stone-200 rounded-xl p-4 space-y-3"
+                      >
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <div className="flex items-center gap-2">
+                            <span className="font-mono tabular-nums text-sm font-bold text-[#181416]">
+                              #{order.id}
+                            </span>
+                            <span
+                              className={`px-2 py-0.5 rounded-full text-[11px] font-semibold ${
+                                delivered
+                                  ? "bg-emerald-100 text-emerald-800"
+                                  : "bg-[#6B1D2F]/12 text-[#6B1D2F]"
+                              }`}
+                            >
+                              {t(stepMeta?.title ?? "")}
+                            </span>
+                            {(order.pointsEarned ?? 0) > 0 && (
+                              <span className="px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 text-[11px] font-mono font-semibold">
+                                +{order.pointsEarned} {t("балл")}
+                              </span>
+                            )}
+                          </div>
+                          <span className="text-xs text-stone-500 font-mono tabular-nums">
+                            {formatOrderDate(order.createdAt)}
+                          </span>
+                        </div>
+
+                        <p className="text-xs text-stone-600 line-clamp-2">
+                          {order.items
+                            .map(
+                              (it) =>
+                                `${t(it.name)}${it.optionLabel ? ` (${t(it.optionLabel)})` : ""} ×${it.quantity}`
+                            )
+                            .join(" · ")}
+                        </p>
+
+                        <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+                          <span className="font-mono tabular-nums text-sm font-bold text-[#181416]">
+                            {order.total.toLocaleString("ru-RU")} ₸
+                          </span>
+                          <div className="flex items-center gap-2">
+                            <button
+                              type="button"
+                              onClick={() => onInspectOrder(order.id)}
+                              className="px-3 py-1.5 text-xs font-semibold text-stone-700 bg-white border border-stone-200 hover:border-stone-300 rounded-lg transition-colors cursor-pointer"
+                            >
+                              {t("Бақылау")}
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => onReorder(order)}
+                              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-white bg-[#6B1D2F] hover:bg-[#521422] rounded-lg transition-colors cursor-pointer"
+                            >
+                              <RotateCcw className="w-3.5 h-3.5" />
+                              <span>{t("Қайталау")}</span>
+                            </button>
+                          </div>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+          </div>
+
+          {/* Right Column: Promos + Favorites + Quick Settings */}
+          <div className="lg:col-span-5 space-y-6">
+            {/* Active Promo Codes */}
+            <div className="bg-white border border-stone-200 rounded-2xl p-5 sm:p-6 space-y-4">
+              <div className="flex items-center gap-2">
+                <Tag className="w-4 h-4 text-[#6B1D2F]" />
+                <h2 className="font-display text-lg font-bold text-[#181416]">
+                  {t("Белсенді промокодтар")}
+                </h2>
+              </div>
+              <div className="space-y-3">
+                {AVAILABLE_PROMOS.map((promo) => {
+                  const isSaved = activePromoCode === promo.code;
+                  return (
+                    <div
+                      key={promo.code}
+                      className="bg-[#F7F5F4] border border-stone-200 rounded-xl p-3.5 space-y-2.5"
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="font-mono text-sm font-bold text-[#181416] bg-white border border-stone-200 px-2.5 py-1 rounded-lg">
+                          {promo.code}
+                        </span>
+                        <span className="px-2.5 py-0.5 rounded-full bg-[#6B1D2F]/10 text-[#6B1D2F] font-mono text-xs font-bold">
+                          {promo.badge}
+                        </span>
+                      </div>
+                      <p className="text-xs text-stone-600">
+                        {t(promo.description)}
+                      </p>
+                      <button
+                        type="button"
+                        onClick={() => onApplyPromoCode(promo.code)}
+                        className={`w-full py-2 px-3 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
+                          isSaved
+                            ? "bg-emerald-700 text-white"
+                            : "bg-white border border-[#6B1D2F]/30 text-[#6B1D2F] hover:bg-[#6B1D2F] hover:text-white"
+                        }`}
+                      >
+                        {isSaved
+                          ? t("Себетке сақталды ✓")
+                          : cartCount > 0
+                            ? t("Себетке қолдану")
+                            : t("Таңдау және мәзірге өту")}
+                      </button>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+
+            {/* Saved Favorites */}
+            <div className="bg-white border border-stone-200 rounded-2xl p-5 sm:p-6 space-y-4">
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex items-center gap-2">
+                  <Heart className="w-4 h-4 text-[#6B1D2F] fill-[#6B1D2F]" />
+                  <h2 className="font-display text-lg font-bold text-[#181416]">
+                    {t("Таңдаулы өнімдер")}
+                  </h2>
+                </div>
+                <span className="text-xs font-mono text-stone-500 tabular-nums">
+                  {favoriteItems.length}
+                </span>
+              </div>
+
+              {favoriteItems.length === 0 ? (
+                <div className="bg-[#F7F5F4] border border-stone-200/80 rounded-xl py-7 px-4 text-center space-y-2.5">
+                  <p className="text-sm font-semibold text-[#181416]">
+                    {t("Таңдаулы өнімдер жоқ")}
+                  </p>
+                  <p className="text-xs text-stone-500">
+                    {t("Мәзірдегі кез келген өнімді жүрекше арқылы сақтаңыз.")}
+                  </p>
+                  <button
+                    type="button"
+                    onClick={onGoToMenu}
+                    className="px-4 py-2 text-xs font-semibold text-white bg-[#6B1D2F] hover:bg-[#521422] rounded-xl transition-colors cursor-pointer"
+                  >
+                    {t("Мәзірге өту")}
+                  </button>
+                </div>
+              ) : (
+                <div className="space-y-2.5">
+                  {favoriteItems.map((dish) => {
+                    const pricing = getEffectiveDishPrice(dish, nowMs);
+                    const hasMultipleOptions =
+                      Boolean(dish.options && dish.options.length > 1);
+                    return (
+                      <div
+                        key={dish.id}
+                        className="bg-[#F7F5F4] border border-stone-200 rounded-xl p-2.5 flex items-center gap-3"
+                      >
+                        <SafeImage
+                          src={dish.image}
+                          alt={t(dish.name)}
+                          fallbackTitle={t(dish.name)}
+                          className="w-12 h-12 rounded-lg object-cover shrink-0"
+                        />
+                        <div className="flex-1 min-w-0">
+                          <p className="text-[11px] font-semibold text-[#6B1D2F] truncate">
+                            {dish.venue}
+                          </p>
+                          <button
+                            type="button"
+                            onClick={() => onSelectDish(dish)}
+                            className="text-left text-xs sm:text-sm font-semibold text-[#181416] hover:text-[#6B1D2F] truncate block w-full cursor-pointer"
+                          >
+                            {t(dish.name)}
+                          </button>
+                          <p className="font-mono tabular-nums text-xs font-semibold text-stone-700">
+                            {pricing.price.toLocaleString("ru-RU")} ₸
+                          </p>
+                        </div>
+                        <div className="flex items-center gap-1 shrink-0">
+                          <button
+                            type="button"
+                            onClick={() => onToggleFavorite(dish.id)}
+                            aria-label={t("Таңдаулыдан алу")}
+                            className="p-2 rounded-lg text-[#6B1D2F] hover:bg-white cursor-pointer"
+                          >
+                            <Heart className="w-4 h-4 fill-[#6B1D2F]" />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              hasMultipleOptions
+                                ? onSelectDish(dish)
+                                : onAddToCart(dish)
+                            }
+                            aria-label={t("{name} себетке қосу", {
+                              name: t(dish.name),
+                            })}
+                            className="w-8 h-8 rounded-lg bg-[#6B1D2F] hover:bg-[#521422] text-white flex items-center justify-center cursor-pointer"
+                          >
+                            <Plus className="w-4 h-4" />
+                          </button>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+
+            {/* Notifications & Quick Access */}
+            <div className="bg-white border border-stone-200 rounded-2xl p-5 space-y-3">
+              <h3 className="text-xs font-semibold text-stone-500 uppercase tracking-wide">
+                {t("Хабарламалар және жылдам сілтемелер")}
+              </h3>
+              <button
+                type="button"
+                onClick={onToggleNotifications}
+                aria-pressed={notificationsEnabled}
+                className={`w-full flex items-center justify-between gap-3 px-4 py-3 rounded-xl border text-xs sm:text-sm font-semibold transition-colors cursor-pointer ${
+                  notificationsEnabled
+                    ? "bg-[#6B1D2F]/8 border-[#6B1D2F]/30 text-[#6B1D2F]"
+                    : "bg-[#F7F5F4] border-stone-200 text-stone-700 hover:border-stone-300"
+                }`}
+              >
+                <span className="inline-flex items-center gap-2">
+                  {notificationsEnabled ? (
+                    <BellRing className="w-4 h-4" />
+                  ) : (
+                    <Bell className="w-4 h-4" />
+                  )}
+                  <span>
+                    {notificationsEnabled
+                      ? t("Жаңа піскенде хабарлау қосулы")
+                      : t("Жаңа піскенде хабарландыруды қосу")}
+                  </span>
+                </span>
+                <span className="font-mono text-[11px] uppercase">
+                  {notificationsEnabled ? "ON" : "OFF"}
+                </span>
+              </button>
+
+              <a
+                href="#/board"
+                className="w-full flex items-center justify-between gap-3 px-4 py-3 rounded-xl bg-[#F7F5F4] border border-stone-200 hover:border-[#6B1D2F]/40 text-xs sm:text-sm font-semibold text-[#181416] transition-colors"
+              >
+                <span className="inline-flex items-center gap-2">
+                  <Monitor className="w-4 h-4 text-[#6B1D2F]" />
+                  <span>{t("Тапсырыс таблосын ашу")}</span>
+                </span>
+                <span className="text-stone-400">→</span>
+              </a>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+  );
+}

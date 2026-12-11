@@ -11,6 +11,7 @@ import {
   RotateCcw,
   Search,
   Send,
+  Star,
   Truck,
   ArrowRight,
   MapPin,
@@ -27,6 +28,8 @@ interface DeliveryTrackerProps {
   myOrderIds: string[];
   onReorder: (order: Order) => void;
   onOpenKaspiQr?: (order: Order) => void;
+  onRateDish?: (dishId: string) => void;
+  onGoToMenu?: () => void;
 }
 
 const STEP_ICONS: Record<DeliveryStatus, typeof Clock> = {
@@ -46,17 +49,32 @@ export function DeliveryTracker({
   myOrderIds,
   onReorder,
   onOpenKaspiQr,
+  onRateDish,
+  onGoToMenu,
 }: DeliveryTrackerProps) {
   const [searchId, setSearchId] = useState("");
   const [lookupError, setLookupError] = useState<string | null>(null);
   const [advancing, setAdvancing] = useState(false);
 
+  const sortedOrders = [...orders].sort((a, b) => {
+    const aMine = myOrderIds.includes(a.id) ? 1 : 0;
+    const bMine = myOrderIds.includes(b.id) ? 1 : 0;
+    if (aMine !== bMine) return bMine - aMine;
+    return new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime();
+  });
+
   const activeOrder =
-    orders.find((o) => o.id === activeOrderId) ?? orders[0] ?? null;
+    sortedOrders.find((o) => o.id === activeOrderId) ?? sortedOrders[0] ?? null;
 
   const currentStepIdx = activeOrder
-    ? DELIVERY_STEPS.findIndex((s) => s.key === activeOrder.status)
+    ? Math.max(
+        0,
+        DELIVERY_STEPS.findIndex((s) => s.key === activeOrder.status)
+      )
     : 0;
+  const progressPercent = Math.round(
+    ((currentStepIdx + 1) / DELIVERY_STEPS.length) * 100
+  );
 
   async function handleLookup(e: React.FormEvent) {
     e.preventDefault();
@@ -84,23 +102,23 @@ export function DeliveryTracker({
   return (
     <section
       id="delivery"
-      className="py-16 sm:py-20 border-t border-stone-200 bg-white"
+      className="py-8 sm:py-10 bg-white animate-fade-in"
     >
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-6 mb-10">
+      <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8">
+        <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-6 mb-8">
           <div className="max-w-2xl">
-            <p className="text-xs font-semibold tracking-wide text-[#6B1D2F] mb-2">
+            <p className="text-xs font-semibold tracking-wide text-[#6B1D2F] mb-1.5">
               {t("Тапсырыс және сөре мәртебесі")}
             </p>
-            <h2 className="font-display text-2xl sm:text-3xl lg:text-4xl font-semibold text-[#181416] tracking-tight text-balance">
-              {t("CANTEEN, URBO және YoGood тапсырысын бақылаңыз")}
+            <h2 className="font-display text-2xl sm:text-3xl font-bold text-[#181416] tracking-tight text-balance">
+              {t("CANTEEN, URBO, YoGood және WeDrink тапсырысын бақылаңыз")}
             </h2>
           </div>
 
           <div className="flex flex-wrap items-center gap-2.5">
             <a
               href="#/board"
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-[#6B1D2F] bg-[#F7F5F4] border border-[#6B1D2F]/25 hover:bg-[#6B1D2F] hover:text-white rounded-lg transition-colors whitespace-nowrap shrink-0"
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-[#6B1D2F] bg-[#F7F5F4] border border-[#6B1D2F]/25 hover:bg-[#6B1D2F] hover:text-white rounded-xl transition-colors whitespace-nowrap shrink-0"
             >
               <Monitor className="w-4 h-4" />
               <span>{t("Тапсырыс таблосын ашу")}</span>
@@ -115,12 +133,12 @@ export function DeliveryTracker({
                   onChange={(e) => setSearchId(e.target.value)}
                   placeholder={t("Тапсырыс № (мыс: YU-1042)")}
                   aria-label={t("Тапсырыс нөмірі бойынша іздеу")}
-                  className="pl-9 pr-3 py-2 text-sm bg-[#F7F5F4] border border-stone-200 rounded-lg focus:outline-none focus:border-[#6B1D2F] w-56"
+                  className="pl-9 pr-3 py-2 text-sm bg-[#F7F5F4] border border-stone-200 rounded-xl focus:outline-none focus:border-[#6B1D2F] w-48 sm:w-56"
                 />
               </div>
               <button
                 type="submit"
-                className="px-4 py-2 text-sm font-semibold text-white bg-[#181416] hover:bg-stone-800 rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                className="px-4 py-2 text-sm font-semibold text-white bg-[#181416] hover:bg-stone-800 rounded-xl transition-colors whitespace-nowrap shrink-0 cursor-pointer"
               >
                 {t("Тексеру")}
               </button>
@@ -129,27 +147,27 @@ export function DeliveryTracker({
         </div>
 
         {lookupError && (
-          <p className="mb-6 text-sm text-red-700 bg-red-50 border border-red-200 rounded-lg px-4 py-2.5">
+          <p className="mb-6 text-sm text-red-700 bg-red-50 border border-red-200 rounded-xl px-4 py-2.5">
             {lookupError}
           </p>
         )}
 
         {/* Order Selector Tabs when multiple orders exist */}
-        {orders.length > 0 && (
+        {sortedOrders.length > 0 && (
           <p className="text-xs font-semibold text-stone-500 mb-2">
             {t("Менің тапсырыстарым")}
           </p>
         )}
-        {orders.length > 0 && (
-          <div className="flex items-center gap-2 overflow-x-auto pb-4 mb-6">
-            {orders.map((order) => {
+        {sortedOrders.length > 0 && (
+          <div className="flex items-center gap-2 overflow-x-auto no-scrollbar pb-4 mb-6">
+            {sortedOrders.map((order) => {
               const isSelected = activeOrder?.id === order.id;
               return (
                 <button
                   key={order.id}
                   type="button"
                   onClick={() => onSelectOrder(order.id)}
-                  className={`inline-flex items-center gap-2 px-4 py-2 text-xs font-semibold rounded-lg border transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                  className={`inline-flex items-center gap-2 px-4 py-2 text-xs font-semibold rounded-xl border transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                     isSelected
                       ? "bg-[#6B1D2F] text-white border-[#6B1D2F]"
                       : "bg-[#F7F5F4] text-stone-700 border-stone-200 hover:border-stone-300"
@@ -171,10 +189,60 @@ export function DeliveryTracker({
           </div>
         )}
 
+        {!activeOrder && (
+          <div className="bg-[#F7F5F4] border border-stone-200 rounded-2xl py-12 px-6 text-center">
+            <p className="text-base font-semibold text-[#181416]">
+              {t("Белсенді тапсырыстар әзірге жоқ")}
+            </p>
+            <p className="mt-1 text-sm text-stone-500">
+              {t("Мәзірден өнім таңдап, алғашқы тапсырысыңызды беріңіз немесе нөмірі бойынша тексеріңіз.")}
+            </p>
+            {onGoToMenu && (
+              <button
+                type="button"
+                onClick={onGoToMenu}
+                className="mt-5 px-5 py-2.5 text-sm font-semibold text-white bg-[#6B1D2F] rounded-xl hover:bg-[#521422] transition-colors cursor-pointer"
+              >
+                {t("Мәзірге өту")}
+              </button>
+            )}
+          </div>
+        )}
+
         {activeOrder && (
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-8">
             {/* Left: Progress Timeline */}
-            <div className="lg:col-span-8 bg-[#F7F5F4] border border-stone-200 rounded-xl p-6 sm:p-8">
+            <div className="lg:col-span-8 bg-[#F7F5F4] border border-stone-200 rounded-2xl p-5 sm:p-8">
+              {/* Prominent Pickup Code Strip & 5-Stage Progress Bar */}
+              <div className="mb-6 bg-white border border-stone-200 rounded-xl p-4 space-y-3">
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <div className="flex flex-wrap items-center gap-2.5">
+                    <span className="text-[11px] font-semibold uppercase tracking-wide text-stone-500">
+                      {t("Алу коды")}
+                    </span>
+                    <span className="text-lg sm:text-xl font-mono font-bold text-[#6B1D2F] bg-[#6B1D2F]/8 px-2.5 py-0.5 rounded-lg">
+                      #{activeOrder.id}
+                    </span>
+                    <span className="px-2.5 py-1 rounded-full bg-stone-100 text-stone-700 text-[11px] font-semibold">
+                      {activeOrder.serviceMode === "dine_in"
+                        ? t("2-қабат залы")
+                        : activeOrder.serviceMode === "pickup"
+                          ? t("Өзім аламын")
+                          : t("Аудиторияға")}
+                    </span>
+                  </div>
+                  <span className="text-xs font-mono font-semibold text-stone-500 tabular-nums">
+                    {currentStepIdx + 1} / {DELIVERY_STEPS.length}
+                  </span>
+                </div>
+                <div className="h-2 w-full bg-stone-100 rounded-full overflow-hidden">
+                  <div
+                    className="h-full bg-[#6B1D2F] rounded-full transition-all duration-300"
+                    style={{ width: `${progressPercent}%` }}
+                  />
+                </div>
+              </div>
+
               <div className="flex flex-wrap items-center justify-between gap-4 pb-6 border-b border-stone-200">
                 <div>
                   <div className="flex flex-wrap items-center gap-2 text-xs text-stone-500">
@@ -241,7 +309,7 @@ export function DeliveryTracker({
                   const isCompleted = idx <= currentStepIdx;
                   const isCurrent = idx === currentStepIdx;
                   const historyEntry = activeOrder.timeline.find(
-                    (t) => t.status === step.key
+                    (entry) => entry.status === step.key
                   );
 
                   return (
@@ -289,17 +357,14 @@ export function DeliveryTracker({
               </div>
 
               {activeOrder.status !== "delivered" && (
-                <div className="mt-8 pt-6 border-t border-stone-200 flex flex-wrap items-center justify-between gap-4">
-                  <p className="text-xs text-stone-500">
-                    {t("Жеткізу кезеңдерін тексеру үшін келесі мәртебеге өткізіп көруге болады:")}
-                  </p>
+                <div className="mt-8 pt-5 border-t border-stone-200 flex items-center justify-end">
                   <button
                     type="button"
                     onClick={() => void handleAdvance()}
                     disabled={advancing}
                     className="inline-flex items-center gap-2 px-4 py-2 text-xs font-semibold text-[#181416] bg-white border border-stone-200 hover:border-stone-300 rounded-lg transition-colors cursor-pointer disabled:opacity-50 whitespace-nowrap shrink-0"
                   >
-                    <span>{t("Келесі кезеңге өткізу")}</span>
+                    <span>{t("Келесі кезең (демо)")}</span>
                     <ArrowRight className="w-3.5 h-3.5" />
                   </button>
                 </div>
@@ -350,18 +415,30 @@ export function DeliveryTracker({
                   {activeOrder.items.map((item) => (
                     <div
                       key={`${item.dishId}-${item.optionLabel ?? ""}`}
-                      className="flex items-center justify-between gap-3 text-sm"
+                      className="flex items-center justify-between gap-2 text-sm"
                     >
-                      <span className="text-stone-700 truncate">
+                      <span className="text-stone-700 truncate flex-1 min-w-0">
                         {t(item.name)}
                         {item.optionLabel ? ` (${t(item.optionLabel)})` : ""}{" "}
                         <span className="font-mono text-xs text-stone-500">
                           ×{item.quantity}
                         </span>
                       </span>
-                      <span className="font-mono tabular-nums text-[#181416] shrink-0">
-                        {(item.price * item.quantity).toLocaleString("ru-RU")} ₸
-                      </span>
+                      <div className="flex items-center gap-2 shrink-0">
+                        {activeOrder.status === "delivered" && onRateDish && (
+                          <button
+                            type="button"
+                            onClick={() => onRateDish(item.dishId)}
+                            className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-white border border-stone-200 hover:border-[#6B1D2F] text-[11px] font-semibold text-[#6B1D2F] cursor-pointer transition-colors"
+                          >
+                            <Star className="w-3 h-3 fill-amber-400 text-amber-400" />
+                            <span>{t("Бағалау")}</span>
+                          </button>
+                        )}
+                        <span className="font-mono tabular-nums text-[#181416]">
+                          {(item.price * item.quantity).toLocaleString("ru-RU")} ₸
+                        </span>
+                      </div>
                     </div>
                   ))}
                 </div>

@@ -1,20 +1,30 @@
 @import "tailwindcss";
 
 @theme {
-  --font-display: "Unbounded", "Manrope", system-ui, sans-serif;
+  --font-display: "Golos Text", "Manrope", system-ui, sans-serif;
   --font-sans: "Manrope", system-ui, -apple-system, sans-serif;
   --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
 }
 
 @layer base {
+  html,
+  body {
+    overflow-x: clip;
+  }
+
   html {
     font-family: var(--font-sans);
     scroll-behavior: smooth;
+    scroll-padding-top: 5.5rem;
   }
 
   @media (prefers-reduced-motion: reduce) {
     html {
       scroll-behavior: auto;
+    }
+
+    .animate-fade-in {
+      animation: none !important;
     }
   }
 }
@@ -23,6 +33,26 @@
   font-variant-numeric: tabular-nums;
 }
 
-html {
-  scroll-padding-top: 6.5rem;
+.no-scrollbar {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+@keyframes fadeInUp {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.animate-fade-in {
+  animation: fadeInUp 180ms ease-out both;
 }

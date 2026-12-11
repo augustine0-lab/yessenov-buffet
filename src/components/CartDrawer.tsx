@@ -1,6 +1,17 @@
 import { t } from "../i18n";
 import { useEffect, useState } from "react";
-import { Clock, Loader2, Minus, Plus, Trash2, X, AlertCircle } from "lucide-react";
+import {
+  AlertCircle,
+  Clock,
+  Loader2,
+  Minus,
+  Plus,
+  Sparkles,
+  Tag,
+  Trash2,
+  UserCheck,
+  X,
+} from "lucide-react";
 import {
   FREE_DELIVERY_THRESHOLD,
   LOYALTY_MAX_SHARE,
@@ -17,6 +28,12 @@ import type {
 } from "../data/menu";
 import { SafeImage } from "./SafeImage";
 import { getBreakSlotsForNow, getOpenStatus } from "../data/hours";
+import {
+  AVAILABLE_PROMOS,
+  getCartUpsellSuggestions,
+  isProfileFilled,
+} from "../lib/studentProfile";
+import type { StudentProfile } from "../lib/studentProfile";
 
 export interface CartEntry {
   dish: MenuItem;
@@ -31,39 +48,92 @@ export function getCartEntryKey(dishId: string, optionLabel?: string): string {
 interface CartDrawerProps {
   isOpen: boolean;
   items: CartEntry[];
+  menuItems: MenuItem[];
   seats: DiningSeat[];
   initialSeatId?: string | null;
+  profile: StudentProfile;
+  initialPromoCode?: string | null;
+  onConsumeInitialPromo?: () => void;
   onClose: () => void;
   onUpdateQuantity: (entryKey: string, delta: number) => void;
   onRemoveItem: (entryKey: string) => void;
+  onQuickAddDish: (dish: MenuItem) => void;
+  onClearCart: () => void;
+  onSaveProfileFromCheckout: (patch: Partial<StudentProfile>) => void;
+  onOpenProfile: () => void;
   onOrderCreated: (order: Order) => void;
 }
 
 export function CartDrawer({
   isOpen,
   items,
+  menuItems,
   seats,
   initialSeatId,
+  profile,
+  initialPromoCode,
+  onConsumeInitialPromo,
   onClose,
   onUpdateQuantity,
   onRemoveItem,
+  onQuickAddDish,
+  onClearCart,
+  onSaveProfileFromCheckout,
+  onOpenProfile,
   onOrderCreated,
 }: CartDrawerProps) {
-  const [customerName, setCustomerName] = useState("");
-  const [phone, setPhone] = useState("");
-  const [serviceMode, setServiceMode] = useState<ServiceMode>("dine_in");
+  const [customerName, setCustomerName] = useState(() => profile.name);
+  const [phone, setPhone] = useState(() => profile.phone);
+  const [serviceMode, setServiceMode] = useState<ServiceMode>(() =>
+    initialSeatId ? "dine_in" : profile.defaultServiceMode
+  );
   const [selectedTableId, setSelectedTableId] = useState<string>(
     initialSeatId || seats[0]?.id || "T-01"
   );
-  const [campusAddress, setCampusAddress] = useState("");
+  const [campusAddress, setCampusAddress] = useState(
+    () => profile.defaultAddress
+  );
   const [paymentMethod, setPaymentMethod] = useState<
     "card_courier" | "online" | "cash"
   >("online");
   const [comment, setComment] = useState("");
-  const [telegramHandle, setTelegramHandle] = useState("");
+  const [telegramHandle, setTelegramHandle] = useState(
+    () => profile.telegramHandle
+  );
   const [pickupSlot, setPickupSlot] = useState<string>("asap");
+  const [rememberProfile, setRememberProfile] = useState(true);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!isOpen) return;
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") onClose();
+    };
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [isOpen, onClose]);
+
+  useEffect(() => {
+    if (!isOpen) {
+      setCustomerName(profile.name);
+      setPhone(profile.phone);
+      setCampusAddress(profile.defaultAddress);
+      setTelegramHandle(profile.telegramHandle);
+      if (!initialSeatId) {
+        setServiceMode(profile.defaultServiceMode);
+      }
+      return;
+    }
+    setCustomerName((prev) => (prev.trim() ? prev : profile.name));
+    setPhone((prev) => (prev.trim() ? prev : profile.phone));
+    setCampusAddress((prev) =>
+      prev.trim() ? prev : profile.defaultAddress
+    );
+    setTelegramHandle((prev) =>
+      prev.trim() ? prev : profile.telegramHandle
+    );
+  }, [isOpen, initialSeatId, profile]);
 
   useEffect(() => {
     if (initialSeatId) {
@@ -110,9 +180,23 @@ export function CartDrawer({
     }
   }
 
+  useEffect(() => {
+    if (!isOpen || !initialPromoCode || subtotal <= 0) return;
+    setPromoInput(initialPromoCode);
+    void validatePromo(initialPromoCode);
+    onConsumeInitialPromo?.();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isOpen, initialPromoCode, subtotal]);
+
   // Re-check the applied promo when the cart total changes
   useEffect(() => {
-    if (promo) void validatePromo(promo.code);
+    if (!promo) return;
+    if (subtotal <= 0) {
+      setPromo(null);
+      setPromoError(null);
+      return;
+    }
+    void validatePromo(promo.code);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [subtotal]);
 
@@ -158,8 +242,18 @@ export function CartDrawer({
         )
       )
     : 0;
+  const totalSavings = comboDiscount + promoDiscount + pointsUsed;
   const total = Math.max(0, afterCombo - promoDiscount - pointsUsed) + deliveryFee;
   const remainingForFree = Math.max(0, FREE_DELIVERY_THRESHOLD - subtotal);
+  const upsellItems =
+    items.length > 0
+      ? getCartUpsellSuggestions(
+          items,
+          menuItems,
+          profile.excludedAllergens,
+          4
+        )
+      : [];
 
   const selectedSeatObj =
     seats.find((s) => s.id === selectedTableId) ?? seats[0] ?? null;
@@ -172,7 +266,7 @@ export function CartDrawer({
       return t("Yessenov University, 2-қабат залы");
     }
     if (serviceMode === "pickup") {
-      return t("Yessenov University, 2-қабат · CANTEEN / URBO / YoGood сөресі (Өзім аламын)");
+      return t("Yessenov University · CANTEEN / URBO / YoGood (2-қабат) · WeDrink (3-қабат) (Өзім аламын)");
     }
     return campusAddress.trim();
   }
@@ -223,11 +317,24 @@ export function CartDrawer({
         throw new Error(t(data.error || "") || t("Тапсырысты рәсімдеу сәтсіз аяқталды."));
       }
 
-      setCustomerName("");
-      setPhone("");
-      setCampusAddress("");
+      if (rememberProfile) {
+        onSaveProfileFromCheckout({
+          name: customerName.trim(),
+          phone: phone.trim(),
+          ...(serviceMode === "delivery" && campusAddress.trim()
+            ? { defaultAddress: campusAddress.trim() }
+            : {}),
+          telegramHandle: telegramHandle.trim(),
+          defaultServiceMode: serviceMode,
+        });
+      } else {
+        setCustomerName("");
+        setPhone("");
+        setCampusAddress("");
+        setTelegramHandle("");
+      }
+
       setComment("");
-      setTelegramHandle("");
       setPickupSlot("asap");
       setPromo(null);
       setPromoInput("");
@@ -257,27 +364,43 @@ export function CartDrawer({
         onClick={(e) => e.stopPropagation()}
       >
         {/* Header */}
-        <div className="px-6 py-5 bg-white border-b border-stone-200 flex items-center justify-between">
-          <div>
-            <h2 className="font-display text-lg font-semibold text-[#181416]">
+        <div className="px-5 sm:px-6 py-4 bg-white border-b border-stone-200 flex items-center justify-between gap-3">
+          <div className="min-w-0">
+            <h2 className="font-display text-lg font-semibold text-[#181416] truncate">
               {t("Сіздің тапсырысыңыз")}
             </h2>
             <p className="text-xs text-stone-500 mt-0.5 tabular-nums">
               {items.reduce((acc, i) => acc + i.quantity, 0)} {t("өнім таңдалды")}
             </p>
           </div>
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label={t("Себетті жабу")}
-            className="w-9 h-9 rounded-lg text-stone-500 hover:text-[#181416] hover:bg-stone-100 flex items-center justify-center transition-colors cursor-pointer"
-          >
-            <X className="w-5 h-5" />
-          </button>
+          <div className="flex items-center gap-2 shrink-0">
+            {items.length > 0 && (
+              <button
+                type="button"
+                onClick={() => {
+                  setPromo(null);
+                  setPromoInput("");
+                  setPromoError(null);
+                  onClearCart();
+                }}
+                className="px-2.5 py-1.5 text-xs font-semibold text-stone-500 hover:text-red-600 rounded-lg hover:bg-stone-100 transition-colors cursor-pointer"
+              >
+                {t("Тазарту")}
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={onClose}
+              aria-label={t("Себетті жабу")}
+              className="w-9 h-9 rounded-lg text-stone-500 hover:text-[#181416] hover:bg-stone-100 flex items-center justify-center transition-colors cursor-pointer"
+            >
+              <X className="w-5 h-5" />
+            </button>
+          </div>
         </div>
 
         {/* Scrollable Body */}
-        <div className="flex-1 overflow-y-auto px-6 py-5 space-y-6">
+        <div className="flex-1 overflow-y-auto px-4 sm:px-6 py-4 sm:py-5 space-y-5 sm:space-y-6">
           {items.length === 0 ? (
             <div className="bg-white border border-stone-200 rounded-xl py-14 px-6 text-center">
               <p className="text-base font-semibold text-[#181416]">
@@ -432,18 +555,90 @@ export function CartDrawer({
                 })}
               </div>
 
+              {/* Smart Upsell Strip */}
+              {upsellItems.length > 0 && (
+                <div className="space-y-2">
+                  <div className="flex items-center gap-1.5 text-xs font-semibold text-[#181416]">
+                    <Sparkles className="w-3.5 h-3.5 text-[#6B1D2F]" />
+                    <span>{t("Қосымша алыңыз")}</span>
+                  </div>
+                  <div className="flex gap-2.5 overflow-x-auto no-scrollbar pb-1">
+                    {upsellItems.map((dish) => {
+                      const pr = getEffectiveDishPrice(dish);
+                      return (
+                        <div
+                          key={dish.id}
+                          className="shrink-0 w-52 bg-white border border-stone-200 rounded-xl p-2.5 flex items-center gap-2.5"
+                        >
+                          <SafeImage
+                            src={dish.image}
+                            alt={t(dish.name)}
+                            fallbackTitle={t(dish.name)}
+                            className="w-11 h-11 rounded-lg object-cover shrink-0"
+                          />
+                          <div className="flex-1 min-w-0">
+                            <p className="text-[10px] font-semibold text-[#6B1D2F] truncate">
+                              {dish.venue}
+                            </p>
+                            <p className="text-xs font-semibold text-[#181416] truncate">
+                              {t(dish.name)}
+                            </p>
+                            <p className="font-mono tabular-nums text-xs font-semibold text-stone-700">
+                              {pr.price.toLocaleString("ru-RU")} ₸
+                            </p>
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() => onQuickAddDish(dish)}
+                            aria-label={t("{name} себетке қосу", {
+                              name: t(dish.name),
+                            })}
+                            className="w-8 h-8 rounded-lg bg-[#6B1D2F] hover:bg-[#521422] text-white flex items-center justify-center shrink-0 cursor-pointer transition-colors"
+                          >
+                            <Plus className="w-4 h-4" />
+                          </button>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
+
               {/* Checkout Form */}
               <form
                 id="checkout-form"
                 onSubmit={handleSubmitOrder}
-                className="bg-white border border-stone-200 rounded-xl p-5 space-y-4"
+                className="bg-white border border-stone-200 rounded-xl p-4 sm:p-5 space-y-4"
               >
+                {isProfileFilled(profile) && (
+                  <div className="bg-[#6B1D2F]/[0.06] border border-[#6B1D2F]/20 rounded-xl px-3 py-2 flex items-center justify-between gap-2 text-xs">
+                    <span className="inline-flex items-center gap-1.5 text-[#181416] font-medium min-w-0 truncate">
+                      <UserCheck className="w-3.5 h-3.5 text-[#6B1D2F] shrink-0" />
+                      <span className="truncate">
+                        {t("Профильден толтырылды: {name}", {
+                          name: profile.name || profile.phone,
+                        })}
+                      </span>
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        onClose();
+                        onOpenProfile();
+                      }}
+                      className="text-[#6B1D2F] font-semibold hover:underline shrink-0 cursor-pointer"
+                    >
+                      {t("Өзгерту")}
+                    </button>
+                  </div>
+                )}
+
                 <h3 className="text-sm font-semibold text-[#181416]">
                   {t("Алу тәсілі және тапсырыс деректері")}
                 </h3>
 
                 {/* Service Mode Selector */}
-                <div className="grid grid-cols-3 gap-2">
+                <div className="grid grid-cols-3 gap-1.5 sm:gap-2">
                   {[
                     { id: "dine_in", label: t("2-қабат залы") },
                     { id: "pickup", label: t("Өзім аламын") },
@@ -453,7 +648,7 @@ export function CartDrawer({
                       key={mode.id}
                       type="button"
                       onClick={() => setServiceMode(mode.id as ServiceMode)}
-                      className={`px-2.5 py-2 text-xs font-semibold rounded-lg border transition-colors cursor-pointer ${
+                      className={`px-1.5 sm:px-2.5 py-2 text-[11px] sm:text-xs font-semibold leading-tight rounded-lg border transition-colors cursor-pointer ${
                         serviceMode === mode.id
                           ? "border-[#6B1D2F] bg-[#6B1D2F]/5 text-[#6B1D2F]"
                           : "border-stone-200 text-stone-600 hover:border-stone-300"
@@ -495,7 +690,7 @@ export function CartDrawer({
 
                 {serviceMode === "pickup" && (
                   <div className="text-xs text-stone-600 bg-[#F7F5F4] border border-stone-200 rounded-lg p-3">
-                    {t("Тапсырысыңыз 2-қабаттағы CANTEEN / URBO / YoGood сөресінде дайын тұрады. Кезексіз алып кете аласыз.")}
+                    {t("Тапсырысыңыз CANTEEN / URBO / YoGood (2-қабат) немесе WeDrink (3-қабат) сөресінде дайын тұрады. Кезексіз алып кете аласыз.")}
                   </div>
                 )}
 
@@ -559,7 +754,7 @@ export function CartDrawer({
                   <span className="block text-xs font-semibold text-stone-600 mb-1.5">
                     {t("Төлем тәсілі")}
                   </span>
-                  <div className="grid grid-cols-3 gap-2">
+                  <div className="grid grid-cols-3 gap-1.5 sm:gap-2">
                     {[
                       { id: "online", label: t("Kaspi / Онлайн") },
                       { id: "card_courier", label: t("Карта (терминал)") },
@@ -573,7 +768,7 @@ export function CartDrawer({
                             opt.id as "card_courier" | "online" | "cash"
                           )
                         }
-                        className={`px-2.5 py-2 text-xs font-semibold rounded-lg border transition-colors cursor-pointer ${
+                        className={`px-1.5 sm:px-2.5 py-2 text-[11px] sm:text-xs font-semibold leading-tight rounded-lg border transition-colors cursor-pointer ${
                           paymentMethod === opt.id
                             ? "border-[#6B1D2F] bg-[#6B1D2F]/5 text-[#6B1D2F]"
                             : "border-stone-200 text-stone-600 hover:border-stone-300"
@@ -665,6 +860,18 @@ export function CartDrawer({
                   />
                 </div>
 
+                <label className="flex items-center gap-2 text-xs text-stone-700 pt-1 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={rememberProfile}
+                    onChange={(e) => setRememberProfile(e.target.checked)}
+                    className="accent-[#6B1D2F]"
+                  />
+                  <span>
+                    {t("Келесі тапсырыстар үшін деректерді сақтау")}
+                  </span>
+                </label>
+
                 {error && (
                   <div className="flex items-start gap-2 text-xs text-red-800 bg-red-50 border border-red-200 rounded-lg p-3">
                     <AlertCircle className="w-4 h-4 shrink-0 mt-0.5 text-red-600" />
@@ -672,99 +879,168 @@ export function CartDrawer({
                   </div>
                 )}
               </form>
+
+              {/* Promo Chips, Loyalty Points & Receipt Breakdown Card */}
+              <div className="bg-white border border-stone-200 rounded-xl p-4 sm:p-5 space-y-4">
+                <div className="space-y-2.5">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#181416]">
+                      <Tag className="w-3.5 h-3.5 text-[#6B1D2F]" />
+                      <span>{t("Промокод және бонус")}</span>
+                    </span>
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      {AVAILABLE_PROMOS.map((offer) => {
+                        const active = promo?.code === offer.code;
+                        return (
+                          <button
+                            key={offer.code}
+                            type="button"
+                            onClick={() => {
+                              if (active) {
+                                setPromo(null);
+                                setPromoInput("");
+                                setPromoError(null);
+                              } else {
+                                setPromoInput(offer.code);
+                                void validatePromo(offer.code);
+                              }
+                            }}
+                            className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-mono font-semibold border transition-colors cursor-pointer ${
+                              active
+                                ? "bg-[#6B1D2F] text-white border-[#6B1D2F]"
+                                : "bg-[#F7F5F4] text-[#6B1D2F] border-[#6B1D2F]/25 hover:border-[#6B1D2F]"
+                            }`}
+                          >
+                            <span>{offer.code}</span>
+                            <span>{offer.badge}</span>
+                            {active && <X className="w-3 h-3 ml-0.5" />}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+
+                  <div className="flex gap-2">
+                    <input
+                      value={promoInput}
+                      onChange={(e) => setPromoInput(e.target.value.toUpperCase())}
+                      placeholder={t("Промокод")}
+                      aria-label={t("Промокод")}
+                      className="flex-1 min-w-0 px-3 py-2 text-sm font-mono bg-[#F7F5F4] border border-stone-200 rounded-lg focus:outline-none focus:border-[#6B1D2F]"
+                    />
+                    <button
+                      type="button"
+                      onClick={() =>
+                        promoInput.trim() && void validatePromo(promoInput.trim())
+                      }
+                      className="px-4 py-2 text-sm font-semibold text-[#6B1D2F] border border-[#6B1D2F]/30 rounded-lg hover:bg-[#6B1D2F] hover:text-white cursor-pointer transition-colors"
+                    >
+                      {t("Қолдану")}
+                    </button>
+                  </div>
+                  {promoError && (
+                    <p className="text-xs text-red-700">{promoError}</p>
+                  )}
+                  {balance > 0 && (
+                    <label className="flex items-center gap-2 text-xs text-stone-700 cursor-pointer pt-1">
+                      <input
+                        type="checkbox"
+                        checked={usePoints}
+                        onChange={(e) => setUsePoints(e.target.checked)}
+                        className="accent-[#6B1D2F]"
+                      />
+                      <span>
+                        {t("Баллмен төлеу (бар: {n}, ең көбі тапсырыстың 30%)", {
+                          n: balance,
+                        })}
+                      </span>
+                    </label>
+                  )}
+                </div>
+
+                <div className="pt-3 border-t border-stone-100 space-y-1.5 text-sm">
+                  <div className="flex justify-between text-stone-600">
+                    <span>{t("Өнімдер құны")}</span>
+                    <span className="font-mono tabular-nums">
+                      {subtotal.toLocaleString("ru-RU")} ₸
+                    </span>
+                  </div>
+                  {comboDiscount > 0 && (
+                    <div className="flex justify-between text-emerald-700">
+                      <span>{t("Комбо жеңілдігі")}</span>
+                      <span className="font-mono tabular-nums">
+                        −{comboDiscount.toLocaleString("ru-RU")} ₸
+                      </span>
+                    </div>
+                  )}
+                  {promoDiscount > 0 && (
+                    <div className="flex justify-between text-emerald-700">
+                      <span>
+                        {t("Промокод")} {promo?.code}
+                      </span>
+                      <span className="font-mono tabular-nums">
+                        −{promoDiscount.toLocaleString("ru-RU")} ₸
+                      </span>
+                    </div>
+                  )}
+                  {pointsUsed > 0 && (
+                    <div className="flex justify-between text-emerald-700">
+                      <span>{t("Баллдар")}</span>
+                      <span className="font-mono tabular-nums">
+                        −{pointsUsed.toLocaleString("ru-RU")} ₸
+                      </span>
+                    </div>
+                  )}
+                  <div className="flex justify-between text-stone-600">
+                    <span>
+                      {isDineInOrPickup
+                        ? t("2-қабат қызметі")
+                        : t("Кампусқа жеткізу")}
+                    </span>
+                    <span className="font-mono tabular-nums">
+                      {deliveryFee === 0
+                        ? t("Тегін")
+                        : `${deliveryFee.toLocaleString("ru-RU")} ₸`}
+                    </span>
+                  </div>
+                  <div className="flex justify-between text-base font-semibold text-[#181416] pt-2 border-t border-stone-100">
+                    <span>{t("Жалпы сомасы")}</span>
+                    <span className="font-mono tabular-nums">
+                      {total.toLocaleString("ru-RU")} ₸
+                    </span>
+                  </div>
+                </div>
+              </div>
             </>
           )}
         </div>
 
-        {/* Footer Summary & Submit */}
+        {/* Slim Sticky Footer */}
         {items.length > 0 && (
-          <div className="px-6 py-5 bg-white border-t border-stone-200 space-y-4">
-            <div className="space-y-2">
-              <div className="flex gap-2">
-                <input
-                  value={promoInput}
-                  onChange={(e) => setPromoInput(e.target.value.toUpperCase())}
-                  placeholder={t("Промокод")}
-                  aria-label={t("Промокод")}
-                  className="flex-1 min-w-0 px-3 py-2 text-sm font-mono bg-[#F7F5F4] border border-stone-200 rounded-lg focus:outline-none focus:border-[#6B1D2F]"
-                />
-                <button
-                  type="button"
-                  onClick={() => promoInput.trim() && void validatePromo(promoInput.trim())}
-                  className="px-4 py-2 text-sm font-semibold text-[#6B1D2F] border border-[#6B1D2F]/30 rounded-lg hover:bg-[#6B1D2F] hover:text-white cursor-pointer transition-colors"
-                >
-                  {t("Қолдану")}
-                </button>
-              </div>
-              {promoError && <p className="text-xs text-red-700">{promoError}</p>}
-              {balance > 0 && (
-                <label className="flex items-center gap-2 text-xs text-stone-700 cursor-pointer">
-                  <input
-                    type="checkbox"
-                    checked={usePoints}
-                    onChange={(e) => setUsePoints(e.target.checked)}
-                    className="accent-[#6B1D2F]"
-                  />
-                  <span>
-                    {t("Баллмен төлеу (бар: {n}, ең көбі тапсырыстың 30%)", { n: balance })}
-                  </span>
-                </label>
-              )}
-            </div>
-            <div className="space-y-1.5 text-sm">
-              <div className="flex justify-between text-stone-600">
-                <span>{t("Өнімдер құны")}</span>
-                <span className="font-mono tabular-nums">
-                  {subtotal.toLocaleString("ru-RU")} ₸
+          <div className="px-5 sm:px-6 py-3.5 bg-white border-t border-stone-200 space-y-2.5">
+            <div className="flex items-center justify-between gap-2 text-sm">
+              <div className="flex items-center gap-2 min-w-0">
+                <span className="font-semibold text-[#181416]">
+                  {t("Төлемге")}
                 </span>
-              </div>
-              {comboDiscount > 0 && (
-                <div className="flex justify-between text-emerald-700">
-                  <span>{t("Комбо жеңілдігі")}</span>
-                  <span className="font-mono tabular-nums">
-                    −{comboDiscount.toLocaleString("ru-RU")} ₸
+                {totalSavings > 0 && (
+                  <span className="px-2 py-0.5 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-800 text-[11px] font-mono font-semibold truncate">
+                    {t("Үнем: −{n} ₸", {
+                      n: totalSavings.toLocaleString("ru-RU"),
+                    })}
                   </span>
-                </div>
-              )}
-              {promoDiscount > 0 && (
-                <div className="flex justify-between text-emerald-700">
-                  <span>{t("Промокод")} {promo?.code}</span>
-                  <span className="font-mono tabular-nums">
-                    −{promoDiscount.toLocaleString("ru-RU")} ₸
-                  </span>
-                </div>
-              )}
-              {pointsUsed > 0 && (
-                <div className="flex justify-between text-emerald-700">
-                  <span>{t("Баллдар")}</span>
-                  <span className="font-mono tabular-nums">
-                    −{pointsUsed.toLocaleString("ru-RU")} ₸
-                  </span>
-                </div>
-              )}
-              <div className="flex justify-between text-stone-600">
-                <span>
-                  {isDineInOrPickup ? t("2-қабат қызметі") : t("Кампусқа жеткізу")}
-                </span>
-                <span className="font-mono tabular-nums">
-                  {deliveryFee === 0
-                    ? t("Тегін")
-                    : `${deliveryFee.toLocaleString("ru-RU")} ₸`}
-                </span>
+                )}
               </div>
-              <div className="flex justify-between text-base font-semibold text-[#181416] pt-2 border-t border-stone-100">
-                <span>{t("Жалпы сомасы")}</span>
-                <span className="font-mono tabular-nums">
-                  {total.toLocaleString("ru-RU")} ₸
-                </span>
-              </div>
+              <span className="font-mono tabular-nums text-lg font-bold text-[#181416] shrink-0">
+                {total.toLocaleString("ru-RU")} ₸
+              </span>
             </div>
 
             <button
               type="submit"
               form="checkout-form"
               disabled={submitting}
-              className="w-full inline-flex items-center justify-center gap-2 py-3 px-5 text-sm font-semibold text-white bg-[#6B1D2F] hover:bg-[#521422] disabled:opacity-60 rounded-lg transition-colors cursor-pointer"
+              className="w-full inline-flex items-center justify-center gap-2 py-3 px-5 text-sm font-semibold text-white bg-[#6B1D2F] hover:bg-[#521422] disabled:opacity-60 rounded-xl transition-colors cursor-pointer"
             >
               {submitting ? (
                 <>
@@ -772,7 +1048,9 @@ export function CartDrawer({
                   <span>{t("Тапсырыс жіберілуде...")}</span>
                 </>
               ) : (
-                <span>{t("Тапсырыс беру ·")} {total.toLocaleString("ru-RU")} ₸</span>
+                <span>
+                  {t("Тапсырыс беру ·")} {total.toLocaleString("ru-RU")} ₸
+                </span>
               )}
             </button>
           </div>

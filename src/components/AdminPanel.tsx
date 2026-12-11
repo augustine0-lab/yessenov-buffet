@@ -1,13 +1,58 @@
-import { useCallback, useEffect, useState } from "react";
-import { ArrowLeft, Bell, ChefHat, Flame, LogOut, Monitor, Plus, Send, Trash2 } from "lucide-react";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import {
+  Armchair,
+  ArrowLeft,
+  ArrowRight,
+  Bell,
+  ChefHat,
+  Clock,
+  Flame,
+  LogOut,
+  Monitor,
+  Plus,
+  Search,
+  Send,
+  Trash2,
+  X,
+} from "lucide-react";
 import { t, setLang, useLang } from "../i18n";
-import { CATEGORIES, DELIVERY_STEPS, VENUES } from "../data/menu";
-import type { DeliveryStatus, MenuItem, Order, PromoCode, Review, TelegramLogEntry } from "../data/menu";
+import { CATEGORIES, DELIVERY_STEPS, SEAT_ZONES, VENUES } from "../data/menu";
+import type {
+  DeliveryStatus,
+  DiningSeat,
+  MenuItem,
+  Order,
+  PromoCode,
+  Review,
+  SeatZone,
+  TelegramLogEntry,
+  VenueName,
+} from "../data/menu";
+import { resolveAssetUrl } from "../lib/assets";
+import {
+  filterAdminMenuItems,
+  filterAdminOrders,
+  getNextOrderStatus,
+} from "../lib/staffHelpers";
+import type {
+  AdminMenuStockFilter,
+  AdminOrderStatusFilter,
+} from "../lib/staffHelpers";
 import { subscribeLiveEvents } from "../lib/sse";
+import { SafeImage } from "./SafeImage";
+import { StaffLoginCard } from "./StaffLoginCard";
 
 const TOKEN_KEY = "silo-admin-token";
+const MENU_PAGE_SIZE = 25;
 
-type Tab = "orders" | "menu" | "promos" | "reviews" | "stats" | "notifications";
+type Tab =
+  | "orders"
+  | "seats"
+  | "menu"
+  | "promos"
+  | "reviews"
+  | "stats"
+  | "notifications";
 
 interface TelegramAdminStatus {
   configured: boolean;
@@ -38,15 +83,28 @@ function formatMoney(n: number): string {
   return `${n.toLocaleString("ru-RU")} ₸`;
 }
 
+function formatCountdown(targetIso: string | null, nowMs: number): string {
+  if (!targetIso) return "00:00";
+  const diffSec = Math.max(
+    0,
+    Math.ceil((new Date(targetIso).getTime() - nowMs) / 1000)
+  );
+  const mins = Math.floor(diffSec / 60);
+  const secs = diffSec % 60;
+  return `${String(mins).padStart(2, "0")}:${String(secs).padStart(2, "0")}`;
+}
+
 export function AdminPanel() {
-  useLang();
   const lang = useLang();
   const [token, setToken] = useState<string>(readToken);
   const [password, setPassword] = useState("");
   const [loginError, setLoginError] = useState<string | null>(null);
+  const [loggingIn, setLoggingIn] = useState(false);
   const [tab, setTab] = useState<Tab>("orders");
+  const [sseLive, setSseLive] = useState(false);
 
   const [orders, setOrders] = useState<Order[]>([]);
+  const [seats, setSeats] = useState<DiningSeat[]>([]);
   const [menu, setMenu] = useState<MenuItem[]>([]);
   const [stats, setStats] = useState<Stats | null>(null);
   const [promos, setPromos] = useState<PromoCode[]>([]);
@@ -54,6 +112,27 @@ export function AdminPanel() {
   const [tgStatus, setTgStatus] = useState<TelegramAdminStatus | null>(null);
   const [testingTg, setTestingTg] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
+
+  // Orders filter state
+  const [orderQuery, setOrderQuery] = useState("");
+  const [orderStatusFilter, setOrderStatusFilter] =
+    useState<AdminOrderStatusFilter>("all");
+  const [onlyUnpaidKaspi, setOnlyUnpaidKaspi] = useState(false);
+
+  // Seats filter & live countdown state
+  const [seatZoneFilter, setSeatZoneFilter] = useState<
+    "Барлық аймақ" | SeatZone
+  >("Барлық аймақ");
+  const [busySeatId, setBusySeatId] = useState<string | null>(null);
+  const [nowMs, setNowMs] = useState(() => Date.now());
+
+  // Menu filter, pagination & create-form collapse state
+  const [menuQuery, setMenuQuery] = useState("");
+  const [menuVenue, setMenuVenue] = useState<"Барлығы" | VenueName>("Барлығы");
+  const [menuStockFilter, setMenuStockFilter] =
+    useState<AdminMenuStockFilter>("all");
+  const [menuVisibleCount, setMenuVisibleCount] = useState(MENU_PAGE_SIZE);
+  const [showCreateForm, setShowCreateForm] = useState(false);
 
   const api = useCallback(
     async (path: string, init?: RequestInit) => {
@@ -87,13 +166,14 @@ export function AdminPanel() {
 
   const loadAll = useCallback(async () => {
     try {
-      const [o, m, s, pr, rv, tg] = await Promise.all([
+      const [o, m, s, pr, rv, tg, st] = await Promise.all([
         api("/api/admin/orders"),
         fetch("/api/menu").then((r) => r.json()),
         api("/api/admin/stats"),
         api("/api/admin/promos"),
         api("/api/admin/reviews"),
         api("/api/admin/telegram/status"),
+        fetch("/api/seats").then((r) => r.json()),
       ]);
       setOrders(o.orders);
       setMenu(m.items);
@@ -101,30 +181,30 @@ export function AdminPanel() {
       setPromos(pr.promos);
       setReviews(rv.reviews);
       setTgStatus(tg as TelegramAdminStatus);
+      if (Array.isArray(st?.seats)) {
+        setSeats(st.seats as DiningSeat[]);
+      }
     } catch {
       // 401 is handled in api(); other errors retry on next poll
     }
   }, [api]);
 
-  async function handleSendTestTelegram() {
-    setTestingTg(true);
-    try {
-      await api("/api/admin/telegram/test", { method: "POST" });
-      flash(t("Тест хабарлама тіркелді"));
-      await loadAll();
-    } catch (err) {
-      flash(err instanceof Error ? err.message : "");
-    } finally {
-      setTestingTg(false);
-    }
-  }
-
   useEffect(() => {
     if (!token) return;
     void loadAll();
     const unsubscribe = subscribeLiveEvents({
+      onOpen: () => {
+        setSseLive(true);
+        void loadAll();
+      },
+      onError: () => {
+        setSseLive(false);
+      },
       onOrder: () => void loadAll(),
       onMenu: () => void loadAll(),
+      onSeats: (nextSeats) => {
+        setSeats(nextSeats);
+      },
     });
     const id = setInterval(() => void loadAll(), 30000);
     return () => {
@@ -133,17 +213,30 @@ export function AdminPanel() {
     };
   }, [token, loadAll]);
 
-  async function handleLogin(e: React.FormEvent) {
-    e.preventDefault();
+  useEffect(() => {
+    if (tab !== "seats") return;
+    setNowMs(Date.now());
+    const id = setInterval(() => setNowMs(Date.now()), 1000);
+    return () => clearInterval(id);
+  }, [tab]);
+
+  useEffect(() => {
+    setMenuVisibleCount(MENU_PAGE_SIZE);
+  }, [menuQuery, menuVenue, menuStockFilter]);
+
+  async function submitLogin(pw: string) {
     setLoginError(null);
+    setLoggingIn(true);
     try {
       const res = await fetch("/api/admin/login", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ password }),
+        body: JSON.stringify({ password: pw }),
       });
       const data = await res.json();
-      if (!res.ok) throw new Error(t(data.error || "") || t("Кіру мүмкін болмады."));
+      if (!res.ok) {
+        throw new Error(t(data.error || "") || t("Кіру мүмкін болмады."));
+      }
       try {
         sessionStorage.setItem(TOKEN_KEY, data.token);
       } catch {
@@ -152,8 +245,17 @@ export function AdminPanel() {
       setToken(data.token);
       setPassword("");
     } catch (err) {
-      setLoginError(err instanceof Error ? err.message : t("Кіру мүмкін болмады."));
+      setLoginError(
+        err instanceof Error ? err.message : t("Кіру мүмкін болмады.")
+      );
+    } finally {
+      setLoggingIn(false);
     }
+  }
+
+  function handleLogin(e: React.FormEvent) {
+    e.preventDefault();
+    void submitLogin(password);
   }
 
   async function handleLogout() {
@@ -170,6 +272,19 @@ export function AdminPanel() {
     setToken("");
   }
 
+  async function handleSendTestTelegram() {
+    setTestingTg(true);
+    try {
+      await api("/api/admin/telegram/test", { method: "POST" });
+      flash(t("Тест хабарлама тіркелді"));
+      await loadAll();
+    } catch (err) {
+      flash(err instanceof Error ? err.message : "");
+    } finally {
+      setTestingTg(false);
+    }
+  }
+
   async function setOrderStatus(id: string, status: DeliveryStatus) {
     try {
       await api(`/api/admin/orders/${encodeURIComponent(id)}/status`, {
@@ -179,6 +294,54 @@ export function AdminPanel() {
       await loadAll();
     } catch (err) {
       flash(err instanceof Error ? err.message : "");
+    }
+  }
+
+  async function handleSeatLeave(seatId: string) {
+    setBusySeatId(seatId);
+    try {
+      const res = await fetch(
+        `/api/seats/${encodeURIComponent(seatId)}/leave`,
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ immediate: true }),
+        }
+      );
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        throw new Error(
+          t(data.error || "") || t("Орын күйін жаңарту сәтсіз аяқталды.")
+        );
+      }
+      flash(t("Үстел босатылды"));
+      await loadAll();
+    } catch (err) {
+      flash(err instanceof Error ? err.message : "");
+    } finally {
+      setBusySeatId(null);
+    }
+  }
+
+  async function handleSeatStay(seatId: string) {
+    setBusySeatId(seatId);
+    try {
+      const res = await fetch(
+        `/api/seats/${encodeURIComponent(seatId)}/stay`,
+        { method: "POST" }
+      );
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        throw new Error(
+          t(data.error || "") || t("Орынды сақтау мүмкін болмады.")
+        );
+      }
+      flash(t("Орын сақталды"));
+      await loadAll();
+    } catch (err) {
+      flash(err instanceof Error ? err.message : "");
+    } finally {
+      setBusySeatId(null);
     }
   }
 
@@ -243,6 +406,7 @@ export function AdminPanel() {
         }),
       });
       setNewItem({ ...newItem, name: "", price: "", weight: "", calories: "", image: "" });
+      setShowCreateForm(false);
       flash(t("Өнім қосылды"));
       await loadAll();
     } catch (err) {
@@ -300,90 +464,171 @@ export function AdminPanel() {
     }
   }
 
+  const filteredOrders = useMemo(
+    () =>
+      filterAdminOrders(orders, {
+        query: orderQuery,
+        statusFilter: orderStatusFilter,
+        onlyUnpaidKaspi,
+      }),
+    [orders, orderQuery, orderStatusFilter, onlyUnpaidKaspi]
+  );
+
+  const filteredMenu = useMemo(
+    () =>
+      filterAdminMenuItems(
+        menu,
+        {
+          query: menuQuery,
+          venue: menuVenue,
+          stockFilter: menuStockFilter,
+        },
+        t
+      ),
+    [menu, menuQuery, menuVenue, menuStockFilter, lang]
+  );
+
+  const filteredSeats = useMemo(
+    () =>
+      seatZoneFilter === "Барлық аймақ"
+        ? seats
+        : seats.filter((s) => s.zone === seatZoneFilter),
+    [seats, seatZoneFilter]
+  );
+
+  const activeOrdersCount = useMemo(
+    () => orders.filter((o) => o.status !== "delivered").length,
+    [orders]
+  );
+  const readyOrdersCount = useMemo(
+    () =>
+      orders.filter((o) => o.status === "packing" || o.status === "delivering")
+        .length,
+    [orders]
+  );
+  const freeSeatsCount = useMemo(
+    () => seats.filter((s) => s.status === "free").length,
+    [seats]
+  );
+  const occupiedSeatsCount = useMemo(
+    () => seats.filter((s) => s.status === "occupied").length,
+    [seats]
+  );
+  const leavingSeatsCount = useMemo(
+    () => seats.filter((s) => s.status === "leaving").length,
+    [seats]
+  );
+  const activePromosCount = useMemo(
+    () => promos.filter((p) => p.active).length,
+    [promos]
+  );
+
   const inputCls =
     "px-3 py-2 text-sm bg-white border border-stone-200 rounded-lg focus:outline-none focus:border-[#6B1D2F]";
 
   // ---------------- Login screen ----------------
   if (!token) {
     return (
-      <div className="min-h-screen bg-[#F7F5F4] flex items-center justify-center px-4">
-        <form
-          onSubmit={handleLogin}
-          className="w-full max-w-sm bg-white border border-stone-200 rounded-xl p-6 shadow-sm"
-        >
-          <h1 className="font-display text-xl font-semibold text-[#181416]">
-            {t("Қызметкерлерге арналған панель")}
-          </h1>
-          <p className="mt-1 text-sm text-stone-500">
-            {t("Мәзірді, бағаны және тапсырыстарды басқару.")}
-          </p>
-          <label className="mt-5 block text-xs font-semibold text-stone-600">
-            {t("Құпия сөз")}
-            <input
-              type="password"
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              autoFocus
-              className={`${inputCls} mt-1.5 w-full`}
-            />
-          </label>
-          {loginError && (
-            <p className="mt-3 text-sm text-red-700 bg-red-50 border border-red-200 rounded-lg px-3 py-2">
-              {loginError}
-            </p>
-          )}
-          <button
-            type="submit"
-            className="mt-5 w-full px-4 py-2.5 text-sm font-semibold text-white bg-[#6B1D2F] hover:bg-[#521422] rounded-lg cursor-pointer"
-          >
-            {t("Кіру")}
-          </button>
-          <a
-            href="#top"
-            onClick={() => {
-              window.location.hash = "";
-            }}
-            className="mt-4 inline-flex items-center gap-1.5 text-xs text-stone-500 hover:text-[#6B1D2F]"
-          >
-            <ArrowLeft className="w-3.5 h-3.5" />
-            {t("Сайтқа оралу")}
-          </a>
-        </form>
-      </div>
+      <StaffLoginCard
+        title={t("Қызметкерлерге арналған панель")}
+        subtitle={t("Мәзірді, бағаны және тапсырыстарды басқару.")}
+        icon="admin"
+        password={password}
+        onPasswordChange={setPassword}
+        error={loginError}
+        submitting={loggingIn}
+        onSubmit={handleLogin}
+        onDemoLogin={() => void submitLogin("admin123")}
+      />
     );
   }
 
   // ---------------- Panel ----------------
-  const tabs: { id: Tab; label: string }[] = [
-    { id: "orders", label: t("Тапсырыстар") },
-    { id: "menu", label: t("Мәзір") },
-    { id: "promos", label: t("Промокодтар") },
-    { id: "reviews", label: t("Пікірлер") },
+  const tabs: ReadonlyArray<{ id: Tab; label: string; badge?: number }> = [
+    {
+      id: "orders",
+      label: t("Тапсырыстар"),
+      badge: activeOrdersCount > 0 ? activeOrdersCount : undefined,
+    },
+    {
+      id: "seats",
+      label: t("Үстелдер"),
+      badge:
+        occupiedSeatsCount + leavingSeatsCount > 0
+          ? occupiedSeatsCount + leavingSeatsCount
+          : undefined,
+    },
+    { id: "menu", label: t("Мәзір"), badge: menu.length || undefined },
+    {
+      id: "promos",
+      label: t("Промокодтар"),
+      badge: activePromosCount || undefined,
+    },
+    {
+      id: "reviews",
+      label: t("Пікірлер"),
+      badge: reviews.length || undefined,
+    },
     { id: "stats", label: t("Статистика") },
     { id: "notifications", label: t("Хабарламалар") },
   ];
 
+  const displayedMenu = filteredMenu.slice(0, menuVisibleCount);
+  const remainingMenuCount = Math.max(
+    0,
+    filteredMenu.length - displayedMenu.length
+  );
+  const deliveredCount = stats?.byStatus["delivered"] ?? 0;
+  const completionRate =
+    stats && stats.totalOrders > 0
+      ? Math.round((deliveredCount / stats.totalOrders) * 100)
+      : 0;
+
   return (
     <div className="min-h-screen bg-[#F7F5F4] text-[#181416]">
-      <header className="bg-white border-b border-stone-200">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-4">
-          <h1 className="font-display text-base sm:text-lg font-semibold">
-            {t("Басқару панелі")}
-          </h1>
-          <div className="flex flex-wrap items-center gap-2 sm:gap-3">
+      <header className="bg-white/95 backdrop-blur-md border-b border-stone-200 sticky top-0 z-30">
+        <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 min-h-16 py-2.5 flex flex-wrap items-center justify-between gap-2.5">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <img
+              src={resolveAssetUrl("/assets/aistudio/i_7ab7c0b3.webp")}
+              alt="Yessenov University"
+              className="h-7 w-auto object-contain shrink-0"
+            />
+            <h1 className="font-display text-sm sm:text-lg font-bold truncate">
+              {t("Басқару панелі")}
+            </h1>
+            <span
+              className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[11px] font-semibold border shrink-0 ${
+                sseLive
+                  ? "bg-emerald-50 text-emerald-800 border-emerald-200"
+                  : "bg-amber-50 text-amber-800 border-amber-200"
+              }`}
+            >
+              <span
+                className={`w-1.5 h-1.5 rounded-full ${
+                  sseLive ? "bg-emerald-500 animate-pulse" : "bg-amber-500"
+                }`}
+              />
+              <span className="hidden sm:inline">
+                {sseLive ? t("Тікелей эфир") : t("Қосылуда...")}
+              </span>
+            </span>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-1.5 sm:gap-2.5">
             <a
               href="#/kitchen"
               className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-[#F7F5F4] border border-stone-200 text-stone-700 hover:border-[#6B1D2F] hover:text-[#6B1D2F]"
             >
               <ChefHat className="w-3.5 h-3.5" />
-              <span>{t("Ас үй / Бариста")}</span>
+              <span className="hidden sm:inline">{t("Ас үй / Бариста")}</span>
             </a>
             <a
               href="#/board"
               className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-[#F7F5F4] border border-stone-200 text-stone-700 hover:border-[#6B1D2F] hover:text-[#6B1D2F]"
             >
               <Monitor className="w-3.5 h-3.5" />
-              <span>{t("Беру таблосы")}</span>
+              <span className="hidden sm:inline">{t("Беру таблосы")}</span>
             </a>
             <div className="inline-flex rounded-lg border border-stone-200 overflow-hidden text-xs font-semibold">
               {(["kk", "ru"] as const).map((l) => (
@@ -391,7 +636,7 @@ export function AdminPanel() {
                   key={l}
                   type="button"
                   onClick={() => setLang(l)}
-                  className={`px-2.5 py-1.5 cursor-pointer ${
+                  className={`px-2 sm:px-2.5 py-1.5 cursor-pointer ${
                     lang === l ? "bg-[#6B1D2F] text-white" : "bg-white text-stone-600"
                   }`}
                 >
@@ -404,41 +649,100 @@ export function AdminPanel() {
               onClick={() => {
                 window.location.hash = "";
               }}
-              className="text-xs sm:text-sm text-stone-600 hover:text-[#6B1D2F] inline-flex items-center gap-1.5"
+              aria-label={t("Сайтқа оралу")}
+              className="text-xs text-stone-600 hover:text-[#6B1D2F] inline-flex items-center gap-1 px-2 py-1.5 rounded-lg hover:bg-stone-100"
             >
-              <ArrowLeft className="w-4 h-4" />
+              <ArrowLeft className="w-3.5 h-3.5" />
               <span className="hidden sm:inline">{t("Сайтқа оралу")}</span>
             </a>
             <button
               type="button"
               onClick={() => void handleLogout()}
-              className="text-xs sm:text-sm text-stone-600 hover:text-[#6B1D2F] inline-flex items-center gap-1.5 cursor-pointer"
+              aria-label={t("Шығу")}
+              className="text-xs text-stone-600 hover:text-[#6B1D2F] inline-flex items-center gap-1 px-2 py-1.5 rounded-lg hover:bg-stone-100 cursor-pointer"
             >
-              <LogOut className="w-4 h-4" />
+              <LogOut className="w-3.5 h-3.5" />
               <span className="hidden sm:inline">{t("Шығу")}</span>
             </button>
           </div>
         </div>
       </header>
 
-      <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6">
-        <div role="tablist" className="flex gap-2 mb-6 overflow-x-auto">
-          {tabs.map((tb) => (
-            <button
-              key={tb.id}
-              role="tab"
-              aria-selected={tab === tb.id}
-              type="button"
-              onClick={() => setTab(tb.id)}
-              className={`px-4 py-2 text-sm font-semibold rounded-lg border whitespace-nowrap cursor-pointer ${
-                tab === tb.id
-                  ? "bg-[#6B1D2F] text-white border-[#6B1D2F]"
-                  : "bg-white text-stone-700 border-stone-200 hover:border-stone-300"
-              }`}
-            >
-              {tb.label}
-            </button>
-          ))}
+      <main className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 py-5 sm:py-6 space-y-5">
+        {/* Top Live KPI Strip */}
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+          <div className="bg-white border border-stone-200 rounded-2xl p-4">
+            <p className="text-[11px] font-semibold text-stone-500 uppercase tracking-wide">
+              {t("Белсенді тапсырыстар")}
+            </p>
+            <p className="mt-1 font-display text-2xl font-bold text-[#181416] tabular-nums">
+              {activeOrdersCount}
+            </p>
+          </div>
+
+          <div className="bg-white border border-stone-200 rounded-2xl p-4">
+            <p className="text-[11px] font-semibold text-stone-500 uppercase tracking-wide">
+              {t("Сөреде дайын")}
+            </p>
+            <p className="mt-1 font-display text-2xl font-bold text-emerald-700 tabular-nums">
+              {readyOrdersCount}
+            </p>
+          </div>
+
+          <div className="bg-white border border-stone-200 rounded-2xl p-4">
+            <p className="text-[11px] font-semibold text-stone-500 uppercase tracking-wide">
+              {t("Жалпы түсім")}
+            </p>
+            <p className="mt-1 font-display text-2xl font-bold text-[#6B1D2F] tabular-nums">
+              {stats ? formatMoney(stats.revenue) : "—"}
+            </p>
+          </div>
+
+          <div className="bg-white border border-stone-200 rounded-2xl p-4">
+            <p className="text-[11px] font-semibold text-stone-500 uppercase tracking-wide">
+              {t("Бос үстелдер")}
+            </p>
+            <p className="mt-1 font-display text-2xl font-bold text-[#181416] tabular-nums">
+              {freeSeatsCount} / {seats.length}
+            </p>
+          </div>
+        </div>
+
+        {/* Section Tabs */}
+        <div
+          role="tablist"
+          className="flex gap-2 overflow-x-auto no-scrollbar pb-1"
+        >
+          {tabs.map((tb) => {
+            const active = tab === tb.id;
+            return (
+              <button
+                key={tb.id}
+                role="tab"
+                aria-selected={active}
+                type="button"
+                onClick={() => setTab(tb.id)}
+                className={`inline-flex items-center gap-2 px-3.5 py-2 text-xs sm:text-sm font-semibold rounded-xl border whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
+                  active
+                    ? "bg-[#6B1D2F] text-white border-[#6B1D2F]"
+                    : "bg-white text-stone-700 border-stone-200 hover:border-stone-300"
+                }`}
+              >
+                <span>{tb.label}</span>
+                {tb.badge !== undefined && (
+                  <span
+                    className={`px-1.5 py-0.5 rounded-full text-[11px] font-mono tabular-nums ${
+                      active
+                        ? "bg-white/20 text-white"
+                        : "bg-stone-100 text-stone-700"
+                    }`}
+                  >
+                    {tb.badge}
+                  </span>
+                )}
+              </button>
+            );
+          })}
         </div>
 
         {notice && (
@@ -453,179 +757,506 @@ export function AdminPanel() {
         {/* ---------------- Orders ---------------- */}
         {tab === "orders" && (
           <div className="space-y-4">
-            {orders.length === 0 && (
-              <p className="text-sm text-stone-500">{t("Тапсырыс әзірге жоқ.")}</p>
+            <div className="bg-white border border-stone-200 rounded-2xl p-4 space-y-3">
+              <div className="flex flex-wrap items-center gap-2.5">
+                <div className="relative flex-1 min-w-[200px]">
+                  <Search className="w-4 h-4 text-stone-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                  <input
+                    type="search"
+                    value={orderQuery}
+                    onChange={(e) => setOrderQuery(e.target.value)}
+                    placeholder={t("№, аты-жөні, телефон немесе мекенжай...")}
+                    aria-label={t("Тапсырыстардан іздеу")}
+                    className="w-full pl-9 pr-3 py-2 text-sm bg-[#F7F5F4] border border-stone-200 rounded-xl focus:outline-none focus:bg-white focus:border-[#6B1D2F]"
+                  />
+                </div>
+                <button
+                  type="button"
+                  aria-pressed={onlyUnpaidKaspi}
+                  onClick={() => setOnlyUnpaidKaspi((v) => !v)}
+                  className={`px-3 py-2 text-xs font-semibold rounded-xl border transition-colors cursor-pointer whitespace-nowrap ${
+                    onlyUnpaidKaspi
+                      ? "bg-amber-600 text-white border-amber-600"
+                      : "bg-[#F7F5F4] text-stone-700 border-stone-200 hover:border-stone-300"
+                  }`}
+                >
+                  {t("Kaspi күтілуде")}
+                </button>
+              </div>
+
+              <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar">
+                {(
+                  [
+                    { id: "all", label: t("Барлығы") },
+                    { id: "active", label: t("Белсенді") },
+                    { id: "received", label: t("Жаңа") },
+                    { id: "preparing", label: t("Әзірленуде") },
+                    { id: "packing", label: t("Дайын") },
+                    { id: "delivered", label: t("Берілді") },
+                  ] as ReadonlyArray<{
+                    id: AdminOrderStatusFilter;
+                    label: string;
+                  }>
+                ).map((pill) => {
+                  const active = orderStatusFilter === pill.id;
+                  return (
+                    <button
+                      key={pill.id}
+                      type="button"
+                      onClick={() => setOrderStatusFilter(pill.id)}
+                      className={`px-3 py-1.5 text-xs font-semibold rounded-full border whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
+                        active
+                          ? "bg-[#181416] text-white border-[#181416]"
+                          : "bg-white text-stone-600 border-stone-200 hover:border-stone-300"
+                      }`}
+                    >
+                      {pill.label}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            {filteredOrders.length === 0 && (
+              <div className="bg-white border border-stone-200 rounded-2xl py-10 px-6 text-center text-sm text-stone-500">
+                {t("Тапсырыс әзірге жоқ.")}
+              </div>
             )}
-            {orders.map((o) => (
-              <article
-                key={o.id}
-                className="bg-white border border-stone-200 rounded-xl p-5"
-              >
-                <div className="flex flex-wrap items-start justify-between gap-3">
-                  <div>
-                    <div className="flex flex-wrap items-center gap-2">
-                      <p className="font-mono text-sm font-semibold">#{o.id}</p>
-                      {o.pickupSlot && (
-                        <span className="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-[#6B1D2F] text-white">
-                          {t("Үзіліске: {slot}", { slot: o.pickupSlot })}
-                        </span>
-                      )}
-                      {o.paymentMethod === "online" && (
-                        <span
-                          className={`px-2 py-0.5 rounded-full text-[11px] font-semibold border ${
-                            o.paymentStatus === "paid"
-                              ? "bg-emerald-50 text-emerald-800 border-emerald-200"
-                              : "bg-amber-50 text-amber-800 border-amber-200"
-                          }`}
-                        >
-                          {o.paymentStatus === "paid"
-                            ? t("Kaspi төленді")
-                            : t("Төлем күтілуде")}
-                        </span>
-                      )}
-                      {o.telegramHandle && (
-                        <span className="px-2 py-0.5 rounded-full text-[11px] font-mono font-semibold bg-stone-100 text-stone-700 border border-stone-200">
-                          {o.telegramHandle}
-                        </span>
+
+            {filteredOrders.map((o) => {
+              const nextStatus = getNextOrderStatus(o.status, o.serviceMode);
+              const nextStepMeta = nextStatus
+                ? DELIVERY_STEPS.find((s) => s.key === nextStatus)
+                : null;
+              return (
+                <article
+                  key={o.id}
+                  className="bg-white border border-stone-200 rounded-2xl p-4 sm:p-5 space-y-3"
+                >
+                  <div className="flex flex-wrap items-start justify-between gap-3">
+                    <div>
+                      <div className="flex flex-wrap items-center gap-2">
+                        <p className="font-mono text-sm font-bold">#{o.id}</p>
+                        {o.pickupSlot && (
+                          <span className="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-[#6B1D2F] text-white">
+                            {t("Үзіліске: {slot}", { slot: o.pickupSlot })}
+                          </span>
+                        )}
+                        {o.paymentMethod === "online" && (
+                          <span
+                            className={`px-2 py-0.5 rounded-full text-[11px] font-semibold border ${
+                              o.paymentStatus === "paid"
+                                ? "bg-emerald-50 text-emerald-800 border-emerald-200"
+                                : "bg-amber-50 text-amber-800 border-amber-200"
+                            }`}
+                          >
+                            {o.paymentStatus === "paid"
+                              ? t("Kaspi төленді")
+                              : t("Төлем күтілуде")}
+                          </span>
+                        )}
+                        {o.telegramHandle && (
+                          <span className="px-2 py-0.5 rounded-full text-[11px] font-mono font-semibold bg-stone-100 text-stone-700 border border-stone-200">
+                            {o.telegramHandle}
+                          </span>
+                        )}
+                      </div>
+                      <p className="text-sm text-stone-700 mt-0.5">
+                        {o.customerName} ·{" "}
+                        <span className="font-mono">{o.phone}</span>
+                      </p>
+                      <p className="text-xs text-stone-500 mt-0.5">{o.address}</p>
+                      {o.comment && (
+                        <p className="text-xs text-stone-500 mt-1 italic">«{o.comment}»</p>
                       )}
                     </div>
-                    <p className="text-sm text-stone-700 mt-0.5">
-                      {o.customerName} ·{" "}
-                      <span className="font-mono">{o.phone}</span>
-                    </p>
-                    <p className="text-xs text-stone-500 mt-0.5">{o.address}</p>
-                    {o.comment && (
-                      <p className="text-xs text-stone-500 mt-1 italic">«{o.comment}»</p>
-                    )}
-                  </div>
-                  <div className="text-right">
-                    <p className="font-mono font-semibold">{formatMoney(o.total)}</p>
-                    {(o.comboDiscount ?? 0) > 0 && (
-                      <p className="text-[11px] font-mono text-emerald-700">
-                        {t("Комбо жеңілдігі")} −{formatMoney(o.comboDiscount ?? 0)}
+                    <div className="text-right space-y-1">
+                      <p className="font-mono font-bold text-base">
+                        {formatMoney(o.total)}
                       </p>
-                    )}
-                    <p className="text-xs text-stone-500">
-                      {new Date(o.createdAt).toLocaleString(lang === "ru" ? "ru-RU" : "kk-KZ", {
-                        hour: "2-digit",
-                        minute: "2-digit",
-                        day: "2-digit",
-                        month: "2-digit",
-                      })}
-                    </p>
+                      {(o.comboDiscount ?? 0) > 0 && (
+                        <p className="text-[11px] font-mono text-emerald-700">
+                          {t("Комбо жеңілдігі")} −{formatMoney(o.comboDiscount ?? 0)}
+                        </p>
+                      )}
+                      <p className="text-xs text-stone-500">
+                        {new Date(o.createdAt).toLocaleString(
+                          lang === "ru" ? "ru-RU" : "kk-KZ",
+                          {
+                            hour: "2-digit",
+                            minute: "2-digit",
+                            day: "2-digit",
+                            month: "2-digit",
+                          }
+                        )}
+                      </p>
+                    </div>
                   </div>
-                </div>
-                <ul className="mt-3 text-sm text-stone-700 space-y-0.5">
-                  {o.items.map((it) => (
-                    <li key={`${it.dishId}-${it.optionLabel ?? ""}`}>
-                      {t(it.name)}
-                      {it.optionLabel ? ` (${t(it.optionLabel)})` : ""}{" "}
-                      <span className="font-mono text-xs text-stone-500">×{it.quantity}</span>
-                    </li>
-                  ))}
-                </ul>
-                <div className="mt-4 flex flex-wrap gap-2">
-                  {DELIVERY_STEPS.map((step) => {
-                    const active = o.status === step.key;
-                    return (
+
+                  <ul className="text-sm text-stone-700 space-y-0.5">
+                    {o.items.map((it) => (
+                      <li key={`${it.dishId}-${it.optionLabel ?? ""}`}>
+                        {t(it.name)}
+                        {it.optionLabel ? ` (${t(it.optionLabel)})` : ""}{" "}
+                        <span className="font-mono text-xs text-stone-500">×{it.quantity}</span>
+                      </li>
+                    ))}
+                  </ul>
+
+                  <div className="pt-2 border-t border-stone-100 flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex flex-wrap gap-1.5">
+                      {DELIVERY_STEPS.map((step) => {
+                        const active = o.status === step.key;
+                        return (
+                          <button
+                            key={step.key}
+                            type="button"
+                            onClick={() => void setOrderStatus(o.id, step.key)}
+                            className={`px-3 py-1.5 text-xs font-semibold rounded-full border cursor-pointer transition-colors ${
+                              active
+                                ? "bg-[#6B1D2F] text-white border-[#6B1D2F]"
+                                : "bg-white text-stone-600 border-stone-200 hover:border-stone-400"
+                            }`}
+                          >
+                            {t(step.title)}
+                          </button>
+                        );
+                      })}
+                    </div>
+
+                    {nextStatus && nextStepMeta && (
                       <button
-                        key={step.key}
                         type="button"
-                        onClick={() => void setOrderStatus(o.id, step.key)}
-                        className={`px-3 py-1.5 text-xs font-semibold rounded-full border cursor-pointer ${
-                          active
-                            ? "bg-[#6B1D2F] text-white border-[#6B1D2F]"
-                            : "bg-white text-stone-600 border-stone-200 hover:border-stone-400"
-                        }`}
+                        onClick={() => void setOrderStatus(o.id, nextStatus)}
+                        className="inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-semibold rounded-xl bg-[#181416] hover:bg-[#6B1D2F] text-white transition-colors cursor-pointer shrink-0"
                       >
-                        {t(step.title)}
+                        <span>
+                          {t("Келесі кезең")}: {t(nextStepMeta.title)}
+                        </span>
+                        <ArrowRight className="w-3.5 h-3.5" />
                       </button>
-                    );
-                  })}
+                    )}
+                  </div>
+                </article>
+              );
+            })}
+          </div>
+        )}
+
+        {/* ---------------- Seats (Hall Management) ---------------- */}
+        {tab === "seats" && (
+          <div className="space-y-4">
+            <div className="bg-white border border-stone-200 rounded-2xl p-4 space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-2 text-xs sm:text-sm">
+                <div className="inline-flex items-center gap-2 font-semibold text-[#181416]">
+                  <Armchair className="w-4 h-4 text-[#6B1D2F]" />
+                  <span>{t("2-қабат залындағы үстелдер")}</span>
                 </div>
-              </article>
-            ))}
+                <div className="flex flex-wrap items-center gap-2 font-mono text-xs tabular-nums">
+                  <span className="px-2.5 py-1 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-800">
+                    {t("Бос")}: {freeSeatsCount}
+                  </span>
+                  <span className="px-2.5 py-1 rounded-full bg-[#6B1D2F]/10 border border-[#6B1D2F]/20 text-[#6B1D2F]">
+                    {t("Бос емес")}: {occupiedSeatsCount}
+                  </span>
+                  <span className="px-2.5 py-1 rounded-full bg-amber-50 border border-amber-200 text-amber-800">
+                    {t("Босатылуда")}: {leavingSeatsCount}
+                  </span>
+                </div>
+              </div>
+
+              <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar">
+                {SEAT_ZONES.map((zone) => {
+                  const active = seatZoneFilter === zone;
+                  return (
+                    <button
+                      key={zone}
+                      type="button"
+                      onClick={() => setSeatZoneFilter(zone)}
+                      className={`px-3 py-1.5 rounded-full text-xs font-semibold border whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
+                        active
+                          ? "bg-[#6B1D2F] text-white border-[#6B1D2F]"
+                          : "bg-[#F7F5F4] text-stone-700 border-stone-200 hover:border-stone-300"
+                      }`}
+                    >
+                      {t(zone)}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+              {filteredSeats.map((seat) => {
+                const busy = busySeatId === seat.id;
+                const statusBadge =
+                  seat.status === "free"
+                    ? {
+                        label: t("Бос"),
+                        cls: "bg-emerald-50 text-emerald-800 border-emerald-200",
+                      }
+                    : seat.status === "leaving"
+                      ? {
+                          label: t("Босатылуда"),
+                          cls: "bg-amber-50 text-amber-800 border-amber-200",
+                        }
+                      : {
+                          label: t("Бос емес"),
+                          cls: "bg-[#6B1D2F]/10 text-[#6B1D2F] border-[#6B1D2F]/20",
+                        };
+
+                return (
+                  <div
+                    key={seat.id}
+                    className="bg-white border border-stone-200 rounded-2xl p-4 flex flex-col justify-between gap-3"
+                  >
+                    <div className="flex items-start justify-between gap-2">
+                      <div>
+                        <div className="flex items-center gap-2">
+                          <h3 className="font-display text-base font-bold text-[#181416]">
+                            {t(seat.label)}
+                          </h3>
+                          <span className="font-mono text-[11px] text-stone-500">
+                            {seat.id}
+                          </span>
+                        </div>
+                        <p className="text-xs text-stone-500 mt-0.5">
+                          {t(seat.zone)} · {seat.capacity} {t("орын")}
+                        </p>
+                      </div>
+                      <span
+                        className={`px-2.5 py-0.5 rounded-full text-[11px] font-semibold border shrink-0 ${statusBadge.cls}`}
+                      >
+                        {statusBadge.label}
+                      </span>
+                    </div>
+
+                    {seat.status === "free" ? (
+                      <p className="text-xs text-stone-500 bg-[#F7F5F4] rounded-xl px-3 py-2">
+                        {t("Макс. отыру: {min} мин", { min: seat.maxMinutes })}
+                      </p>
+                    ) : (
+                      <div className="bg-[#F7F5F4] border border-stone-200/80 rounded-xl p-3 space-y-1.5 text-xs">
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="font-semibold text-[#181416] truncate">
+                            {seat.bookedBy || t("Қонақ")}
+                          </span>
+                          <span className="inline-flex items-center gap-1 font-mono font-bold text-[#6B1D2F] shrink-0">
+                            <Clock className="w-3 h-3" />
+                            {formatCountdown(
+                              seat.status === "leaving"
+                                ? seat.leavingReleaseAt
+                                : seat.expiresAt,
+                              nowMs
+                            )}
+                          </span>
+                        </div>
+                        {seat.groupOrPhone && (
+                          <p className="text-stone-500 font-mono truncate">
+                            {seat.groupOrPhone} · {seat.guests} {t("қонақ")}
+                          </p>
+                        )}
+                      </div>
+                    )}
+
+                    {seat.status !== "free" && (
+                      <div className="flex items-center gap-2 pt-1">
+                        {seat.status === "leaving" && (
+                          <button
+                            type="button"
+                            disabled={busy}
+                            onClick={() => void handleSeatStay(seat.id)}
+                            className="flex-1 py-2 px-3 rounded-xl text-xs font-semibold bg-white border border-stone-300 hover:border-[#6B1D2F] text-[#181416] cursor-pointer disabled:opacity-50"
+                          >
+                            {t("Қалдыру")}
+                          </button>
+                        )}
+                        <button
+                          type="button"
+                          disabled={busy}
+                          onClick={() => void handleSeatLeave(seat.id)}
+                          className="flex-1 py-2 px-3 rounded-xl text-xs font-semibold bg-[#6B1D2F] hover:bg-[#521422] text-white cursor-pointer disabled:opacity-50"
+                        >
+                          {t("Босату")}
+                        </button>
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
           </div>
         )}
 
         {/* ---------------- Menu ---------------- */}
         {tab === "menu" && (
-          <div className="space-y-6">
-            <form
-              onSubmit={createItem}
-              className="bg-white border border-stone-200 rounded-xl p-5 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3"
-            >
-              <h2 className="sm:col-span-2 lg:col-span-4 text-sm font-semibold inline-flex items-center gap-2">
-                <Plus className="w-4 h-4 text-[#6B1D2F]" />
-                {t("Жаңа өнім қосу")}
-              </h2>
-              <input
-                required
-                placeholder={t("Атауы")}
-                value={newItem.name}
-                onChange={(e) => setNewItem({ ...newItem, name: e.target.value })}
-                className={inputCls}
-              />
-              <input
-                required
-                type="number"
-                min={0}
-                placeholder={t("Бағасы, ₸")}
-                value={newItem.price}
-                onChange={(e) => setNewItem({ ...newItem, price: e.target.value })}
-                className={inputCls}
-              />
-              <select
-                value={newItem.venue}
-                onChange={(e) => setNewItem({ ...newItem, venue: e.target.value })}
-                className={inputCls}
-              >
-                {VENUES.filter((v) => v !== "Барлығы").map((v) => (
-                  <option key={v} value={v}>
-                    {v}
-                  </option>
-                ))}
-              </select>
-              <select
-                value={newItem.category}
-                onChange={(e) => setNewItem({ ...newItem, category: e.target.value })}
-                className={inputCls}
-              >
-                {CATEGORIES.filter((c) => c !== "Барлығы").map((c) => (
-                  <option key={c} value={c}>
-                    {t(c)}
-                  </option>
-                ))}
-              </select>
-              <input
-                placeholder={t("Салмағы (мыс: 150 г)")}
-                value={newItem.weight}
-                onChange={(e) => setNewItem({ ...newItem, weight: e.target.value })}
-                className={inputCls}
-              />
-              <input
-                type="number"
-                min={0}
-                placeholder={t("Калория, ккал")}
-                value={newItem.calories}
-                onChange={(e) => setNewItem({ ...newItem, calories: e.target.value })}
-                className={inputCls}
-              />
-              <input
-                placeholder={t("Сурет сілтемесі (міндетті емес)")}
-                value={newItem.image}
-                onChange={(e) => setNewItem({ ...newItem, image: e.target.value })}
-                className={`${inputCls} sm:col-span-2`}
-              />
-              <button
-                type="submit"
-                className="sm:col-span-2 lg:col-span-4 px-4 py-2.5 text-sm font-semibold text-white bg-[#6B1D2F] hover:bg-[#521422] rounded-lg cursor-pointer"
-              >
-                {t("Өнімді қосу")}
-              </button>
-            </form>
+          <div className="space-y-4">
+            {/* Search, Venue & Stock Filter Toolbar */}
+            <div className="bg-white border border-stone-200 rounded-2xl p-4 space-y-3">
+              <div className="flex flex-wrap items-center gap-2.5">
+                <div className="relative flex-1 min-w-[200px]">
+                  <Search className="w-4 h-4 text-stone-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                  <input
+                    type="search"
+                    value={menuQuery}
+                    onChange={(e) => setMenuQuery(e.target.value)}
+                    placeholder={t("Өнім, санат немесе ID...")}
+                    aria-label={t("Мәзірден іздеу")}
+                    className="w-full pl-9 pr-3 py-2 text-sm bg-[#F7F5F4] border border-stone-200 rounded-xl focus:outline-none focus:bg-white focus:border-[#6B1D2F]"
+                  />
+                </div>
 
-            <div className="bg-white border border-stone-200 rounded-xl overflow-x-auto">
+                <button
+                  type="button"
+                  onClick={() => setShowCreateForm((v) => !v)}
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs sm:text-sm font-semibold rounded-xl bg-[#6B1D2F] hover:bg-[#521422] text-white transition-colors cursor-pointer shrink-0"
+                >
+                  {showCreateForm ? (
+                    <X className="w-4 h-4" />
+                  ) : (
+                    <Plus className="w-4 h-4" />
+                  )}
+                  <span>{t("Жаңа өнім")}</span>
+                </button>
+              </div>
+
+              <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar">
+                {VENUES.map((v) => {
+                  const active = menuVenue === v;
+                  return (
+                    <button
+                      key={v}
+                      type="button"
+                      onClick={() => setMenuVenue(v)}
+                      className={`px-3 py-1.5 rounded-full text-xs font-semibold border whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
+                        active
+                          ? "bg-[#6B1D2F] text-white border-[#6B1D2F]"
+                          : "bg-[#F7F5F4] text-stone-700 border-stone-200 hover:border-stone-300"
+                      }`}
+                    >
+                      {v === "Барлығы" ? t("Барлығы") : v}
+                    </button>
+                  );
+                })}
+              </div>
+
+              <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-stone-100">
+                <div className="flex flex-wrap items-center gap-1.5">
+                  {(
+                    [
+                      { id: "all", label: t("Барлығы") },
+                      { id: "unavailable", label: t("Стоп-лист") },
+                      { id: "low_stock", label: t("Қалдығы аз ≤ 5") },
+                      { id: "discounted", label: t("Жеңілдікпен") },
+                    ] as ReadonlyArray<{
+                      id: AdminMenuStockFilter;
+                      label: string;
+                    }>
+                  ).map((chip) => {
+                    const active = menuStockFilter === chip.id;
+                    return (
+                      <button
+                        key={chip.id}
+                        type="button"
+                        onClick={() => setMenuStockFilter(chip.id)}
+                        className={`px-3 py-1 text-xs font-semibold rounded-full border cursor-pointer transition-colors ${
+                          active
+                            ? "bg-[#181416] text-white border-[#181416]"
+                            : "bg-white text-stone-600 border-stone-200 hover:border-stone-300"
+                        }`}
+                      >
+                        {chip.label}
+                      </button>
+                    );
+                  })}
+                </div>
+
+                <span className="text-xs font-mono text-stone-500 tabular-nums">
+                  {t("Көрсетілгені: {shown} / {total}", {
+                    shown: displayedMenu.length,
+                    total: filteredMenu.length,
+                  })}
+                </span>
+              </div>
+            </div>
+
+            {showCreateForm && (
+              <form
+                onSubmit={createItem}
+                className="bg-white border border-stone-200 rounded-2xl p-5 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3"
+              >
+                <h2 className="sm:col-span-2 lg:col-span-4 text-sm font-semibold inline-flex items-center gap-2">
+                  <Plus className="w-4 h-4 text-[#6B1D2F]" />
+                  {t("Жаңа өнім қосу")}
+                </h2>
+                <input
+                  required
+                  placeholder={t("Атауы")}
+                  value={newItem.name}
+                  onChange={(e) => setNewItem({ ...newItem, name: e.target.value })}
+                  className={inputCls}
+                />
+                <input
+                  required
+                  type="number"
+                  min={0}
+                  placeholder={t("Бағасы, ₸")}
+                  value={newItem.price}
+                  onChange={(e) => setNewItem({ ...newItem, price: e.target.value })}
+                  className={inputCls}
+                />
+                <select
+                  value={newItem.venue}
+                  onChange={(e) => setNewItem({ ...newItem, venue: e.target.value })}
+                  className={inputCls}
+                >
+                  {VENUES.filter((v) => v !== "Барлығы").map((v) => (
+                    <option key={v} value={v}>
+                      {v}
+                    </option>
+                  ))}
+                </select>
+                <select
+                  value={newItem.category}
+                  onChange={(e) => setNewItem({ ...newItem, category: e.target.value })}
+                  className={inputCls}
+                >
+                  {CATEGORIES.filter((c) => c !== "Барлығы").map((c) => (
+                    <option key={c} value={c}>
+                      {t(c)}
+                    </option>
+                  ))}
+                </select>
+                <input
+                  placeholder={t("Салмағы (мыс: 150 г)")}
+                  value={newItem.weight}
+                  onChange={(e) => setNewItem({ ...newItem, weight: e.target.value })}
+                  className={inputCls}
+                />
+                <input
+                  type="number"
+                  min={0}
+                  placeholder={t("Калория, ккал")}
+                  value={newItem.calories}
+                  onChange={(e) => setNewItem({ ...newItem, calories: e.target.value })}
+                  className={inputCls}
+                />
+                <input
+                  placeholder={t("Сурет сілтемесі (міндетті емес)")}
+                  value={newItem.image}
+                  onChange={(e) => setNewItem({ ...newItem, image: e.target.value })}
+                  className={`${inputCls} sm:col-span-2`}
+                />
+                <button
+                  type="submit"
+                  className="sm:col-span-2 lg:col-span-4 px-4 py-2.5 text-sm font-semibold text-white bg-[#6B1D2F] hover:bg-[#521422] rounded-lg cursor-pointer"
+                >
+                  {t("Өнімді қосу")}
+                </button>
+              </form>
+            )}
+
+            <div className="bg-white border border-stone-200 rounded-2xl overflow-x-auto">
               <table className="w-full text-sm">
                 <thead className="text-xs text-stone-500 text-left">
                   <tr className="border-b border-stone-200">
@@ -638,7 +1269,7 @@ export function AdminPanel() {
                   </tr>
                 </thead>
                 <tbody>
-                  {menu.map((item) => (
+                  {displayedMenu.map((item) => (
                     <MenuRow
                       key={`${item.id}-${item.price}-${item.stockCount}-${item.available}-${item.dailyDiscountPercent ?? 0}`}
                       item={item}
@@ -651,9 +1282,42 @@ export function AdminPanel() {
                       onCancelDelete={() => setConfirmDeleteId(null)}
                     />
                   ))}
+                  {displayedMenu.length === 0 && (
+                    <tr>
+                      <td
+                        colSpan={6}
+                        className="p-8 text-center text-sm text-stone-500"
+                      >
+                        {t("Сүзгі бойынша өнімдер табылмады.")}
+                      </td>
+                    </tr>
+                  )}
                 </tbody>
               </table>
             </div>
+
+            {remainingMenuCount > 0 && (
+              <div className="flex flex-wrap items-center justify-center gap-3 pt-1">
+                <button
+                  type="button"
+                  onClick={() =>
+                    setMenuVisibleCount((prev) => prev + MENU_PAGE_SIZE)
+                  }
+                  className="px-4 py-2 rounded-xl bg-white border border-stone-300 hover:border-[#6B1D2F] text-xs sm:text-sm font-semibold text-[#181416] hover:text-[#6B1D2F] transition-colors cursor-pointer"
+                >
+                  {t("Тағы көрсету ({n})", {
+                    n: Math.min(MENU_PAGE_SIZE, remainingMenuCount),
+                  })}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setMenuVisibleCount(filteredMenu.length)}
+                  className="px-3 py-2 rounded-xl text-xs font-semibold text-stone-600 hover:text-[#6B1D2F] cursor-pointer"
+                >
+                  {t("Барлығын көрсету")} ({filteredMenu.length})
+                </button>
+              </div>
+            )}
           </div>
         )}
 
@@ -662,7 +1326,7 @@ export function AdminPanel() {
           <div className="space-y-6">
             <form
               onSubmit={createPromo}
-              className="bg-white border border-stone-200 rounded-xl p-5 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3"
+              className="bg-white border border-stone-200 rounded-2xl p-5 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3"
             >
               <input
                 required
@@ -703,7 +1367,7 @@ export function AdminPanel() {
                 {t("Қосу")}
               </button>
             </form>
-            <div className="bg-white border border-stone-200 rounded-xl divide-y divide-stone-100">
+            <div className="bg-white border border-stone-200 rounded-2xl divide-y divide-stone-100">
               {promos.length === 0 && (
                 <p className="p-5 text-sm text-stone-500">{t("Промокод жоқ.")}</p>
               )}
@@ -749,7 +1413,7 @@ export function AdminPanel() {
 
         {/* ---------------- Reviews ---------------- */}
         {tab === "reviews" && (
-          <div className="bg-white border border-stone-200 rounded-xl divide-y divide-stone-100">
+          <div className="bg-white border border-stone-200 rounded-2xl divide-y divide-stone-100">
             {reviews.length === 0 && (
               <p className="p-5 text-sm text-stone-500">{t("Әзірге пікір жоқ.")}</p>
             )}
@@ -779,45 +1443,81 @@ export function AdminPanel() {
         {/* ---------------- Stats ---------------- */}
         {tab === "stats" && stats && (
           <div className="space-y-6">
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+            <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
               {[
                 { label: t("Тапсырыс саны"), value: String(stats.totalOrders) },
                 { label: t("Түсім"), value: formatMoney(stats.revenue) },
                 { label: t("Орташа чек"), value: formatMoney(stats.avgCheck) },
+                {
+                  label: t("Аяқталғандар"),
+                  value: `${completionRate}% (${deliveredCount}/${stats.totalOrders})`,
+                },
               ].map((c) => (
-                <div key={c.label} className="bg-white border border-stone-200 rounded-xl p-5">
+                <div key={c.label} className="bg-white border border-stone-200 rounded-2xl p-5">
                   <p className="text-xs text-stone-500">{c.label}</p>
-                  <p className="mt-1 font-display text-2xl font-semibold">{c.value}</p>
+                  <p className="mt-1 font-display text-xl sm:text-2xl font-bold">{c.value}</p>
                 </div>
               ))}
             </div>
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-              <div className="bg-white border border-stone-200 rounded-xl p-5">
+              <div className="bg-white border border-stone-200 rounded-2xl p-5">
                 <h2 className="text-sm font-semibold mb-3">{t("Ең көп сатылатын өнімдер")}</h2>
                 {stats.topDishes.length === 0 && (
                   <p className="text-sm text-stone-500">{t("Деректер жоқ.")}</p>
                 )}
-                <ul className="space-y-2">
-                  {stats.topDishes.map((d) => (
-                    <li key={d.dishId} className="flex justify-between gap-3 text-sm">
-                      <span className="truncate">{t(d.name)}</span>
-                      <span className="font-mono text-stone-600 shrink-0">
-                        ×{d.quantity} · {formatMoney(d.revenue)}
-                      </span>
-                    </li>
-                  ))}
+                <ul className="space-y-3">
+                  {stats.topDishes.map((d, idx) => {
+                    const topRev = Math.max(
+                      ...stats.topDishes.map((x) => x.revenue),
+                      1
+                    );
+                    return (
+                      <li key={d.dishId} className="text-sm space-y-1">
+                        <div className="flex justify-between gap-3">
+                          <span className="truncate">
+                            <span className="font-mono text-xs text-stone-400 mr-1.5">
+                              {idx + 1}.
+                            </span>
+                            {t(d.name)}
+                          </span>
+                          <span className="font-mono text-stone-600 shrink-0">
+                            ×{d.quantity} · {formatMoney(d.revenue)}
+                          </span>
+                        </div>
+                        <div className="h-1.5 bg-stone-100 rounded">
+                          <div
+                            className="h-full bg-[#6B1D2F] rounded"
+                            style={{ width: `${(d.revenue / topRev) * 100}%` }}
+                          />
+                        </div>
+                      </li>
+                    );
+                  })}
                 </ul>
               </div>
-              <div className="bg-white border border-stone-200 rounded-xl p-5">
+              <div className="bg-white border border-stone-200 rounded-2xl p-5">
                 <h2 className="text-sm font-semibold mb-3">{t("Бөлімдер бойынша түсім")}</h2>
-                <ul className="space-y-2">
+                <ul className="space-y-2.5">
                   {Object.entries(stats.byVenue).map(([venue, sum]) => {
+                    const totalVenueRev = Object.values(stats.byVenue).reduce(
+                      (a, b) => a + b,
+                      0
+                    );
                     const max = Math.max(...Object.values(stats.byVenue), 1);
+                    const pct =
+                      totalVenueRev > 0
+                        ? Math.round((sum / totalVenueRev) * 100)
+                        : 0;
                     return (
                       <li key={venue} className="text-sm">
-                        <div className="flex justify-between">
+                        <div className="flex justify-between gap-2">
                           <span>{venue}</span>
-                          <span className="font-mono text-stone-600">{formatMoney(sum)}</span>
+                          <span className="font-mono text-stone-600">
+                            {formatMoney(sum)}{" "}
+                            <span className="text-xs text-stone-400">
+                              ({pct}%)
+                            </span>
+                          </span>
                         </div>
                         <div className="mt-1 h-1.5 bg-stone-100 rounded">
                           <div
@@ -847,7 +1547,7 @@ export function AdminPanel() {
         {tab === "notifications" && (
           <div className="space-y-6">
             <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-              <div className="bg-white border border-stone-200 rounded-xl p-5">
+              <div className="bg-white border border-stone-200 rounded-2xl p-5">
                 <p className="text-xs text-stone-500 flex items-center gap-1.5">
                   <Send className="w-3.5 h-3.5 text-[#6B1D2F]" />
                   <span>{t("Telegram режимі")}</span>
@@ -860,7 +1560,7 @@ export function AdminPanel() {
                 <p className="text-xs text-stone-500 mt-1">
                   {tgStatus?.botUsername
                     ? `@${tgStatus.botUsername}`
-                    : t("Бот токені көрсетілмеген — лог SQLite-та сақталады")}
+                    : t("Демо-журнал режимі белсенді — хабарламалар осында тіркеледі")}
                 </p>
                 {tgStatus?.hasStaffChat && (
                   <p className="text-xs text-emerald-700 mt-1 font-medium">
@@ -869,7 +1569,7 @@ export function AdminPanel() {
                 )}
               </div>
 
-              <div className="bg-white border border-stone-200 rounded-xl p-5">
+              <div className="bg-white border border-stone-200 rounded-2xl p-5">
                 <p className="text-xs text-stone-500 flex items-center gap-1.5">
                   <Bell className="w-3.5 h-3.5 text-[#6B1D2F]" />
                   <span>{t("Push жазылушылар")}</span>
@@ -882,7 +1582,7 @@ export function AdminPanel() {
                 </p>
               </div>
 
-              <div className="bg-white border border-stone-200 rounded-xl p-5 flex flex-col justify-between">
+              <div className="bg-white border border-stone-200 rounded-2xl p-5 flex flex-col justify-between">
                 <div>
                   <p className="text-xs text-stone-500">{t("Сынақ хабарламасы")}</p>
                   <p className="text-xs text-stone-600 mt-1">
@@ -903,7 +1603,7 @@ export function AdminPanel() {
               </div>
             </div>
 
-            <div className="bg-white border border-stone-200 rounded-xl p-5">
+            <div className="bg-white border border-stone-200 rounded-2xl p-5">
               <h2 className="text-sm font-semibold mb-4">
                 {t("Telegram хабарламалар журналы")}
               </h2>
@@ -999,14 +1699,36 @@ function MenuRow({
     stock !== String(item.stockCount ?? 0) ||
     daily !== String(item.dailyDiscountPercent ?? 0);
   const available = item.available !== false;
+  const outOfStock =
+    !available ||
+    (!item.isMadeToOrder &&
+      typeof item.stockCount === "number" &&
+      item.stockCount <= 0);
 
   return (
     <tr className="border-b border-stone-100 last:border-0 align-middle">
       <td className="p-3">
-        <p className="font-semibold">{t(item.name)}</p>
-        <p className="text-xs text-stone-500">
-          {item.venue} · {t(item.category)}
-        </p>
+        <div className="flex items-center gap-3">
+          <SafeImage
+            src={item.image}
+            alt={t(item.name)}
+            fallbackTitle={t(item.name)}
+            className="w-10 h-10 rounded-lg object-cover shrink-0"
+          />
+          <div className="min-w-0">
+            <div className="flex flex-wrap items-center gap-1.5">
+              <p className="font-semibold">{t(item.name)}</p>
+              {outOfStock && (
+                <span className="px-1.5 py-0.5 rounded bg-red-100 text-red-800 text-[10px] font-semibold">
+                  {t("Стоп-лист")}
+                </span>
+              )}
+            </div>
+            <p className="text-xs text-stone-500">
+              {item.venue} · {t(item.category)}
+            </p>
+          </div>
+        </div>
       </td>
       <td className="p-3">
         <input

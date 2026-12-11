@@ -1,28 +1,35 @@
-import { t } from "../i18n";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import {
+  Armchair,
   Bell,
   BellRing,
   Check,
   Clock,
+  Coins,
   Flame,
   Heart,
+  Minus,
   Plus,
   Search,
+  ShieldAlert,
+  SlidersHorizontal,
   Sparkles,
+  User,
+  Wand2,
+  X,
 } from "lucide-react";
+import { t } from "../i18n";
 import {
   ALLERGEN_FILTER_RULES,
   CATEGORIES,
   STUDENT_COMBOS,
-  VENUES,
   VENUE_CANTEEN_IMAGE,
-  VENUE_MICROWAVE_IMAGE,
   VENUE_URBO_IMAGE,
   VENUE_URBO_MENU_IMAGE,
   VENUE_WEDRINK_IMAGE,
   VENUE_YOGOOD_IMAGE,
   VENUE_YOGOOD_MENU_IMAGE,
+  getDefaultMenuOption,
   getEffectiveDishPrice,
 } from "../data/menu";
 import type {
@@ -33,22 +40,79 @@ import type {
   StudentCombo,
   VenueName,
 } from "../data/menu";
-import { SafeImage } from "./SafeImage";
+import { getCartEntryKey } from "./CartDrawer";
+import type { CartEntry } from "./CartDrawer";
 import { Stars } from "./DishReviews";
+import { OpenBadge } from "./OpeningHours";
+import { SafeImage } from "./SafeImage";
 
 interface MenuSectionProps {
   items: MenuItem[];
+  cart: CartEntry[];
   freshAlerts: FreshBatchAlert[];
   notificationsEnabled: boolean;
   onToggleNotifications: () => void;
   favorites: string[];
   onToggleFavorite: (dishId: string) => void;
   onAddToCart: (item: MenuItem) => void;
+  onUpdateCartQuantity: (entryKey: string, delta: number) => void;
   onAddCombo: (combo: StudentCombo) => void;
   onSelectDish: (item: MenuItem) => void;
+  freeSeatsCount: number;
+  onOpenSeats: () => void;
+  onOpenPlanner: () => void;
   selectedVenue?: "Барлығы" | VenueName;
   onVenueChange?: (venue: "Барлығы" | VenueName) => void;
+  profileAllergens?: AllergenKey[];
+  autoApplyProfileAllergens?: boolean;
+  studentName?: string;
+  loyaltyPoints?: number;
+  onOpenProfile?: () => void;
 }
+
+const PAGE_SIZE = 24;
+
+interface VenueCardMeta {
+  id: VenueName;
+  title: string;
+  subtitle: string;
+  floor: string;
+  image: string;
+  boardKey?: "urbo" | "yogood";
+}
+
+const VENUE_CARDS: ReadonlyArray<VenueCardMeta> = [
+  {
+    id: "CANTEEN",
+    title: "CANTEEN",
+    subtitle: "Самса, круассан & сэндвич",
+    floor: "2-қабат",
+    image: VENUE_CANTEEN_IMAGE,
+  },
+  {
+    id: "URBO coffee",
+    title: "URBO coffee",
+    subtitle: "Кофе, айс латте & смузи",
+    floor: "2-қабат",
+    image: VENUE_URBO_IMAGE,
+    boardKey: "urbo",
+  },
+  {
+    id: "YoGood",
+    title: "YoGood",
+    subtitle: "Табиғи йогурт & балмұздақ",
+    floor: "2-қабат",
+    image: VENUE_YOGOOD_IMAGE,
+    boardKey: "yogood",
+  },
+  {
+    id: "WeDrink",
+    title: "WeDrink",
+    subtitle: "Бабл-ти, жеміс шай & сандэ",
+    floor: "3-қабат",
+    image: VENUE_WEDRINK_IMAGE,
+  },
+];
 
 function formatClock(iso?: string): string {
   if (!iso) return "—";
@@ -58,38 +122,52 @@ function formatClock(iso?: string): string {
   });
 }
 
-function formatRemaining(minutes: number): string {
-  if (minutes <= 0) return t("Мерзімі өтті");
-  const hrs = Math.floor(minutes / 60);
-  const mins = minutes % 60;
-  if (hrs > 0) return t("{hrs} сағ {mins} мин", { hrs, mins });
-  return t("{mins} мин", { mins });
+function getOptionSummary(item: MenuItem): string {
+  if (!item.options || item.options.length === 0) {
+    return item.weight;
+  }
+  const labels = item.options.map((o) => t(o.label));
+  if (labels.length <= 3) {
+    return labels.join(" / ");
+  }
+  return `${labels[0]} – ${labels[labels.length - 1]}`;
 }
-
-const ALLERGEN_FILTERS = ALLERGEN_FILTER_RULES;
 
 export function MenuSection({
   items,
+  cart,
   freshAlerts,
   notificationsEnabled,
   onToggleNotifications,
   favorites,
   onToggleFavorite,
   onAddToCart,
+  onUpdateCartQuantity,
   onAddCombo,
   onSelectDish,
+  freeSeatsCount,
+  onOpenSeats,
+  onOpenPlanner,
   selectedVenue,
   onVenueChange,
+  profileAllergens,
+  autoApplyProfileAllergens = true,
+  studentName,
+  loyaltyPoints,
+  onOpenProfile,
 }: MenuSectionProps) {
   const [localVenue, setLocalVenue] = useState<"Барлығы" | VenueName>(
     "Барлығы"
   );
   const activeVenue = selectedVenue ?? localVenue;
   const setActiveVenue = onVenueChange ?? setLocalVenue;
+
   const [activeCategory, setActiveCategory] = useState<
     "Барлығы" | DishCategory
   >("Барлығы");
   const [query, setQuery] = useState("");
+  const [showFilters, setShowFilters] = useState(false);
+  const [visibleCount, setVisibleCount] = useState(PAGE_SIZE);
   const [justAddedId, setJustAddedId] = useState<string | null>(null);
   const [justAddedComboId, setJustAddedComboId] = useState<string | null>(null);
   const [nowMs, setNowMs] = useState(() => Date.now());
@@ -100,15 +178,54 @@ export function MenuSection({
   const [onlyMicrowave, setOnlyMicrowave] = useState(false);
   const [onlyDiscount, setOnlyDiscount] = useState(false);
   const [onlyFavs, setOnlyFavs] = useState(false);
-  const [excludedAllergens, setExcludedAllergens] = useState<AllergenKey[]>([]);
+  const [excludedAllergens, setExcludedAllergens] = useState<AllergenKey[]>(
+    () => (autoApplyProfileAllergens ? [...(profileAllergens ?? [])] : [])
+  );
   const [showBoardPhoto, setShowBoardPhoto] = useState<
     null | "urbo" | "yogood"
   >(null);
+  const [dismissedAlertId, setDismissedAlertId] = useState<string | null>(null);
+
+  const profileAllergenKey = autoApplyProfileAllergens
+    ? [...(profileAllergens ?? [])].sort().join(",")
+    : "";
+
+  useEffect(() => {
+    if (!autoApplyProfileAllergens) return;
+    setExcludedAllergens(
+      profileAllergenKey
+        ? (profileAllergenKey.split(",") as AllergenKey[])
+        : []
+    );
+  }, [autoApplyProfileAllergens, profileAllergenKey]);
 
   useEffect(() => {
     const timer = setInterval(() => setNowMs(Date.now()), 15000);
     return () => clearInterval(timer);
   }, []);
+
+  useEffect(() => {
+    setVisibleCount(PAGE_SIZE);
+  }, [
+    activeVenue,
+    activeCategory,
+    query,
+    sortBy,
+    maxPrice,
+    onlyMicrowave,
+    onlyDiscount,
+    onlyFavs,
+    excludedAllergens,
+  ]);
+
+  useEffect(() => {
+    if (!showBoardPhoto) return;
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setShowBoardPhoto(null);
+    };
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [showBoardPhoto]);
 
   function handleVenueSelect(venue: "Барлығы" | VenueName) {
     setActiveVenue(venue);
@@ -121,89 +238,158 @@ export function MenuSection({
     }
   }
 
-  const visibleCategories: ReadonlyArray<"Барлығы" | DishCategory> =
-    activeVenue === "Барлығы"
-      ? CATEGORIES
-      : CATEGORIES.filter(
-          (c) =>
-            c === "Барлығы" ||
-            items.some((i) => i.venue === activeVenue && i.category === c)
-        );
+  const venueCounts = useMemo(() => {
+    const counts: Record<VenueName, number> = {
+      CANTEEN: 0,
+      "URBO coffee": 0,
+      YoGood: 0,
+      WeDrink: 0,
+    };
+    for (const item of items) {
+      counts[item.venue] = (counts[item.venue] || 0) + 1;
+    }
+    return counts;
+  }, [items]);
 
-  const dailySpecials = items.filter(
-    (i) =>
-      (i.dailyDiscountPercent ?? 0) > 0 &&
-      i.available !== false &&
-      (i.isMadeToOrder || typeof i.stockCount !== "number" || i.stockCount > 0)
+  const visibleCategories: ReadonlyArray<"Барлығы" | DishCategory> = useMemo(
+    () =>
+      activeVenue === "Барлығы"
+        ? CATEGORIES
+        : CATEGORIES.filter(
+            (c) =>
+              c === "Барлығы" ||
+              items.some((i) => i.venue === activeVenue && i.category === c)
+          ),
+    [activeVenue, items]
   );
 
-  const priceCeiling = Math.max(...items.map((i) => i.price), 1000);
   const effectiveCategory =
     activeVenue === "Барлығы" ||
     activeCategory === "Барлығы" ||
     visibleCategories.includes(activeCategory)
       ? activeCategory
       : "Барлығы";
-  const filtered = items
-    .filter((item) => {
-      const matchesVenue =
-        activeVenue === "Барлығы" || item.venue === activeVenue;
-      const matchesCategory =
-        effectiveCategory === "Барлығы" || item.category === effectiveCategory;
-      const q = query.trim().toLowerCase();
-      // Search both the original (Kazakh) and the translated text
-      const haystack = [
-        item.name,
-        t(item.name),
-        item.venue,
-        item.description,
-        t(item.description),
-        ...item.ingredients,
-        ...item.ingredients.map((i) => t(i)),
-      ]
-        .join(" ")
-        .toLowerCase();
-      const matchesSearch = !q || haystack.includes(q);
-      const pricing = getEffectiveDishPrice(item, nowMs);
-      const matchesPrice = maxPrice === null || pricing.price <= maxPrice;
-      const matchesMicrowave = !onlyMicrowave || Boolean(item.canMicrowave);
-      const matchesDiscount = !onlyDiscount || pricing.isDiscounted;
-      const matchesFav = !onlyFavs || favorites.includes(item.id);
-      const matchesAllergens = excludedAllergens.every((key) => {
-        const rule = ALLERGEN_FILTERS.find((f) => f.key === key);
-        return !rule || !item.allergens.some((a) => rule.pattern.test(a));
+
+  const categoryCounts = useMemo(() => {
+    const map = new Map<string, number>();
+    const scoped =
+      activeVenue === "Барлығы"
+        ? items
+        : items.filter((i) => i.venue === activeVenue);
+    map.set("Барлығы", scoped.length);
+    for (const item of scoped) {
+      map.set(item.category, (map.get(item.category) ?? 0) + 1);
+    }
+    return map;
+  }, [items, activeVenue]);
+
+  const dailySpecials = useMemo(
+    () =>
+      items.filter(
+        (i) =>
+          (i.dailyDiscountPercent ?? 0) > 0 &&
+          i.available !== false &&
+          (i.isMadeToOrder ||
+            typeof i.stockCount !== "number" ||
+            i.stockCount > 0)
+      ),
+    [items]
+  );
+
+  const priceCeiling = useMemo(
+    () => Math.max(...items.map((i) => i.price), 1000),
+    [items]
+  );
+
+  const filtered = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    return items
+      .filter((item) => {
+        const matchesVenue =
+          activeVenue === "Барлығы" || item.venue === activeVenue;
+        const matchesCategory =
+          effectiveCategory === "Барлығы" ||
+          item.category === effectiveCategory;
+        const haystack = !q
+          ? ""
+          : [
+              item.name,
+              t(item.name),
+              item.venue,
+              item.description,
+              t(item.description),
+              ...item.ingredients,
+              ...item.ingredients.map((i) => t(i)),
+            ]
+              .join(" ")
+              .toLowerCase();
+        const matchesSearch = !q || haystack.includes(q);
+        const pricing = getEffectiveDishPrice(item, nowMs);
+        const matchesPrice = maxPrice === null || pricing.price <= maxPrice;
+        const matchesMicrowave = !onlyMicrowave || Boolean(item.canMicrowave);
+        const matchesDiscount = !onlyDiscount || pricing.isDiscounted;
+        const matchesFav = !onlyFavs || favorites.includes(item.id);
+        const matchesAllergens = excludedAllergens.every((key) => {
+          const rule = ALLERGEN_FILTER_RULES.find((f) => f.key === key);
+          return !rule || !item.allergens.some((a) => rule.pattern.test(a));
+        });
+        return (
+          matchesVenue &&
+          matchesCategory &&
+          matchesSearch &&
+          matchesPrice &&
+          matchesMicrowave &&
+          matchesDiscount &&
+          matchesFav &&
+          matchesAllergens
+        );
+      })
+      .sort((a, b) => {
+        if (sortBy === "price_asc") {
+          return (
+            getEffectiveDishPrice(a, nowMs).price -
+            getEffectiveDishPrice(b, nowMs).price
+          );
+        }
+        if (sortBy === "price_desc") {
+          return (
+            getEffectiveDishPrice(b, nowMs).price -
+            getEffectiveDishPrice(a, nowMs).price
+          );
+        }
+        if (sortBy === "kcal_asc") {
+          return a.nutrition.calories - b.nutrition.calories;
+        }
+        return 0;
       });
-      return (
-        matchesVenue &&
-        matchesCategory &&
-        matchesSearch &&
-        matchesPrice &&
-        matchesMicrowave &&
-        matchesDiscount &&
-        matchesFav &&
-        matchesAllergens
-      );
-    })
-    .sort((a, b) => {
-      if (sortBy === "price_asc")
-        return getEffectiveDishPrice(a, nowMs).price - getEffectiveDishPrice(b, nowMs).price;
-      if (sortBy === "price_desc")
-        return getEffectiveDishPrice(b, nowMs).price - getEffectiveDishPrice(a, nowMs).price;
-      if (sortBy === "kcal_asc")
-        return a.nutrition.calories - b.nutrition.calories;
-      return 0;
-    });
+  }, [
+    items,
+    activeVenue,
+    effectiveCategory,
+    query,
+    nowMs,
+    maxPrice,
+    onlyMicrowave,
+    onlyDiscount,
+    onlyFavs,
+    excludedAllergens,
+    favorites,
+    sortBy,
+  ]);
+
+  const activeExtraFiltersCount =
+    (sortBy !== "default" ? 1 : 0) +
+    (maxPrice !== null ? 1 : 0) +
+    (onlyMicrowave ? 1 : 0) +
+    (onlyDiscount ? 1 : 0) +
+    (onlyFavs ? 1 : 0) +
+    excludedAllergens.length;
 
   const filtersActive =
     activeVenue !== "Барлығы" ||
-    activeCategory !== "Барлығы" ||
+    effectiveCategory !== "Барлығы" ||
     query.trim() !== "" ||
-    maxPrice !== null ||
-    onlyMicrowave ||
-    onlyDiscount ||
-    onlyFavs ||
-    excludedAllergens.length > 0 ||
-    sortBy !== "default";
+    activeExtraFiltersCount > 0;
 
   function toggleAllergen(key: AllergenKey) {
     setExcludedAllergens((prev) =>
@@ -229,7 +415,7 @@ export function MenuSection({
     setJustAddedId(item.id);
     setTimeout(() => {
       setJustAddedId((curr) => (curr === item.id ? null : curr));
-    }, 1200);
+    }, 900);
   }
 
   function handleQuickAddCombo(combo: StudentCombo) {
@@ -240,242 +426,952 @@ export function MenuSection({
     }, 1200);
   }
 
+  const latestAlert = freshAlerts[0];
+  const displayedItems = filtered.slice(0, visibleCount);
+  const remainingCount = Math.max(0, filtered.length - displayedItems.length);
+
   return (
-    <section
-      id="menu"
-      className="py-16 sm:py-20 border-t border-stone-200 bg-[#F7F5F4]"
-    >
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-6 mb-8">
-          <div className="max-w-2xl">
-            <p className="text-xs font-semibold tracking-wide text-[#6B1D2F] mb-2">
-              {t("CANTEEN · URBO coffee · YoGood · WeDrink")}
-            </p>
-            <h2 className="font-display text-2xl sm:text-3xl lg:text-4xl font-semibold text-[#181416] tracking-tight text-balance">
-              {t("Тиімді бағадағы пісірмелер, кофе және балмұздақ мәзірі")}
-            </h2>
-            <p className="mt-2.5 text-sm sm:text-base text-stone-600 leading-relaxed">
-              {t("Бұл қабатта ыстық асхана тағамдары жоқ — барлық өнімдер студенттерге тиімді бағада, дайындалған уақыты мен жарамдылық мерзімі (срогы) көрсетіліп ұсынылады.")}
-            </p>
-          </div>
-
-          {/* Search input */}
-          <div className="relative w-full lg:w-72 shrink-0">
-            <Search
-              className="w-4 h-4 text-stone-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none"
-              strokeWidth={1.75}
-            />
-            <input
-              type="search"
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-              placeholder={t("Өнім, кофе немесе құрам...")}
-              aria-label={t("Мәзірден іздеу")}
-              className="w-full pl-10 pr-4 py-2.5 text-sm bg-white border border-stone-200 rounded-lg text-[#181416] placeholder:text-stone-400 focus:outline-none focus:border-[#6B1D2F]"
-            />
-          </div>
-        </div>
-
-        {/* Outlets + Microwave Showcase */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4 mb-8">
-          <button
-            type="button"
-            onClick={() =>
-              handleVenueSelect(
-                activeVenue === "CANTEEN" ? "Барлығы" : "CANTEEN"
-              )
-            }
-            className={`text-left bg-white rounded-xl border overflow-hidden transition-all cursor-pointer ${
-              activeVenue === "CANTEEN"
-                ? "border-[#6B1D2F] ring-1 ring-[#6B1D2F]"
-                : "border-stone-200 hover:border-stone-300"
-            }`}
-          >
-            <div className="aspect-[16/10] bg-stone-200 overflow-hidden">
-              <SafeImage
-                src={VENUE_CANTEEN_IMAGE}
-                alt={t("CANTEEN буфеті")}
-                fallbackTitle="CANTEEN"
-                className="w-full h-full object-cover"
-              />
-            </div>
-            <div className="p-3.5">
-              <p className="text-xs font-semibold text-[#6B1D2F]">CANTEEN</p>
-              <p className="text-sm font-semibold text-[#181416] mt-0.5">
-                {t("Пісірмелер & Сэндвичтер")}
-              </p>
-              <p className="text-xs text-stone-500 mt-1">
-                {t("450–650 ₸ · Срогы бақыланады")}
-              </p>
-            </div>
-          </button>
-
-          <div
-            className={`bg-white rounded-xl border overflow-hidden transition-all flex flex-col justify-between ${
-              activeVenue === "URBO coffee"
-                ? "border-[#6B1D2F] ring-1 ring-[#6B1D2F]"
-                : "border-stone-200"
-            }`}
-          >
-            <button
-              type="button"
-              onClick={() =>
-                handleVenueSelect(
-                  activeVenue === "URBO coffee" ? "Барлығы" : "URBO coffee"
-                )
-              }
-              className="text-left cursor-pointer"
-            >
-              <div className="aspect-[16/10] bg-stone-200 overflow-hidden">
-                <SafeImage
-                  src={VENUE_URBO_IMAGE}
-                  alt="URBO coffee"
-                  fallbackTitle="URBO coffee"
-                  className="w-full h-full object-cover"
-                />
-              </div>
-              <div className="p-3.5 pb-1.5">
-                <p className="text-xs font-semibold text-[#6B1D2F]">
-                  URBO coffee
-                </p>
-                <p className="text-sm font-semibold text-[#181416] mt-0.5">
-                  {t("Кофе, Айс Латте & Шай")}
-                </p>
-                <p className="text-xs text-stone-500 mt-1">
-                  {t("790–2 490 ₸ · 29 позиция")}
-                </p>
-              </div>
-            </button>
-            <div className="px-3.5 pb-3">
-              <button
-                type="button"
-                onClick={() =>
-                  setShowBoardPhoto(showBoardPhoto === "urbo" ? null : "urbo")
-                }
-                className="text-xs font-semibold text-[#6B1D2F] hover:underline underline-offset-4 cursor-pointer"
-              >
-                {showBoardPhoto === "urbo"
-                  ? t("Толық мәзір фотосын жабу")
-                  : t("URBO толық баға мәзірін көру")}
-              </button>
-            </div>
-          </div>
-
-          <div
-            className={`bg-white rounded-xl border overflow-hidden transition-all flex flex-col justify-between ${
-              activeVenue === "YoGood"
-                ? "border-[#6B1D2F] ring-1 ring-[#6B1D2F]"
-                : "border-stone-200"
-            }`}
-          >
-            <button
-              type="button"
-              onClick={() =>
-                handleVenueSelect(
-                  activeVenue === "YoGood" ? "Барлығы" : "YoGood"
-                )
-              }
-              className="text-left cursor-pointer"
-            >
-              <div className="aspect-[16/10] bg-stone-200 overflow-hidden">
-                <SafeImage
-                  src={VENUE_YOGOOD_IMAGE}
-                  alt={t("YoGood балмұздақ бөлімі")}
-                  fallbackTitle="YoGood"
-                  className="w-full h-full object-cover"
-                />
-              </div>
-              <div className="p-3.5 pb-1.5">
-                <p className="text-xs font-semibold text-[#6B1D2F]">YoGood</p>
-                <p className="text-sm font-semibold text-[#181416] mt-0.5">
-                  {t("Балмұздақ & Табиғи йогурт")}
-                </p>
-                <p className="text-xs text-stone-500 mt-1">
-                  {t("250–1 290 ₸ · 40 позиция")}
-                </p>
-              </div>
-            </button>
-            <div className="px-3.5 pb-3">
-              <button
-                type="button"
-                onClick={() =>
-                  setShowBoardPhoto(
-                    showBoardPhoto === "yogood" ? null : "yogood"
-                  )
-                }
-                className="text-xs font-semibold text-[#6B1D2F] hover:underline underline-offset-4 cursor-pointer"
-              >
-                {showBoardPhoto === "yogood"
-                  ? t("Тақта фотосын жабу")
-                  : t("YoGood тақта мәзірін көру")}
-              </button>
-            </div>
-          </div>
-
-          <button
-            type="button"
-            onClick={() =>
-              handleVenueSelect(
-                activeVenue === "WeDrink" ? "Барлығы" : "WeDrink"
-              )
-            }
-            className={`text-left bg-white rounded-xl border overflow-hidden transition-all cursor-pointer flex flex-col justify-between ${
-              activeVenue === "WeDrink"
-                ? "border-[#6B1D2F] ring-1 ring-[#6B1D2F]"
-                : "border-stone-200 hover:border-stone-300"
-            }`}
-          >
+    <section id="menu" className="bg-[#F7F5F4] animate-fade-in">
+      {/* Compact Storefront Header */}
+      <div className="bg-white border-b border-stone-200/80">
+        <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 py-5 sm:py-6 space-y-4">
+          <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
             <div>
-              <div className="aspect-[16/10] bg-stone-200 overflow-hidden">
-                <SafeImage
-                  src={VENUE_WEDRINK_IMAGE}
-                  alt="WeDrink"
-                  fallbackTitle="WeDrink"
-                  className="w-full h-full object-cover"
+              <div className="flex flex-wrap items-center gap-2 mb-1.5">
+                <OpenBadge />
+                <button
+                  type="button"
+                  onClick={onOpenSeats}
+                  className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-emerald-50 text-emerald-800 border border-emerald-200 hover:bg-emerald-100 transition-colors cursor-pointer"
+                >
+                  <Armchair className="w-3.5 h-3.5" />
+                  <span className="tabular-nums">
+                    {t("{freeSeatsCount} бос үстел", { freeSeatsCount })}
+                  </span>
+                </button>
+                <button
+                  type="button"
+                  onClick={onOpenPlanner}
+                  className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-[#6B1D2F]/8 text-[#6B1D2F] hover:bg-[#6B1D2F]/15 transition-colors cursor-pointer"
+                >
+                  <Wand2 className="w-3.5 h-3.5" />
+                  <span>{t("Ақылды таңдау")}</span>
+                </button>
+                {favorites.length > 0 && (
+                  <button
+                    type="button"
+                    aria-pressed={onlyFavs}
+                    onClick={() => setOnlyFavs((v) => !v)}
+                    className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold border transition-colors cursor-pointer ${
+                      onlyFavs
+                        ? "bg-[#6B1D2F] text-white border-[#6B1D2F]"
+                        : "bg-white text-[#181416] border-stone-200 hover:border-[#6B1D2F]/40"
+                    }`}
+                  >
+                    <Heart
+                      className={`w-3.5 h-3.5 ${
+                        onlyFavs
+                          ? "fill-white text-white"
+                          : "text-[#6B1D2F] fill-[#6B1D2F]"
+                      }`}
+                    />
+                    <span className="tabular-nums">
+                      {t("Таңдаулылар ({n})", { n: favorites.length })}
+                    </span>
+                  </button>
+                )}
+                {onOpenProfile &&
+                  (studentName?.trim() || (loyaltyPoints ?? 0) > 0) && (
+                    <button
+                      type="button"
+                      onClick={onOpenProfile}
+                      className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-amber-50 text-amber-900 border border-amber-200 hover:bg-amber-100 transition-colors cursor-pointer"
+                    >
+                      {(loyaltyPoints ?? 0) > 0 ? (
+                        <>
+                          <Coins className="w-3.5 h-3.5 text-amber-600" />
+                          <span className="font-mono tabular-nums">
+                            {loyaltyPoints} {t("балл")}
+                          </span>
+                        </>
+                      ) : (
+                        <>
+                          <User className="w-3.5 h-3.5 text-[#6B1D2F]" />
+                          <span className="truncate max-w-[120px]">
+                            {studentName?.trim().split(/\s+/)[0]}
+                          </span>
+                        </>
+                      )}
+                    </button>
+                  )}
+              </div>
+              <h1 className="font-display text-2xl sm:text-3xl font-bold text-[#181416] tracking-tight">
+                {t("Yessenov Buffet · Мәзір")}
+              </h1>
+              <p className="mt-1 text-xs sm:text-sm text-stone-600">
+                {t("CANTEEN, URBO coffee, YoGood (2-қабат) және WeDrink (3-қабат) — 123 өнім")}
+              </p>
+            </div>
+
+            {/* Search + Filters Drawer Toggle + Fresh-Bake Bell */}
+            <div className="flex items-center gap-2 w-full lg:w-auto">
+              <div className="relative flex-1 lg:w-72">
+                <Search
+                  className="w-4 h-4 text-stone-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none"
+                  strokeWidth={1.8}
+                />
+                <input
+                  type="search"
+                  value={query}
+                  onChange={(e) => setQuery(e.target.value)}
+                  placeholder={t("Өнім, кофе немесе құрам...")}
+                  aria-label={t("Мәзірден іздеу")}
+                  className="w-full pl-10 pr-4 py-2.5 text-sm bg-[#F7F5F4] border border-stone-200 rounded-xl text-[#181416] placeholder:text-stone-400 focus:outline-none focus:bg-white focus:border-[#6B1D2F] transition-colors"
                 />
               </div>
-              <div className="p-3.5 pb-2">
-                <p className="text-xs font-semibold text-[#6B1D2F]">WeDrink</p>
-                <p className="text-sm font-semibold text-[#181416] mt-0.5">
-                  {t("Бабл-ти, жеміс шайлары & сандэ")}
+
+              <button
+                type="button"
+                aria-expanded={showFilters}
+                onClick={() => setShowFilters((v) => !v)}
+                className={`inline-flex items-center gap-1.5 px-3.5 py-2.5 text-xs sm:text-sm font-semibold rounded-xl border transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                  showFilters || activeExtraFiltersCount > 0
+                    ? "bg-[#181416] text-white border-[#181416]"
+                    : "bg-white text-[#181416] border-stone-200 hover:border-stone-300"
+                }`}
+              >
+                <SlidersHorizontal className="w-4 h-4" />
+                <span className="hidden sm:inline">{t("Сүзгілер")}</span>
+                {activeExtraFiltersCount > 0 && (
+                  <span className="px-1.5 py-0.5 rounded-full text-[11px] font-mono bg-[#6B1D2F] text-white">
+                    {activeExtraFiltersCount}
+                  </span>
+                )}
+              </button>
+
+              <button
+                type="button"
+                onClick={onToggleNotifications}
+                aria-pressed={notificationsEnabled}
+                aria-label={
+                  notificationsEnabled
+                    ? t("Жаңа піскенде хабарлау қосулы")
+                    : t("Жаңа піскенде хабарландыруды қосу")
+                }
+                title={
+                  notificationsEnabled
+                    ? t("Жаңа піскенде хабарлау қосулы")
+                    : t("Жаңа піскенде хабарландыруды қосу")
+                }
+                className={`p-2.5 rounded-xl border transition-colors shrink-0 cursor-pointer ${
+                  notificationsEnabled
+                    ? "bg-[#6B1D2F] text-white border-[#6B1D2F]"
+                    : "bg-white text-stone-700 border-stone-200 hover:border-stone-300"
+                }`}
+              >
+                {notificationsEnabled ? (
+                  <BellRing className="w-4 h-4" />
+                ) : (
+                  <Bell className="w-4 h-4 text-[#6B1D2F]" />
+                )}
+              </button>
+            </div>
+          </div>
+
+          {/* Sleek Single-Line Live Fresh-Bake Strip */}
+          {latestAlert && dismissedAlertId !== latestAlert.id && (
+            <div className="flex items-center justify-between gap-3 bg-[#6B1D2F]/[0.05] border border-[#6B1D2F]/15 rounded-xl px-3.5 py-2 text-xs">
+              <div className="flex items-center gap-2 min-w-0">
+                <Sparkles className="w-3.5 h-3.5 text-[#6B1D2F] shrink-0" />
+                <p className="text-[#181416] font-medium truncate">
+                  {t("Жаңа піскен өнім: {name} ({qty} дана) — {venue} сөресінде!", {
+                    name: t(latestAlert.dishName),
+                    qty: latestAlert.quantity,
+                    venue: latestAlert.venue,
+                  })}
                 </p>
+                <span className="hidden sm:inline font-mono tabular-nums text-stone-500 shrink-0">
+                  · {formatClock(latestAlert.announcedAt)}
+                </span>
+              </div>
+              <button
+                type="button"
+                onClick={() => setDismissedAlertId(latestAlert.id)}
+                aria-label={t("Хабарламаны жабу")}
+                className="text-stone-400 hover:text-[#181416] p-0.5 cursor-pointer shrink-0"
+              >
+                <X className="w-3.5 h-3.5" />
+              </button>
+            </div>
+          )}
+
+          {/* Active Allergen Filter Indicator Chip */}
+          {excludedAllergens.length > 0 && (
+            <div className="flex flex-wrap items-center justify-between gap-2 bg-stone-100 border border-stone-200 rounded-xl px-3.5 py-2 text-xs">
+              <div className="flex flex-wrap items-center gap-1.5 min-w-0">
+                <ShieldAlert className="w-3.5 h-3.5 text-[#6B1D2F] shrink-0" />
+                <span className="font-medium text-stone-700">
+                  {t("Аллергенсіз сүзу белсенді:")}
+                </span>
+                <span className="font-semibold text-[#181416]">
+                  {excludedAllergens
+                    .map((key) => {
+                      const rule = ALLERGEN_FILTER_RULES.find(
+                        (r) => r.key === key
+                      );
+                      return rule ? t(rule.label) : key;
+                    })
+                    .join(", ")}
+                </span>
+              </div>
+              <button
+                type="button"
+                onClick={() => setExcludedAllergens([])}
+                aria-label={t("Аллерген сүзгісін өшіру")}
+                className="inline-flex items-center gap-1 text-stone-500 hover:text-[#6B1D2F] font-semibold cursor-pointer shrink-0"
+              >
+                <span>{t("Өшіру")}</span>
+                <X className="w-3.5 h-3.5" />
+              </button>
+            </div>
+          )}
+
+          {/* Collapsible Filter Drawer */}
+          {showFilters && (
+            <div className="bg-[#F7F5F4] border border-stone-200 rounded-2xl p-4 space-y-3.5 text-xs animate-fade-in">
+              <div className="flex flex-wrap items-center gap-x-5 gap-y-3">
+                <label className="inline-flex items-center gap-2 text-stone-700 font-medium">
+                  <span>{t("Сұрыптау")}</span>
+                  <select
+                    value={sortBy}
+                    onChange={(e) => setSortBy(e.target.value as typeof sortBy)}
+                    className="px-2.5 py-1.5 bg-white border border-stone-200 rounded-lg text-xs focus:outline-none focus:border-[#6B1D2F]"
+                  >
+                    <option value="default">{t("Әдепкі")}</option>
+                    <option value="price_asc">{t("Баға: арзаннан қымбатқа")}</option>
+                    <option value="price_desc">{t("Баға: қымбаттан арзанға")}</option>
+                    <option value="kcal_asc">{t("Калория: аздан көпке")}</option>
+                  </select>
+                </label>
+
+                <label className="inline-flex items-center gap-2.5 text-stone-700 font-medium">
+                  <span>
+                    {maxPrice === null
+                      ? t("Бағасы: кез келген")
+                      : t("Бағасы: {price} ₸ дейін", {
+                          price: maxPrice.toLocaleString("ru-RU"),
+                        })}
+                  </span>
+                  <input
+                    type="range"
+                    min={250}
+                    max={priceCeiling}
+                    step={50}
+                    value={maxPrice ?? priceCeiling}
+                    onChange={(e) => {
+                      const v = Number(e.target.value);
+                      setMaxPrice(v >= priceCeiling ? null : v);
+                    }}
+                    aria-label={t("Максималды баға")}
+                    className="accent-[#6B1D2F] w-32 sm:w-40"
+                  />
+                </label>
+
+                <div className="flex flex-wrap items-center gap-2">
+                  {[
+                    {
+                      on: onlyMicrowave,
+                      set: setOnlyMicrowave,
+                      label: t("Микротолқында жылытуға болады"),
+                    },
+                    {
+                      on: onlyDiscount,
+                      set: setOnlyDiscount,
+                      label: t("Жеңілдікпен (−30%)"),
+                    },
+                    {
+                      on: onlyFavs,
+                      set: setOnlyFavs,
+                      label: t("Таңдаулылар"),
+                    },
+                  ].map((chip) => (
+                    <button
+                      key={chip.label}
+                      type="button"
+                      aria-pressed={chip.on}
+                      onClick={() => chip.set(!chip.on)}
+                      className={`px-3 py-1.5 font-semibold rounded-full border transition-colors cursor-pointer ${
+                        chip.on
+                          ? "bg-[#6B1D2F] text-white border-[#6B1D2F]"
+                          : "bg-white text-stone-700 border-stone-200 hover:border-stone-300"
+                      }`}
+                    >
+                      {chip.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <div className="flex flex-wrap items-center justify-between gap-3 pt-2.5 border-t border-stone-200">
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <span className="text-stone-500 font-medium mr-1">
+                    {t("Аллергенсіз:")}
+                  </span>
+                  {ALLERGEN_FILTER_RULES.map((rule) => {
+                    const active = excludedAllergens.includes(rule.key);
+                    return (
+                      <button
+                        key={rule.key}
+                        type="button"
+                        aria-pressed={active}
+                        onClick={() => toggleAllergen(rule.key)}
+                        className={`px-3 py-1 font-semibold rounded-full border transition-colors cursor-pointer ${
+                          active
+                            ? "bg-[#181416] text-white border-[#181416]"
+                            : "bg-white text-stone-700 border-stone-200 hover:border-stone-300"
+                        }`}
+                      >
+                        {t(rule.label)}
+                      </button>
+                    );
+                  })}
+                </div>
+
+                {filtersActive && (
+                  <button
+                    type="button"
+                    onClick={resetFilters}
+                    className="text-[#6B1D2F] font-semibold hover:underline cursor-pointer"
+                  >
+                    {t("Сүзгілерді тазалау")}
+                  </button>
+                )}
               </div>
             </div>
-            <div className="px-3.5 pb-3">
-              <p className="text-xs text-stone-500">
-                {t("400–1 200 ₸ · 45 позиция")}
-              </p>
-            </div>
-          </button>
+          )}
+        </div>
+      </div>
 
-          <div className="bg-white rounded-xl border border-stone-200 overflow-hidden">
-            <div className="aspect-[16/10] bg-stone-200 overflow-hidden">
-              <SafeImage
-                src={VENUE_MICROWAVE_IMAGE}
-                alt={t("Терезе алдындағы микротолқынды пештер және ыстық су бойлері")}
-                fallbackTitle={t("Микротолқын")}
-                className="w-full h-full object-cover"
-              />
+      {/* Main Content Container */}
+      <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 pt-6 pb-8">
+        {/* 4 Brand Cards Strip */}
+        <div className="flex items-center justify-between gap-2 mb-3">
+          <div className="flex items-center gap-2">
+            <h2 className="font-display text-sm sm:text-base font-bold text-[#181416]">
+              {t("Нүктені таңдаңыз")}
+            </h2>
+            {(activeVenue === "Барлығы" || activeVenue === "CANTEEN") && (
+              <span className="hidden sm:inline-flex items-center gap-1 text-[11px] font-medium text-stone-600 bg-white border border-stone-200 rounded-full px-2.5 py-0.5">
+                <Flame className="w-3 h-3 text-[#6B1D2F]" />
+                {t("2 микротолқын · тегін жылыту")}
+              </span>
+            )}
+          </div>
+          {activeVenue !== "Барлығы" && (
+            <button
+              type="button"
+              onClick={() => handleVenueSelect("Барлығы")}
+              className="text-xs font-semibold text-[#6B1D2F] hover:underline cursor-pointer"
+            >
+              {t("Барлық нүктелер ({n})", { n: items.length })}
+            </button>
+          )}
+        </div>
+
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4 mb-7">
+          {VENUE_CARDS.map((card) => {
+            const isSelected = activeVenue === card.id;
+            const count = venueCounts[card.id] ?? 0;
+            return (
+              <div
+                key={card.id}
+                className={`group bg-white rounded-2xl border overflow-hidden transition-all flex flex-col justify-between ${
+                  isSelected
+                    ? "border-[#6B1D2F] ring-2 ring-[#6B1D2F]/20 shadow-sm"
+                    : "border-stone-200 hover:border-stone-300"
+                }`}
+              >
+                <button
+                  type="button"
+                  onClick={() =>
+                    handleVenueSelect(isSelected ? "Барлығы" : card.id)
+                  }
+                  className="text-left cursor-pointer w-full"
+                >
+                  <div className="relative aspect-[16/9] bg-stone-200 overflow-hidden">
+                    <SafeImage
+                      src={card.image}
+                      alt={card.title}
+                      fallbackTitle={card.title}
+                      className="w-full h-full object-cover group-hover:scale-[1.03] transition-transform duration-300"
+                    />
+                    <div className="absolute inset-0 bg-gradient-to-t from-black/75 via-black/20 to-transparent" />
+                    <span className="absolute top-2 right-2 px-2 py-0.5 rounded-full text-[10px] font-mono font-semibold bg-black/55 text-white backdrop-blur-xs">
+                      {t(card.floor)}
+                    </span>
+                    <div className="absolute inset-x-3 bottom-2.5 text-white">
+                      <p className="font-display text-sm sm:text-base font-bold leading-tight">
+                        {card.title}
+                      </p>
+                      <p className="text-[11px] text-white/85 truncate mt-0.5">
+                        {t(card.subtitle)}
+                      </p>
+                    </div>
+                  </div>
+                </button>
+                <div className="px-3 py-2 flex items-center justify-between gap-2 text-[11px] bg-white">
+                  <span className="font-mono tabular-nums font-semibold text-stone-600">
+                    {t("{n} өнім", { n: count })}
+                  </span>
+                  {card.boardKey ? (
+                    <button
+                      type="button"
+                      onClick={() => setShowBoardPhoto(card.boardKey ?? null)}
+                      className="font-semibold text-[#6B1D2F] hover:underline cursor-pointer"
+                    >
+                      {t("Баға тақтасы")}
+                    </button>
+                  ) : (
+                    <span
+                      className={`font-semibold ${
+                        isSelected ? "text-[#6B1D2F]" : "text-stone-400"
+                      }`}
+                    >
+                      {isSelected ? t("Таңдалды") : t("Таңдау")}
+                    </span>
+                  )}
+                </div>
+              </div>
+            );
+          })}
+        </div>
+
+        {/* Combos & Daily Specials (hidden when user is filtering/searching) */}
+        {!filtersActive && (
+          <div className="mb-7 space-y-5">
+            {dailySpecials.length > 0 && (
+              <div className="rounded-2xl border border-[#6B1D2F]/20 bg-[#6B1D2F]/[0.04] p-4">
+                <div className="flex items-center justify-between gap-2 mb-3">
+                  <h2 className="font-display text-sm sm:text-base font-bold text-[#6B1D2F]">
+                    {t("Күн ұсынысы")}
+                  </h2>
+                </div>
+                <div className="flex items-center gap-3 overflow-x-auto no-scrollbar pb-1">
+                  {dailySpecials.map((item) => {
+                    const pr = getEffectiveDishPrice(item, nowMs);
+                    return (
+                      <div
+                        key={item.id}
+                        onClick={() => onSelectDish(item)}
+                        className="shrink-0 flex items-center gap-3 bg-white border border-stone-200 rounded-xl pl-2 pr-3 py-2 cursor-pointer hover:border-[#6B1D2F]/40 transition-colors"
+                      >
+                        <SafeImage
+                          src={item.image}
+                          alt={t(item.name)}
+                          fallbackTitle={t(item.name)}
+                          className="w-11 h-11 rounded-lg object-cover"
+                        />
+                        <div className="min-w-0">
+                          <p className="text-xs sm:text-sm font-semibold text-[#181416] truncate max-w-[11rem]">
+                            {t(item.name)}
+                          </p>
+                          <p className="text-xs tabular-nums">
+                            <span className="font-semibold text-[#6B1D2F]">
+                              {pr.price.toLocaleString("ru-RU")} ₸
+                            </span>{" "}
+                            <span className="line-through text-stone-400">
+                              {pr.basePrice.toLocaleString("ru-RU")} ₸
+                            </span>{" "}
+                            <span className="text-[#6B1D2F]">
+                              −{item.dailyDiscountPercent}%
+                            </span>
+                          </p>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={(e) => handleQuickAdd(e, item)}
+                          aria-label={t("Себетке")}
+                          className="ml-1 p-2 rounded-lg bg-[#6B1D2F] text-white hover:bg-[#521422] cursor-pointer"
+                        >
+                          <Plus className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+
+            <div>
+              <div className="flex items-center justify-between gap-2 mb-3">
+                <h2 className="font-display text-sm sm:text-base font-bold text-[#181416]">
+                  {t("Студенттік комболар")}
+                </h2>
+                <span className="text-[11px] sm:text-xs text-stone-500">
+                  {t("Себетте автоматты түрде есептеледі")}
+                </span>
+              </div>
+
+              <div className="flex overflow-x-auto snap-x snap-mandatory gap-3 pb-1 md:grid md:grid-cols-2 lg:grid-cols-4 md:gap-4 no-scrollbar">
+                {STUDENT_COMBOS.map((combo) => {
+                  const resolved = combo.items.map((req) => {
+                    const dish = items.find((m) => m.id === req.dishId);
+                    const opt =
+                      dish && req.optionLabel
+                        ? dish.options?.find((o) => o.label === req.optionLabel)
+                        : undefined;
+                    const price = dish
+                      ? getEffectiveDishPrice(dish, nowMs, opt?.price).price
+                      : 0;
+                    const ok =
+                      Boolean(dish) &&
+                      dish!.available !== false &&
+                      (dish!.isMadeToOrder ||
+                        typeof dish!.stockCount !== "number" ||
+                        dish!.stockCount >= req.quantity);
+                    return { req, dish, price, ok };
+                  });
+                  const comboAvailable = resolved.every((r) => r.ok);
+                  const baseSum = resolved.reduce(
+                    (sum, r) => sum + r.price * r.req.quantity,
+                    0
+                  );
+                  const comboPrice = Math.max(0, baseSum - combo.discount);
+                  const isAdded = justAddedComboId === combo.id;
+
+                  return (
+                    <article
+                      key={combo.id}
+                      className="min-w-[260px] sm:min-w-[280px] md:min-w-0 snap-start bg-white border border-stone-200 rounded-2xl p-4 flex flex-col justify-between gap-3"
+                    >
+                      <div>
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-[#6B1D2F]/10 text-[#6B1D2F]">
+                            {t(combo.badge)}
+                          </span>
+                          <span className="px-2 py-0.5 rounded-full text-[11px] font-mono font-bold bg-emerald-100 text-emerald-800">
+                            −{combo.discount} ₸
+                          </span>
+                        </div>
+                        <h3 className="mt-2 font-display text-sm font-bold text-[#181416]">
+                          {t(combo.name)}
+                        </h3>
+                        <div className="mt-2 flex items-center -space-x-2">
+                          {resolved.map(
+                            (r) =>
+                              r.dish && (
+                                <SafeImage
+                                  key={`${combo.id}-${r.req.dishId}`}
+                                  src={r.dish.image}
+                                  alt={t(r.dish.name)}
+                                  fallbackTitle={t(r.dish.name)}
+                                  className="w-8 h-8 rounded-lg object-cover border-2 border-white shadow-xs"
+                                />
+                              )
+                          )}
+                          <span className="pl-3.5 text-[11px] text-stone-500 truncate">
+                            {resolved
+                              .map((r) =>
+                                r.dish ? t(r.dish.name) : r.req.dishId
+                              )
+                              .join(" + ")}
+                          </span>
+                        </div>
+                      </div>
+
+                      <div className="pt-2.5 border-t border-stone-100 flex items-center justify-between gap-2">
+                        <div className="flex items-baseline gap-1.5">
+                          <span className="font-mono tabular-nums text-sm sm:text-base font-bold text-[#181416]">
+                            {comboPrice.toLocaleString("ru-RU")} ₸
+                          </span>
+                          <span className="font-mono tabular-nums text-[11px] text-stone-400 line-through">
+                            {baseSum.toLocaleString("ru-RU")} ₸
+                          </span>
+                        </div>
+                        <button
+                          type="button"
+                          disabled={!comboAvailable}
+                          onClick={() => handleQuickAddCombo(combo)}
+                          className={`inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-semibold rounded-xl transition-colors whitespace-nowrap shrink-0 cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed ${
+                            isAdded
+                              ? "bg-emerald-700 text-white"
+                              : "bg-[#6B1D2F] hover:bg-[#521422] text-white"
+                          }`}
+                        >
+                          {!comboAvailable ? (
+                            <span>{t("Жоқ")}</span>
+                          ) : isAdded ? (
+                            <>
+                              <Check className="w-3.5 h-3.5" />
+                              <span>{t("Қосылды")}</span>
+                            </>
+                          ) : (
+                            <>
+                              <Plus className="w-3.5 h-3.5" />
+                              <span>{t("Себетке")}</span>
+                            </>
+                          )}
+                        </button>
+                      </div>
+                    </article>
+                  );
+                })}
+              </div>
             </div>
-            <div className="p-3.5">
-              <p className="text-xs font-semibold text-stone-500">
-                {t("Өзіне-өзі қызмет көрсету")}
-              </p>
-              <p className="text-sm font-semibold text-[#181416] mt-0.5">
-                {t("2 микротолқын & Ыстық су")}
-              </p>
-              <p className="text-xs text-stone-500 mt-1">
-                {t("Пісірмелерді тегін жылытуға болады")}
-              </p>
-            </div>
+          </div>
+        )}
+
+        {/* Full-Width Sticky Category Pill Rail (separate from venue cards!) */}
+        <div className="sticky top-16 z-20 -mx-3 px-3 sm:mx-0 sm:px-0 py-2.5 mb-5 bg-[#F7F5F4]/95 backdrop-blur-md border-y border-stone-200/70">
+          <div
+            role="tablist"
+            aria-label={t("Мәзір санаттары")}
+            className="flex items-center gap-2 overflow-x-auto no-scrollbar"
+          >
+            {visibleCategories.map((category) => {
+              const isActive = effectiveCategory === category;
+              const cnt = categoryCounts.get(category) ?? 0;
+              return (
+                <button
+                  key={category}
+                  role="tab"
+                  aria-selected={isActive}
+                  type="button"
+                  onClick={() => setActiveCategory(category)}
+                  className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-semibold rounded-full border transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                    isActive
+                      ? "bg-[#181416] text-white border-[#181416]"
+                      : "bg-white text-stone-700 border-stone-200 hover:border-stone-300"
+                  }`}
+                >
+                  <span>{t(category)}</span>
+                  <span
+                    className={`font-mono tabular-nums text-[10px] ${
+                      isActive ? "text-stone-300" : "text-stone-400"
+                    }`}
+                  >
+                    {cnt}
+                  </span>
+                </button>
+              );
+            })}
           </div>
         </div>
 
-        {/* Optional Real Menu Board Preview when user clicks URBO / YoGood menu */}
-        {showBoardPhoto && (
-          <div className="mb-8 bg-white border border-stone-200 rounded-xl p-4 sm:p-6">
-            <div className="flex items-center justify-between gap-4 mb-4">
-              <h3 className="font-display text-base sm:text-lg font-semibold text-[#181416]">
+        {/* Active Filter Summary Header */}
+        <div className="flex flex-wrap items-center justify-between gap-2 mb-4 text-xs">
+          <span className="text-stone-500 font-medium tabular-nums">
+            {t("Көрсетілгені: {shown} / {total}", {
+              shown: displayedItems.length,
+              total: filtered.length,
+            })}
+          </span>
+          {filtersActive && (
+            <button
+              type="button"
+              onClick={resetFilters}
+              className="text-[#6B1D2F] font-semibold hover:underline cursor-pointer"
+            >
+              {t("Сүзгілерді тазалау")}
+            </button>
+          )}
+        </div>
+
+        {/* Product Grid */}
+        {filtered.length === 0 ? (
+          <div className="bg-white border border-stone-200 rounded-2xl py-14 px-6 text-center">
+            <p className="text-base font-semibold text-[#181416]">
+              {t("Сұранысыңыз бойынша өнім табылмады")}
+            </p>
+            <p className="mt-1 text-sm text-stone-500">
+              {t("Іздеу сөзін өзгертіп көріңіз немесе барлық бөлімдерді таңдаңыз.")}
+            </p>
+            <button
+              type="button"
+              onClick={resetFilters}
+              className="mt-5 px-4 py-2 text-sm font-semibold text-white bg-[#6B1D2F] rounded-xl hover:bg-[#521422] transition-colors cursor-pointer"
+            >
+              {t("Барлық мәзірді көрсету")}
+            </button>
+          </div>
+        ) : (
+          <>
+            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3 sm:gap-5">
+              {displayedItems.map((item) => {
+                const isAdded = justAddedId === item.id;
+                const pricing = getEffectiveDishPrice(item, nowMs);
+                const isFav = favorites.includes(item.id);
+                const hasMultiOptions = Boolean(
+                  item.options && item.options.length > 1
+                );
+                const defaultOpt = getDefaultMenuOption(item);
+                const defaultEntryKey = getCartEntryKey(
+                  item.id,
+                  defaultOpt?.label
+                );
+                const qtyInCart = cart
+                  .filter((e) => e.dish.id === item.id)
+                  .reduce((sum, e) => sum + e.quantity, 0);
+
+                const unavailable =
+                  item.available === false ||
+                  (!item.isMadeToOrder &&
+                    typeof item.stockCount === "number" &&
+                    item.stockCount <= 0);
+                const lowStock =
+                  !item.isMadeToOrder &&
+                  typeof item.stockCount === "number" &&
+                  item.stockCount > 0 &&
+                  item.stockCount <= 5;
+
+                const topBadge = pricing.isDailySpecial
+                  ? `−${item.dailyDiscountPercent ?? 0}%`
+                  : pricing.isDiscounted
+                    ? "−30%"
+                    : lowStock
+                      ? t("Қалды: {n}", { n: item.stockCount ?? 0 })
+                      : null;
+
+                return (
+                  <article
+                    key={item.id}
+                    onClick={() => onSelectDish(item)}
+                    className={`group bg-white border rounded-2xl overflow-hidden flex flex-col justify-between transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md cursor-pointer ${
+                      qtyInCart > 0
+                        ? "border-[#6B1D2F]/45 ring-1 ring-[#6B1D2F]/15"
+                        : "border-stone-200"
+                    }`}
+                  >
+                    <div>
+                      <div className="relative aspect-square sm:aspect-[4/3] w-full overflow-hidden bg-stone-100">
+                        <button
+                          type="button"
+                          aria-pressed={isFav}
+                          aria-label={
+                            isFav
+                              ? t("Таңдаулылардан алып тастау")
+                              : t("Таңдаулыларға қосу")
+                          }
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            onToggleFavorite(item.id);
+                          }}
+                          className="absolute top-2.5 right-2.5 z-10 w-8 h-8 inline-flex items-center justify-center rounded-full bg-white/90 hover:bg-white shadow-xs cursor-pointer"
+                        >
+                          <Heart
+                            className={`w-4 h-4 ${
+                              isFav
+                                ? "fill-[#6B1D2F] text-[#6B1D2F]"
+                                : "text-stone-500"
+                            }`}
+                          />
+                        </button>
+
+                        {topBadge && (
+                          <span className="absolute top-2.5 left-2.5 z-10 px-2 py-0.5 text-[10px] font-bold bg-[#6B1D2F] text-white rounded-full shadow-xs">
+                            {topBadge}
+                          </span>
+                        )}
+
+                        {unavailable && (
+                          <div className="absolute inset-0 z-[5] bg-white/75 flex items-center justify-center">
+                            <span className="px-2.5 py-1 text-xs font-semibold bg-[#181416] text-white rounded-lg">
+                              {t("Жоқ")}
+                            </span>
+                          </div>
+                        )}
+
+                        <SafeImage
+                          src={item.image}
+                          alt={t(item.name)}
+                          fallbackTitle={t(item.name)}
+                          className="w-full h-full object-cover group-hover:scale-[1.03] transition-transform duration-300"
+                        />
+                      </div>
+
+                      <div className="p-3 sm:p-4 pb-2 space-y-1.5">
+                        <div className="flex items-center gap-1.5 text-[11px] text-stone-500 min-w-0">
+                          <span className="font-semibold text-[#6B1D2F] truncate">
+                            {item.venue}
+                          </span>
+                          <span aria-hidden="true">·</span>
+                          <span className="tabular-nums shrink-0">
+                            {item.nutrition.calories} {t("ккал")}
+                          </span>
+                          {item.rating && (
+                            <span className="hidden sm:inline-flex items-center gap-1 ml-auto shrink-0">
+                              <Stars value={item.rating.avg} />
+                              <span className="font-semibold tabular-nums">
+                                {item.rating.avg}
+                              </span>
+                            </span>
+                          )}
+                        </div>
+
+                        <h3 className="font-display text-[13px] sm:text-[15px] font-semibold text-[#181416] leading-snug line-clamp-2 min-h-[2.35rem]">
+                          {t(item.name)}
+                        </h3>
+
+                        <div className="flex items-center gap-1.5 text-[11px] text-stone-500 min-w-0">
+                          <span className="truncate">{getOptionSummary(item)}</span>
+                          {item.canMicrowave && (
+                            <Flame
+                              className="w-3 h-3 text-[#6B1D2F] shrink-0"
+                              aria-label={t("Микротолқында жылытуға болады")}
+                            />
+                          )}
+                          {!item.isMadeToOrder &&
+                            pricing.isDiscounted &&
+                            !pricing.isDailySpecial && (
+                              <span className="inline-flex items-center gap-0.5 text-[#6B1D2F] font-mono shrink-0 ml-auto">
+                                <Clock className="w-3 h-3" />
+                                {pricing.remainingMinutes}м
+                              </span>
+                            )}
+                        </div>
+                      </div>
+                    </div>
+
+                    <div className="px-3 sm:px-4 pb-3 sm:pb-4 pt-1 flex items-center justify-between gap-2">
+                      <div className="flex flex-col leading-tight">
+                        <span className="font-mono tabular-nums text-sm sm:text-base font-bold text-[#181416]">
+                          {pricing.price.toLocaleString("ru-RU")} ₸
+                        </span>
+                        {pricing.isDiscounted && (
+                          <span className="font-mono tabular-nums text-[10px] text-stone-400 line-through">
+                            {item.price.toLocaleString("ru-RU")} ₸
+                          </span>
+                        )}
+                      </div>
+
+                      {unavailable ? (
+                        <span className="px-2.5 py-1.5 text-[11px] font-semibold rounded-xl bg-stone-100 text-stone-400">
+                          {t("Жоқ")}
+                        </span>
+                      ) : qtyInCart > 0 && !hasMultiOptions ? (
+                        <div
+                          onClick={(e) => e.stopPropagation()}
+                          className="inline-flex items-center rounded-xl bg-[#6B1D2F] text-white overflow-hidden shadow-xs"
+                        >
+                          <button
+                            type="button"
+                            onClick={() =>
+                              onUpdateCartQuantity(defaultEntryKey, -1)
+                            }
+                            aria-label={t("Санын азайту")}
+                            className="w-7 h-8 sm:w-8 flex items-center justify-center hover:bg-[#521422] transition-colors cursor-pointer"
+                          >
+                            <Minus className="w-3.5 h-3.5" />
+                          </button>
+                          <span className="px-1.5 font-mono tabular-nums text-xs font-bold">
+                            {qtyInCart}
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              onUpdateCartQuantity(defaultEntryKey, 1)
+                            }
+                            aria-label={t("Санын көбейту")}
+                            className="w-7 h-8 sm:w-8 flex items-center justify-center hover:bg-[#521422] transition-colors cursor-pointer"
+                          >
+                            <Plus className="w-3.5 h-3.5" />
+                          </button>
+                        </div>
+                      ) : qtyInCart > 0 ? (
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            onSelectDish(item);
+                          }}
+                          className="inline-flex items-center gap-1 px-2.5 h-8 rounded-xl bg-[#6B1D2F] hover:bg-[#521422] text-white text-xs font-bold transition-colors cursor-pointer"
+                        >
+                          <span className="font-mono tabular-nums">
+                            {qtyInCart}
+                          </span>
+                          <Plus className="w-3.5 h-3.5" />
+                        </button>
+                      ) : hasMultiOptions ? (
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            onSelectDish(item);
+                          }}
+                          aria-label={t("{name} нұсқасын таңдау", {
+                            name: t(item.name),
+                          })}
+                          className="inline-flex items-center gap-1 px-2.5 h-8 sm:h-9 rounded-xl bg-[#F7F5F4] hover:bg-[#6B1D2F] hover:text-white text-[#181416] text-xs font-semibold border border-stone-200/80 transition-colors cursor-pointer"
+                        >
+                          <Plus className="w-3.5 h-3.5" />
+                          <span className="hidden sm:inline">{t("Таңдау")}</span>
+                        </button>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={(e) => handleQuickAdd(e, item)}
+                          aria-label={t("{name} себетке қосу", {
+                            name: t(item.name),
+                          })}
+                          className={`inline-flex items-center justify-center w-9 h-8 sm:h-9 rounded-xl transition-colors cursor-pointer ${
+                            isAdded
+                              ? "bg-[#6B1D2F] text-white"
+                              : "bg-[#F7F5F4] hover:bg-[#6B1D2F] hover:text-white text-[#181416] border border-stone-200/80"
+                          }`}
+                        >
+                          {isAdded ? (
+                            <Check className="w-4 h-4" />
+                          ) : (
+                            <Plus className="w-4 h-4" />
+                          )}
+                        </button>
+                      )}
+                    </div>
+                  </article>
+                );
+              })}
+            </div>
+
+            {remainingCount > 0 && (
+              <div className="mt-8 flex flex-wrap items-center justify-center gap-3">
+                <button
+                  type="button"
+                  onClick={() =>
+                    setVisibleCount((prev) => prev + PAGE_SIZE)
+                  }
+                  className="px-5 py-2.5 rounded-xl bg-white border border-stone-300 hover:border-[#6B1D2F] text-sm font-semibold text-[#181416] hover:text-[#6B1D2F] transition-colors cursor-pointer"
+                >
+                  {t("Тағы көрсету ({n})", {
+                    n: Math.min(PAGE_SIZE, remainingCount),
+                  })}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setVisibleCount(filtered.length)}
+                  className="px-4 py-2.5 rounded-xl text-xs font-semibold text-stone-600 hover:text-[#6B1D2F] cursor-pointer"
+                >
+                  {t("Барлығын көрсету")} ({filtered.length})
+                </button>
+              </div>
+            )}
+          </>
+        )}
+      </div>
+
+      {/* Menu Board Photo Modal */}
+      {showBoardPhoto && (
+        <div
+          className="fixed inset-0 z-50 bg-[#181416]/75 backdrop-blur-xs flex items-center justify-center p-4"
+          onClick={() => setShowBoardPhoto(null)}
+          role="dialog"
+          aria-modal="true"
+        >
+          <div
+            className="bg-white rounded-2xl max-w-2xl w-full p-4 sm:p-5 shadow-2xl space-y-3"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between gap-3">
+              <h3 className="font-display text-base sm:text-lg font-bold text-[#181416]">
                 {showBoardPhoto === "urbo"
                   ? t("URBO Coffee — 2-қабат ресми баға мәзірі")
                   : t("YoGood — Балмұздақ, Йогурт және Жеміс шайы мәзірі")}
@@ -483,12 +1379,13 @@ export function MenuSection({
               <button
                 type="button"
                 onClick={() => setShowBoardPhoto(null)}
-                className="text-xs font-semibold text-[#6B1D2F] hover:underline cursor-pointer"
+                aria-label={t("Жабу")}
+                className="p-2 rounded-lg text-stone-500 hover:text-[#181416] hover:bg-stone-100 cursor-pointer"
               >
-                {t("Жабу")}
+                <X className="w-5 h-5" />
               </button>
             </div>
-            <div className="max-w-xl mx-auto rounded-lg overflow-hidden border border-stone-200 bg-stone-100">
+            <div className="max-h-[75vh] overflow-y-auto rounded-xl border border-stone-200 bg-stone-100">
               <SafeImage
                 src={
                   showBoardPhoto === "urbo"
@@ -501,596 +1398,8 @@ export function MenuSection({
               />
             </div>
           </div>
-        )}
-
-        {dailySpecials.length > 0 && (
-          <div className="mb-8 rounded-xl border border-[#6B1D2F]/20 bg-[#6B1D2F]/[0.04] p-5">
-            <h3 className="font-display text-base font-semibold text-[#6B1D2F]">
-              {t("Күн ұсынысы")}
-            </h3>
-            <div className="mt-3 flex flex-wrap gap-3">
-              {dailySpecials.map((item) => {
-                const pr = getEffectiveDishPrice(item, nowMs);
-                return (
-                  <div
-                    key={item.id}
-                    className="flex items-center gap-3 bg-white border border-stone-200 rounded-lg pl-2 pr-3 py-2"
-                  >
-                    <SafeImage
-                      src={item.image}
-                      alt={t(item.name)}
-                      fallbackTitle={t(item.name)}
-                      className="w-12 h-12 rounded object-cover"
-                    />
-                    <div className="min-w-0">
-                      <p className="text-sm font-semibold text-[#181416] truncate max-w-[14rem]">
-                        {t(item.name)}
-                      </p>
-                      <p className="text-xs tabular-nums">
-                        <span className="font-semibold text-[#6B1D2F]">
-                          {pr.price.toLocaleString("ru-RU")} ₸
-                        </span>{" "}
-                        <span className="line-through text-stone-400">
-                          {pr.basePrice.toLocaleString("ru-RU")} ₸
-                        </span>{" "}
-                        <span className="text-[#6B1D2F]">−{item.dailyDiscountPercent}%</span>
-                      </p>
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() => onAddToCart(item)}
-                      aria-label={t("Себетке")}
-                      className="ml-1 p-2 rounded-lg bg-[#6B1D2F] text-white hover:bg-[#521422] cursor-pointer"
-                    >
-                      <Plus className="w-4 h-4" />
-                    </button>
-                  </div>
-                );
-              })}
-            </div>
-          </div>
-        )}
-
-        {/* Student Combos */}
-        <div className="mb-8 bg-white border border-stone-200 rounded-xl p-5 sm:p-6">
-          <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
-            <div>
-              <p className="text-xs font-semibold text-[#6B1D2F]">
-                {t("Тиімді жиынтықтар")}
-              </p>
-              <h3 className="font-display text-lg font-semibold text-[#181416]">
-                {t("Студенттік комболар")}
-              </h3>
-            </div>
-            <span className="text-xs text-stone-500">
-              {t("Себетте автоматты түрде есептеледі")}
-            </span>
-          </div>
-
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
-            {STUDENT_COMBOS.map((combo) => {
-              const resolved = combo.items.map((req) => {
-                const dish = items.find((m) => m.id === req.dishId);
-                const opt =
-                  dish && req.optionLabel
-                    ? dish.options?.find((o) => o.label === req.optionLabel)
-                    : undefined;
-                const price = dish
-                  ? getEffectiveDishPrice(dish, nowMs, opt?.price).price
-                  : 0;
-                const ok =
-                  Boolean(dish) &&
-                  dish!.available !== false &&
-                  (dish!.isMadeToOrder ||
-                    typeof dish!.stockCount !== "number" ||
-                    dish!.stockCount >= req.quantity);
-                return { req, dish, price, ok };
-              });
-              const comboAvailable = resolved.every((r) => r.ok);
-              const baseSum = resolved.reduce(
-                (sum, r) => sum + r.price * r.req.quantity,
-                0
-              );
-              const comboPrice = Math.max(0, baseSum - combo.discount);
-              const totalKcal = resolved.reduce(
-                (sum, r) =>
-                  sum + (r.dish?.nutrition.calories ?? 0) * r.req.quantity,
-                0
-              );
-              const isAdded = justAddedComboId === combo.id;
-
-              return (
-                <article
-                  key={combo.id}
-                  className="bg-[#F7F5F4] border border-stone-200 rounded-xl p-4 flex flex-col justify-between gap-3"
-                >
-                  <div>
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-[#6B1D2F]/10 text-[#6B1D2F]">
-                        {t(combo.badge)}
-                      </span>
-                      <span className="px-2 py-0.5 rounded-full text-[11px] font-mono font-semibold bg-emerald-100 text-emerald-800">
-                        −{combo.discount} ₸
-                      </span>
-                    </div>
-                    <h4 className="mt-2 font-display text-sm font-semibold text-[#181416]">
-                      {t(combo.name)}
-                    </h4>
-                    <p className="mt-1 text-xs text-stone-600 leading-relaxed">
-                      {t(combo.description)}
-                    </p>
-
-                    <div className="mt-3 flex items-center -space-x-2">
-                      {resolved.map(
-                        (r) =>
-                          r.dish && (
-                            <SafeImage
-                              key={`${combo.id}-${r.req.dishId}`}
-                              src={r.dish.image}
-                              alt={t(r.dish.name)}
-                              fallbackTitle={t(r.dish.name)}
-                              className="w-9 h-9 rounded-lg object-cover border-2 border-white shadow-xs"
-                            />
-                          )
-                      )}
-                      <span className="pl-4 text-[11px] font-mono tabular-nums text-stone-500">
-                        {totalKcal} {t("ккал")}
-                      </span>
-                    </div>
-
-                    <ul className="mt-2.5 space-y-0.5 text-[11px] text-stone-600">
-                      {resolved.map((r) => (
-                        <li
-                          key={`${combo.id}-li-${r.req.dishId}`}
-                          className="truncate"
-                        >
-                          • {r.dish ? t(r.dish.name) : r.req.dishId}
-                          {r.req.optionLabel ? ` (${t(r.req.optionLabel)})` : ""}
-                        </li>
-                      ))}
-                    </ul>
-                  </div>
-
-                  <div className="pt-3 border-t border-stone-200 flex items-center justify-between gap-2">
-                    <div className="flex items-baseline gap-1.5">
-                      <span className="font-mono tabular-nums text-base font-bold text-[#181416]">
-                        {comboPrice.toLocaleString("ru-RU")} ₸
-                      </span>
-                      <span className="font-mono tabular-nums text-xs text-stone-400 line-through">
-                        {baseSum.toLocaleString("ru-RU")} ₸
-                      </span>
-                    </div>
-                    <button
-                      type="button"
-                      disabled={!comboAvailable}
-                      onClick={() => handleQuickAddCombo(combo)}
-                      className={`inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-semibold rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed ${
-                        isAdded
-                          ? "bg-emerald-700 text-white"
-                          : "bg-[#6B1D2F] hover:bg-[#521422] text-white"
-                      }`}
-                    >
-                      {!comboAvailable ? (
-                        <span>{t("Қазір жоқ")}</span>
-                      ) : isAdded ? (
-                        <>
-                          <Check className="w-3.5 h-3.5" />
-                          <span>{t("Қосылды")}</span>
-                        </>
-                      ) : (
-                        <>
-                          <Plus className="w-3.5 h-3.5" />
-                          <span>{t("Комбоны себетке")}</span>
-                        </>
-                      )}
-                    </button>
-                  </div>
-                </article>
-              );
-            })}
-          </div>
         </div>
-
-        {/* Freshly Baked & Expiry Notification Strip */}
-        <div className="mb-8 bg-white border border-stone-200 rounded-xl p-5 sm:p-6">
-          <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-5 pb-4 border-b border-stone-200">
-            <div>
-              <div className="flex items-center gap-2 text-xs font-semibold text-[#6B1D2F]">
-                <Sparkles className="w-4 h-4 shrink-0" />
-                <span>{t("Жаңа піскен өнімдер хабарламасы & Срок бақылауы")}</span>
-              </div>
-              <p className="mt-1 text-sm text-stone-600">
-                {t("CANTEEN буфеті жаңа самса немесе круассан пісірген сәтте студенттерге хабарлама келеді, ал жарамдылық мерзіміне 45 минут қалған өнімдерге автоматты −30% жеңілдік іске қосылады.")}
-              </p>
-            </div>
-
-            <button
-              type="button"
-              onClick={onToggleNotifications}
-              className={`inline-flex items-center gap-2 px-4 py-2.5 text-xs font-semibold rounded-lg border transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
-                notificationsEnabled
-                  ? "bg-[#6B1D2F] text-white border-[#6B1D2F]"
-                  : "bg-[#F7F5F4] text-[#181416] border-stone-200 hover:border-stone-300"
-              }`}
-            >
-              {notificationsEnabled ? (
-                <>
-                  <BellRing className="w-4 h-4" />
-                  <span>{t("Жаңа піскенде хабарлау қосулы")}</span>
-                </>
-              ) : (
-                <>
-                  <Bell className="w-4 h-4 text-[#6B1D2F]" />
-                  <span>{t("Жаңа піскенде хабарландыруды қосу")}</span>
-                </>
-              )}
-            </button>
-          </div>
-
-          <div className="mt-4 grid grid-cols-1 lg:grid-cols-12 gap-5 items-center">
-            {/* Live Alert Feed */}
-            <div className="lg:col-span-7 space-y-2">
-              {freshAlerts.slice(0, 2).map((alert) => (
-                <div
-                  key={alert.id}
-                  className="flex items-start justify-between gap-3 bg-[#F7F5F4] border border-stone-200 rounded-lg px-3.5 py-2.5 text-xs"
-                >
-                  <p className="text-[#181416] font-medium">
-                    {t("Жаңа піскен өнім: {name} ({qty} дана) — {venue} сөресінде!", { name: t(alert.dishName), qty: alert.quantity, venue: alert.venue })}
-                  </p>
-                  <span className="font-mono tabular-nums text-stone-500 shrink-0">
-                    {formatClock(alert.announcedAt)}
-                  </span>
-                </div>
-              ))}
-            </div>
-
-          </div>
-        </div>
-
-        {/* Venue Tabs + Category Filter Tabs */}
-        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-10">
-          <div
-            role="tablist"
-            aria-label={t("2-қабат нүктелері")}
-            className="flex items-center gap-2 overflow-x-auto pb-1"
-          >
-            {VENUES.map((venue) => {
-              const isActive = activeVenue === venue;
-              return (
-                <button
-                  key={venue}
-                  role="tab"
-                  aria-selected={isActive}
-                  type="button"
-                  onClick={() => handleVenueSelect(venue)}
-                  className={`px-4 py-2 text-xs sm:text-sm font-semibold rounded-lg border transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
-                    isActive
-                      ? "bg-[#6B1D2F] text-white border-[#6B1D2F]"
-                      : "bg-white text-stone-700 border-stone-200 hover:border-stone-300"
-                  }`}
-                >
-                  {t(venue)}
-                </button>
-              );
-            })}
-          </div>
-
-          <div
-            role="tablist"
-            aria-label={t("Мәзір санаттары")}
-            className="flex items-center gap-1.5 p-1 bg-stone-200/75 rounded-lg overflow-x-auto w-fit max-w-full"
-          >
-            {visibleCategories.map((category) => {
-              const isActive = effectiveCategory === category;
-              return (
-                <button
-                  key={category}
-                  role="tab"
-                  aria-selected={isActive}
-                  type="button"
-                  onClick={() => setActiveCategory(category)}
-                  className={`px-3 py-1.5 text-xs font-semibold rounded-md transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
-                    isActive
-                      ? "bg-white text-[#181416] shadow-xs"
-                      : "text-stone-600 hover:text-[#181416]"
-                  }`}
-                >
-                  {t(category)}
-                </button>
-              );
-            })}
-          </div>
-        </div>
-
-        {/* Extra filters: sort, price, quick toggles */}
-        <div className="mb-8 space-y-3 text-xs">
-          <div className="flex flex-wrap items-center gap-x-5 gap-y-3">
-            <label className="inline-flex items-center gap-2 text-stone-600">
-              <span>{t("Сұрыптау")}</span>
-              <select
-                value={sortBy}
-                onChange={(e) => setSortBy(e.target.value as typeof sortBy)}
-                className="px-2.5 py-1.5 bg-white border border-stone-200 rounded-lg text-xs focus:outline-none focus:border-[#6B1D2F]"
-              >
-                <option value="default">{t("Әдепкі")}</option>
-                <option value="price_asc">{t("Баға: арзаннан қымбатқа")}</option>
-                <option value="price_desc">{t("Баға: қымбаттан арзанға")}</option>
-                <option value="kcal_asc">{t("Калория: аздан көпке")}</option>
-              </select>
-            </label>
-            <label className="inline-flex items-center gap-2 text-stone-600">
-              <span>
-                {maxPrice === null
-                  ? t("Бағасы: кез келген")
-                  : t("Бағасы: {price} ₸ дейін", { price: maxPrice.toLocaleString("ru-RU") })}
-              </span>
-              <input
-                type="range"
-                min={200}
-                max={priceCeiling}
-                step={50}
-                value={maxPrice ?? priceCeiling}
-                onChange={(e) => {
-                  const v = Number(e.target.value);
-                  setMaxPrice(v >= priceCeiling ? null : v);
-                }}
-                aria-label={t("Максималды баға")}
-                className="accent-[#6B1D2F] w-32 sm:w-40"
-              />
-            </label>
-            {[
-              { on: onlyMicrowave, set: setOnlyMicrowave, label: t("Микротолқында жылытуға болады") },
-              { on: onlyDiscount, set: setOnlyDiscount, label: t("Жеңілдікпен (−30%)") },
-              { on: onlyFavs, set: setOnlyFavs, label: t("Таңдаулылар") },
-            ].map((chip) => (
-              <button
-                key={chip.label}
-                type="button"
-                aria-pressed={chip.on}
-                onClick={() => chip.set(!chip.on)}
-                className={`px-3 py-1.5 font-semibold rounded-full border transition-colors cursor-pointer ${
-                  chip.on
-                    ? "bg-[#6B1D2F] text-white border-[#6B1D2F]"
-                    : "bg-white text-stone-700 border-stone-200 hover:border-stone-300"
-                }`}
-              >
-                {chip.label}
-              </button>
-            ))}
-            {filtersActive && (
-              <button
-                type="button"
-                onClick={resetFilters}
-                className="text-[#6B1D2F] font-semibold hover:underline cursor-pointer"
-              >
-                {t("Сүзгілерді тазалау")}
-              </button>
-            )}
-            <span className="ml-auto text-stone-500 tabular-nums">
-              {t("Табылды: {n}", { n: filtered.length })}
-            </span>
-          </div>
-
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="text-stone-500 font-medium">{t("Аллергенсіз:")}</span>
-            {ALLERGEN_FILTERS.map((rule) => {
-              const active = excludedAllergens.includes(rule.key);
-              return (
-                <button
-                  key={rule.key}
-                  type="button"
-                  aria-pressed={active}
-                  onClick={() => toggleAllergen(rule.key)}
-                  className={`px-3 py-1 font-semibold rounded-full border transition-colors cursor-pointer ${
-                    active
-                      ? "bg-[#181416] text-white border-[#181416]"
-                      : "bg-white text-stone-700 border-stone-200 hover:border-stone-300"
-                  }`}
-                >
-                  {t(rule.label)}
-                </button>
-              );
-            })}
-          </div>
-        </div>
-
-        {/* Product Grid */}
-        {filtered.length === 0 ? (
-          <div className="bg-white border border-stone-200 rounded-xl py-16 px-6 text-center">
-            <p className="text-base font-semibold text-[#181416]">
-              {t("Сұранысыңыз бойынша өнім табылмады")}
-            </p>
-            <p className="mt-1 text-sm text-stone-500">
-              {t("Іздеу сөзін өзгертіп көріңіз немесе барлық бөлімдерді таңдаңыз.")}
-            </p>
-            <button
-              type="button"
-              onClick={resetFilters}
-              className="mt-5 px-4 py-2 text-sm font-semibold text-white bg-[#6B1D2F] rounded-lg hover:bg-[#521422] transition-colors cursor-pointer"
-            >
-              {t("Барлық мәзірді көрсету")}
-            </button>
-          </div>
-        ) : (
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 sm:gap-8">
-            {filtered.map((item) => {
-              const isAdded = justAddedId === item.id;
-              const pricing = getEffectiveDishPrice(item, nowMs);
-              const isFav = favorites.includes(item.id);
-              const unavailable =
-                item.available === false ||
-                (!item.isMadeToOrder &&
-                  typeof item.stockCount === "number" &&
-                  item.stockCount <= 0);
-              const lowStock =
-                !item.isMadeToOrder &&
-                typeof item.stockCount === "number" &&
-                item.stockCount > 0 &&
-                item.stockCount <= 5;
-
-              return (
-                <article
-                  key={item.id}
-                  onClick={() => onSelectDish(item)}
-                  className="group bg-white border border-stone-200 rounded-xl overflow-hidden flex flex-col justify-between transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md cursor-pointer"
-                >
-                  <div>
-                    <div className="relative aspect-[4/3] w-full overflow-hidden bg-stone-100">
-                      <button
-                        type="button"
-                        aria-pressed={isFav}
-                        aria-label={isFav ? t("Таңдаулылардан алып тастау") : t("Таңдаулыларға қосу")}
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          onToggleFavorite(item.id);
-                        }}
-                        className="absolute top-3 right-3 z-10 w-9 h-9 inline-flex items-center justify-center rounded-full bg-white/90 hover:bg-white shadow-sm cursor-pointer"
-                      >
-                        <Heart
-                          className={`w-4.5 h-4.5 ${isFav ? "fill-[#6B1D2F] text-[#6B1D2F]" : "text-stone-500"}`}
-                        />
-                      </button>
-                      {pricing.isDailySpecial && (
-                        <span className="absolute top-3 left-3 z-10 px-2.5 py-1 text-[11px] font-semibold bg-[#6B1D2F] text-white rounded-full shadow-sm">
-                          {t("Күн ұсынысы −{p}%", { p: item.dailyDiscountPercent ?? 0 })}
-                        </span>
-                      )}
-                      {unavailable && (
-                        <div className="absolute inset-0 z-[5] bg-white/70 flex items-center justify-center">
-                          <span className="px-3 py-1.5 text-xs font-semibold bg-[#181416] text-white rounded-lg">
-                            {t("Қазір жоқ")}
-                          </span>
-                        </div>
-                      )}
-                      <SafeImage
-                        src={item.image}
-                        alt={t(item.name)}
-                        fallbackTitle={t(item.name)}
-                        className="w-full h-full object-cover group-hover:scale-[1.03] transition-transform duration-300"
-                      />
-                    </div>
-                    <div className="p-5 sm:p-6">
-                      {/* Unboxed typographic metadata */}
-                      <div className="flex flex-wrap items-center gap-2 text-xs text-stone-500">
-                        <span className="font-semibold text-[#6B1D2F]">
-                          {item.venue}
-                        </span>
-                        <span aria-hidden="true">·</span>
-                        <span className="tabular-nums">{item.weight}</span>
-                        <span aria-hidden="true">·</span>
-                        <span className="tabular-nums">
-                          {item.nutrition.calories} {t("ккал")}
-                        </span>
-                        {item.options && item.options.length > 0 && (
-                          <>
-                            <span aria-hidden="true">·</span>
-                            <span className="px-1.5 py-0.5 rounded bg-stone-100 text-stone-700 font-medium">
-                              {t("{n} нұсқа", { n: item.options.length })}
-                            </span>
-                          </>
-                        )}
-                      </div>
-
-                      <h3 className="mt-2 font-display text-lg font-semibold text-[#181416] leading-snug">
-                        {t(item.name)}
-                      </h3>
-
-                      {item.rating && (
-                        <p className="mt-1.5 inline-flex items-center gap-1.5 text-xs text-stone-600">
-                          <Stars value={item.rating.avg} />
-                          <span className="font-semibold tabular-nums">{item.rating.avg}</span>
-                          <span>({item.rating.count})</span>
-                        </p>
-                      )}
-                      <p className="mt-2 text-sm text-stone-600 line-clamp-2 leading-relaxed">
-                        {t(item.description)}
-                      </p>
-
-                      {/* Freshness & Shelf-Life / Microwave Info */}
-                      <div className="mt-3.5 pt-3 border-t border-stone-100 space-y-1 text-xs">
-                        <div className="flex items-center justify-between gap-2 text-stone-600">
-                          <span className="inline-flex items-center gap-1.5">
-                            <Clock className="w-3.5 h-3.5 text-[#6B1D2F] shrink-0" />
-                            <span>
-                              {item.isMadeToOrder
-                                ? t("Тапсырыспен ~{prepMinutes} мин", { prepMinutes: item.prepMinutes })
-                                : t("Дайындалды: {formatClock}", { formatClock: formatClock(item.preparedAt) })}
-                            </span>
-                          </span>
-                          {!item.isMadeToOrder && (
-                            <span
-                              className={`font-mono tabular-nums font-semibold ${
-                                pricing.isDiscounted
-                                  ? "text-[#6B1D2F]"
-                                  : "text-stone-700"
-                              }`}
-                            >
-                              {pricing.isDiscounted && !pricing.isDailySpecial
-                                ? t("{remainingMinutes} мин (-30%)", { remainingMinutes: pricing.remainingMinutes })
-                                : t("Срок: {formatRemaining}", { formatRemaining: formatRemaining(pricing.remainingMinutes) })}
-                            </span>
-                          )}
-                        </div>
-                        {(item.canMicrowave || lowStock) && (
-                          <div className="flex flex-wrap items-center justify-between gap-2">
-                            {item.canMicrowave && (
-                              <p className="text-[11px] text-stone-500 inline-flex items-center gap-1">
-                                <Flame className="w-3 h-3 text-[#6B1D2F]" />
-                                <span>{t("Микротолқында жылытуға болады")}</span>
-                              </p>
-                            )}
-                            {lowStock && (
-                              <p className="text-[11px] font-semibold text-amber-700 font-mono tabular-nums">
-                                {t("Қалды: {n} дана", { n: item.stockCount ?? 0 })}
-                              </p>
-                            )}
-                          </div>
-                        )}
-                      </div>
-                    </div>
-                  </div>
-
-                  <div className="px-5 sm:px-6 pb-5 sm:pb-6 pt-3 border-t border-stone-100 flex items-center justify-between gap-4">
-                    <div className="flex items-baseline gap-2">
-                      <span className="font-mono tabular-nums text-lg font-semibold text-[#181416]">
-                        {pricing.price.toLocaleString("ru-RU")} ₸
-                      </span>
-                      {pricing.isDiscounted && (
-                        <span className="font-mono tabular-nums text-xs text-stone-400 line-through">
-                          {item.price.toLocaleString("ru-RU")} ₸
-                        </span>
-                      )}
-                    </div>
-                    <button
-                      type="button"
-                      disabled={unavailable}
-                      onClick={(e) => handleQuickAdd(e, item)}
-                      className={`disabled:opacity-40 disabled:cursor-not-allowed inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
-                        isAdded
-                          ? "bg-[#6B1D2F] text-white"
-                          : "bg-stone-100 text-[#181416] hover:bg-[#6B1D2F] hover:text-white"
-                      }`}
-                    >
-                      {isAdded ? (
-                        <>
-                          <Check className="w-3.5 h-3.5" />
-                          <span>{t("Қосылды")}</span>
-                        </>
-                      ) : (
-                        <>
-                          <Plus className="w-3.5 h-3.5" />
-                          <span>{t("Себетке")}</span>
-                        </>
-                      )}
-                    </button>
-                  </div>
-                </article>
-              );
-            })}
-          </div>
-        )}
-      </div>
+      )}
     </section>
   );
 }
