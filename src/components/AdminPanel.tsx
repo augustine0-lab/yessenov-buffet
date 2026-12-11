@@ -4,6 +4,7 @@ import {
   ArrowLeft,
   ArrowRight,
   Bell,
+  Building2,
   ChefHat,
   Clock,
   Flame,
@@ -12,11 +13,14 @@ import {
   Plus,
   Search,
   Send,
+  ShieldCheck,
   Trash2,
+  Truck,
   X,
 } from "lucide-react";
 import { t, setLang, useLang } from "../i18n";
 import { CATEGORIES, DELIVERY_STEPS, SEAT_ZONES, VENUES } from "../data/menu";
+import { getDropoffOption } from "../data/classrooms";
 import type {
   DeliveryStatus,
   DiningSeat,
@@ -630,6 +634,13 @@ export function AdminPanel() {
               <Monitor className="w-3.5 h-3.5" />
               <span className="hidden sm:inline">{t("Беру таблосы")}</span>
             </a>
+            <a
+              href="#/courier"
+              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-[#F7F5F4] border border-stone-200 text-stone-700 hover:border-[#6B1D2F] hover:text-[#6B1D2F]"
+            >
+              <Truck className="w-3.5 h-3.5" />
+              <span className="hidden sm:inline">{t("Курьер панелі")}</span>
+            </a>
             <div className="inline-flex rounded-lg border border-stone-200 overflow-hidden text-xs font-semibold">
               {(["kk", "ru"] as const).map((l) => (
                 <button
@@ -865,6 +876,24 @@ export function AdminPanel() {
                         {o.customerName} ·{" "}
                         <span className="font-mono">{o.phone}</span>
                       </p>
+                      {o.serviceMode === "delivery" && o.classroomDelivery && (
+                        <div className="flex flex-wrap items-center gap-1.5 mt-1 text-[11px]">
+                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-[#6B1D2F]/8 text-[#6B1D2F] font-semibold">
+                            <Building2 className="w-3 h-3" />
+                            <span>
+                              {t(o.classroomDelivery.buildingName)} ·{" "}
+                              {t("{n}-қабат", { n: o.classroomDelivery.floor })} ·{" "}
+                              {o.classroomDelivery.room}
+                            </span>
+                          </span>
+                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-stone-100 text-stone-700 font-medium">
+                            <ShieldCheck className="w-3 h-3 text-[#6B1D2F]" />
+                            <span>
+                              {t(getDropoffOption(o.classroomDelivery.dropoffMode).label)}
+                            </span>
+                          </span>
+                        </div>
+                      )}
                       <p className="text-xs text-stone-500 mt-0.5">{o.address}</p>
                       {o.comment && (
                         <p className="text-xs text-stone-500 mt-1 italic">«{o.comment}»</p>

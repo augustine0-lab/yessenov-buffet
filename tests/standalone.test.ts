@@ -398,3 +398,148 @@ test("standalone: миграция устаревших VENUE_CANTEEN_IMAGE со
   assert.equal(persistedBurger?.image, expectedImages["canteen-burger"]);
 });
 
+test("standalone: доставка в аудитории (Технопарк), курьер, PIN-подтверждение, bypassPin и persist", async () => {
+  const storage = createMemoryStorage();
+  const { handle } = createStandaloneHandler(storage, {
+    scheduleTimers: false,
+  });
+
+  const createRes = await call(handle, "POST", "/api/orders", {
+    customerName: "Меруерт",
+    phone: "+7 702 888 11 22",
+    address: "",
+    serviceMode: "delivery",
+    classroomDelivery: {
+      buildingId: "technopark",
+      floor: 2,
+      room: "Т-201",
+      dropoffMode: "silent_door",
+    },
+    paymentMethod: "online",
+    items: [{ dishId: "canteen-croissant", quantity: 1 }],
+  });
+  assert.equal(createRes.status, 201);
+  const order = (createRes.body as {
+    order: {
+      id: string;
+      deliveryFee: number;
+      address: string;
+      status: string;
+      classroomDelivery: { handoffCode: string; buildingId: string; floor: number; room: string };
+    };
+  }).order;
+  assert.equal(order.deliveryFee, 250);
+  assert.equal(order.address, "Технопарк корпусы, 2-қабат, Т-201-аудитория");
+  assert.match(order.classroomDelivery.handoffCode, /^\d{4}$/);
+
+  // Unauthorized check
+  const unauthAssign = await call(
+    handle,
+    "POST",
+    `/api/admin/orders/${order.id}/assign-courier`,
+    { runnerName: "Айдана · CS-22", startDelivering: true }
+  );
+  assert.equal(unauthAssign.status, 401);
+
+  const login = await call(handle, "POST", "/api/admin/login", {
+    password: "admin123",
+  });
+  assert.equal(login.status, 200);
+  const auth = {
+    Authorization: `Bearer ${(login.body as { token: string }).token}`,
+  };
+
+  const assignRes = await call(
+    handle,
+    "POST",
+    `/api/admin/orders/${order.id}/assign-courier`,
+    {
+      runnerId: "runner-2",
+      runnerName: "Айдана · CS-22",
+      runnerPhone: "+7 707 823 15 40",
+      startDelivering: true,
+    },
+    auth
+  );
+  assert.equal(assignRes.status, 200);
+  assert.equal(
+    (assignRes.body as { order: { status: string; courierName: string } }).order.status,
+    "delivering"
+  );
+
+  const wrongPinRes = await call(
+    handle,
+    "POST",
+    `/api/admin/orders/${order.id}/deliver`,
+    { handoffCode: "0000" },
+    auth
+  );
+  assert.equal(wrongPinRes.status, 400);
+
+  const pinDeliverRes = await call(
+    handle,
+    "POST",
+    `/api/admin/orders/${order.id}/deliver`,
+    {
+      handoffCode: order.classroomDelivery.handoffCode,
+      runnerName: "Айдана · CS-22",
+    },
+    auth
+  );
+  assert.equal(pinDeliverRes.status, 200);
+  const deliveredOrder = (
+    pinDeliverRes.body as {
+      order: {
+        status: string;
+        paymentStatus: string;
+        classroomDelivery: { deliveredMode?: string };
+      };
+    }
+  ).order;
+  assert.equal(deliveredOrder.status, "delivered");
+  assert.equal(deliveredOrder.paymentStatus, "paid");
+  assert.equal(deliveredOrder.classroomDelivery.deliveredMode, "pin");
+
+  // Reload handler and verify persistence
+  const { handle: handleReloaded } = createStandaloneHandler(storage, {
+    scheduleTimers: false,
+  });
+  const lookupRes = await call(handleReloaded, "GET", `/api/orders/${order.id}`);
+  assert.equal(lookupRes.status, 200);
+  assert.equal(
+    (lookupRes.body as { order: { status: string; classroomDelivery?: { deliveredMode?: string } } }).order.classroomDelivery?.deliveredMode,
+    "pin"
+  );
+
+  // Second order using bypassPin (silent door drop-off)
+  const silentRes = await call(handleReloaded, "POST", "/api/orders", {
+    customerName: "Ерлан",
+    phone: "+7 701 222 33 44",
+    address: "",
+    serviceMode: "delivery",
+    classroomDelivery: {
+      buildingId: "lab",
+      floor: 2,
+      room: "З-208",
+      dropoffMode: "silent_door",
+    },
+    items: [{ dishId: "canteen-samsa", quantity: 1 }],
+  });
+  assert.equal(silentRes.status, 201);
+  const silentId = (silentRes.body as { order: { id: string } }).order.id;
+
+  const bypassDeliver = await call(
+    handleReloaded,
+    "POST",
+    `/api/admin/orders/${silentId}/deliver`,
+    { bypassPin: true, runnerName: "Данияр · SE-24" },
+    auth
+  );
+  assert.equal(bypassDeliver.status, 200);
+  assert.equal(
+    (bypassDeliver.body as { order: { status: string; classroomDelivery: { deliveredMode?: string } } }).order.classroomDelivery.deliveredMode,
+    "silent_door"
+  );
+});
+
+

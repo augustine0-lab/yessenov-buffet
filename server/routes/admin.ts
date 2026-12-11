@@ -113,6 +113,40 @@ export function createAdminRouter(
     res.json({ order: result.order });
   });
 
+  router.post("/api/admin/orders/:id/assign-courier", requireAdmin, (req, res) => {
+    const body = req.body ?? {};
+    const result = store.assignOrderCourier(req.params.id ?? "", {
+      runnerName: typeof body.runnerName === "string" ? body.runnerName : "",
+      runnerPhone:
+        typeof body.runnerPhone === "string" ? body.runnerPhone : undefined,
+      runnerId: typeof body.runnerId === "string" ? body.runnerId : undefined,
+      startDelivering: body.startDelivering !== false,
+    });
+    if (!result.ok) {
+      res.status(result.status).json({ error: result.error });
+      return;
+    }
+    events.broadcastOrder(result.order);
+    res.json({ order: result.order });
+  });
+
+  router.post("/api/admin/orders/:id/deliver", requireAdmin, (req, res) => {
+    const body = req.body ?? {};
+    const result = store.completeClassroomDelivery(req.params.id ?? "", {
+      handoffCode:
+        typeof body.handoffCode === "string" ? body.handoffCode : undefined,
+      bypassPin: Boolean(body.bypassPin),
+      runnerName:
+        typeof body.runnerName === "string" ? body.runnerName : undefined,
+    });
+    if (!result.ok) {
+      res.status(result.status).json({ error: result.error });
+      return;
+    }
+    events.broadcastOrder(result.order);
+    res.json({ order: result.order });
+  });
+
   router.get("/api/admin/stats", requireAdmin, (_req, res) => {
     res.json(store.getAdminStats());
   });

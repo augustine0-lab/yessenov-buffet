@@ -8,6 +8,7 @@ import {
   Monitor,
   Settings,
   Sparkles,
+  Truck,
 } from "lucide-react";
 import { setLang, t, useLang } from "../i18n";
 import { resolveAssetUrl } from "../lib/assets";
@@ -16,7 +17,7 @@ import { isStandaloneDemoEnv } from "../lib/staffHelpers";
 interface StaffLoginCardProps {
   title: string;
   subtitle: string;
-  icon: "admin" | "kitchen";
+  icon: "admin" | "kitchen" | "courier";
   password: string;
   onPasswordChange: (value: string) => void;
   error: string | null;
@@ -39,7 +40,8 @@ export function StaffLoginCard({
   const lang = useLang();
   const [showPassword, setShowPassword] = useState(false);
   const showStandaloneDemo = isStandaloneDemoEnv() && Boolean(onDemoLogin);
-  const BadgeIcon = icon === "kitchen" ? ChefHat : Settings;
+  const BadgeIcon =
+    icon === "kitchen" ? ChefHat : icon === "courier" ? Truck : Settings;
 
   return (
     <div className="min-h-screen bg-[#F7F5F4] flex items-center justify-center px-4 py-8">

@@ -1022,6 +1022,12 @@ export default function App() {
               {t("Ас үй экраны")}
             </a>
             <a
+              href="#/courier"
+              className="hover:text-[#6B1D2F] transition-colors whitespace-nowrap"
+            >
+              {t("Курьер панелі")}
+            </a>
+            <a
               href="#/admin"
               className="hover:text-[#6B1D2F] transition-colors whitespace-nowrap"
             >

@@ -942,3 +942,102 @@ test("CANTEEN и все 123 позиции меню: уникальные фот
   }
 });
 
+test("Доставка в учебные аудитории: тариф, PIN, /api/board без PII, назначение курьера и выдача", async () => {
+  const createRes = await fetch(
+    `${BASE}/api/orders`,
+    json({
+      customerName: "Дамир",
+      phone: "+77015556677",
+      address: "",
+      serviceMode: "delivery",
+      classroomDelivery: {
+        buildingId: "main",
+        floor: 3,
+        room: "314",
+        dropoffMode: "silent_door",
+      },
+      paymentMethod: "online",
+      items: [{ dishId: "urbo-cappuccino", quantity: 1, optionLabel: "0.3 л" }],
+    })
+  );
+  assert.equal(createRes.status, 201);
+  const { order } = await createRes.json();
+  assert.equal(order.serviceMode, "delivery");
+  assert.equal(order.deliveryFee, 150);
+  assert.equal(order.address, "Бас корпус, 3-қабат, 314-аудитория");
+  assert.ok(order.classroomDelivery);
+  assert.equal(order.classroomDelivery.buildingId, "main");
+  assert.equal(order.classroomDelivery.floor, 3);
+  assert.equal(order.classroomDelivery.room, "314");
+  assert.match(order.classroomDelivery.handoffCode, /^\d{4}$/);
+
+  const boardRes = await fetch(`${BASE}/api/board`);
+  assert.equal(boardRes.status, 200);
+  const board = await boardRes.json();
+  const boardEntry = board.orders.find((e: { id: string }) => e.id === order.id);
+  assert.ok(boardEntry);
+  assert.equal("classroomDelivery" in boardEntry, false);
+  assert.equal("address" in boardEntry, false);
+  assert.equal("handoffCode" in boardEntry, false);
+
+  const unauthAssign = await fetch(
+    `${BASE}/api/admin/orders/${order.id}/assign-courier`,
+    json({ runnerName: "Нұрлан · ИС-23", startDelivering: true })
+  );
+  assert.equal(unauthAssign.status, 401);
+
+  const unauthDeliver = await fetch(
+    `${BASE}/api/admin/orders/${order.id}/deliver`,
+    json({ handoffCode: order.classroomDelivery.handoffCode })
+  );
+  assert.equal(unauthDeliver.status, 401);
+
+  const assignRes = await fetch(
+    `${BASE}/api/admin/orders/${order.id}/assign-courier`,
+    {
+      method: "POST",
+      headers: { "Content-Type": "application/json", ...auth() },
+      body: JSON.stringify({
+        runnerId: "runner-1",
+        runnerName: "Нұрлан · ИС-23",
+        runnerPhone: "+7 701 412 08 19",
+        startDelivering: true,
+      }),
+    }
+  );
+  assert.equal(assignRes.status, 200);
+  const assignedBody = await assignRes.json();
+  assert.equal(assignedBody.order.status, "delivering");
+  assert.equal(assignedBody.order.courierName, "Нұрлан · ИС-23");
+  assert.equal(assignedBody.order.classroomDelivery.runnerName, "Нұрлан · ИС-23");
+
+  const wrongPinRes = await fetch(
+    `${BASE}/api/admin/orders/${order.id}/deliver`,
+    {
+      method: "POST",
+      headers: { "Content-Type": "application/json", ...auth() },
+      body: JSON.stringify({ handoffCode: "0000" }),
+    }
+  );
+  assert.equal(wrongPinRes.status, 400);
+
+  const deliverRes = await fetch(
+    `${BASE}/api/admin/orders/${order.id}/deliver`,
+    {
+      method: "POST",
+      headers: { "Content-Type": "application/json", ...auth() },
+      body: JSON.stringify({
+        handoffCode: order.classroomDelivery.handoffCode,
+        runnerName: "Нұрлан · ИС-23",
+      }),
+    }
+  );
+  assert.equal(deliverRes.status, 200);
+  const deliveredBody = await deliverRes.json();
+  assert.equal(deliveredBody.order.status, "delivered");
+  assert.equal(deliveredBody.order.paymentStatus, "paid");
+  assert.equal(deliveredBody.order.classroomDelivery.deliveredMode, "pin");
+  assert.ok((deliveredBody.order.pointsEarned ?? 0) > 0);
+});
+
+

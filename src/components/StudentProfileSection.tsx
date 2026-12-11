@@ -14,6 +14,7 @@ import {
   ShieldAlert,
   Tag,
   Trash2,
+  Truck,
   User,
 } from "lucide-react";
 import { t } from "../i18n";
@@ -378,6 +379,27 @@ export function StudentProfileSection({
                     placeholder={t("Мысалы: Бас корпус, 314-аудитория")}
                     className="w-full px-3.5 py-2.5 text-sm bg-[#F7F5F4] border border-stone-200 rounded-xl focus:outline-none focus:bg-white focus:border-[#6B1D2F]"
                   />
+                  <div className="mt-1.5 flex flex-wrap gap-1.5">
+                    {[
+                      "Бас корпус, 3-қабат, 314-аудитория",
+                      "Технопарк корпусы, 2-қабат, Т-201",
+                      "Зертханалық корпус, 2-қабат, З-208",
+                    ].map((preset) => (
+                      <button
+                        key={preset}
+                        type="button"
+                        onClick={() =>
+                          setDraft((prev) => ({
+                            ...prev,
+                            defaultAddress: preset,
+                          }))
+                        }
+                        className="px-2 py-0.5 rounded-md bg-[#F7F5F4] hover:bg-[#6B1D2F]/10 border border-stone-200 text-[11px] font-medium text-stone-600 hover:text-[#6B1D2F] transition-colors cursor-pointer"
+                      >
+                        {t(preset)}
+                      </button>
+                    ))}
+                  </div>
                 </div>
               </div>
 
@@ -792,6 +814,17 @@ export function StudentProfileSection({
                 <span className="inline-flex items-center gap-2">
                   <Monitor className="w-4 h-4 text-[#6B1D2F]" />
                   <span>{t("Тапсырыс таблосын ашу")}</span>
+                </span>
+                <span className="text-stone-400">→</span>
+              </a>
+
+              <a
+                href="#/courier"
+                className="w-full flex items-center justify-between gap-3 px-4 py-3 rounded-xl bg-[#F7F5F4] border border-stone-200 hover:border-[#6B1D2F]/40 text-xs sm:text-sm font-semibold text-[#181416] transition-colors"
+              >
+                <span className="inline-flex items-center gap-2">
+                  <Truck className="w-4 h-4 text-[#6B1D2F]" />
+                  <span>{t("Курьер панелін ашу")}</span>
                 </span>
                 <span className="text-stone-400">→</span>
               </a>

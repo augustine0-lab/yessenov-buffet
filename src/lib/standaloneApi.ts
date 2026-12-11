@@ -16,6 +16,15 @@ import {
   getDefaultMenuOption,
   getEffectiveDishPrice,
 } from "../data/menu";
+import {
+  estimateClassroomDeliveryMinutes,
+  formatClassroomAddress,
+  generateHandoffCode,
+  getClassroomDeliveryFee,
+  getDropoffOption,
+  validateClassroomDeliveryInput,
+} from "../data/classrooms";
+import type { ClassroomDeliveryInfo } from "../data/classrooms";
 import type {
   AllergenKey,
   BoardOrderEntry,
@@ -1683,6 +1692,7 @@ export function createStandaloneHandler(
         phone,
         address,
         serviceMode,
+        classroomDelivery,
         paymentMethod,
         telegramHandle,
         comment,
@@ -1692,13 +1702,45 @@ export function createStandaloneHandler(
         usePoints,
       } = bodyObj;
 
+      const validServiceMode: ServiceMode =
+        serviceMode === "dine_in" ||
+        serviceMode === "pickup" ||
+        serviceMode === "delivery"
+          ? serviceMode
+          : "dine_in";
+
+      let resolvedClassroom: ClassroomDeliveryInfo | undefined;
+      if (
+        validServiceMode === "delivery" &&
+        classroomDelivery !== undefined &&
+        classroomDelivery !== null
+      ) {
+        const validated = validateClassroomDeliveryInput(classroomDelivery);
+        if (!validated.ok) {
+          return jsonResponse(400, { error: validated.error });
+        }
+        resolvedClassroom = {
+          ...validated.value,
+          handoffCode: generateHandoffCode(),
+        };
+      }
+
+      const resolvedAddress = resolvedClassroom
+        ? formatClassroomAddress(
+            resolvedClassroom.buildingId,
+            resolvedClassroom.floor,
+            resolvedClassroom.room
+          )
+        : typeof address === "string"
+          ? address.trim().slice(0, 240)
+          : "";
+
       if (
         typeof customerName !== "string" ||
         customerName.trim().length < 2 ||
         typeof phone !== "string" ||
         phone.trim().length < 6 ||
-        typeof address !== "string" ||
-        address.trim().length < 3
+        resolvedAddress.length < 3
       ) {
         return jsonResponse(400, {
           error:
@@ -1818,19 +1860,17 @@ export function createStandaloneHandler(
         }
       }
 
-      const validServiceMode: ServiceMode =
-        serviceMode === "dine_in" ||
-        serviceMode === "pickup" ||
-        serviceMode === "delivery"
-          ? serviceMode
-          : "dine_in";
-
       const isDineInOrPickup =
         validServiceMode === "dine_in" || validServiceMode === "pickup";
       const deliveryFee =
         isDineInOrPickup || subtotal >= FREE_DELIVERY_THRESHOLD
           ? 0
-          : STANDARD_DELIVERY_FEE;
+          : getClassroomDeliveryFee(
+              resolvedClassroom?.buildingId,
+              subtotal,
+              FREE_DELIVERY_THRESHOLD,
+              STANDARD_DELIVERY_FEE
+            );
 
       const { discount: comboDiscount, appliedCombos } =
         calculateComboSavings(validatedItems);
@@ -1891,13 +1931,33 @@ export function createStandaloneHandler(
         validPayment === "online"
           ? `KP-${id.replace("-", "")}-${randomHex(2).toUpperCase()}`
           : undefined;
+      const maxPrepMinutes = Math.max(
+        4,
+        ...validatedItems.map((it) => menuById.get(it.dishId)?.prepMinutes ?? 4)
+      );
+      const estimatedMinutes = resolvedClassroom
+        ? estimateClassroomDeliveryMinutes(
+            resolvedClassroom.buildingId,
+            resolvedClassroom.floor,
+            maxPrepMinutes
+          )
+        : isDineInOrPickup
+          ? 6
+          : 15;
+
+      const initialNote = resolvedPickupSlot
+        ? `Тапсырыс қабылданды (${resolvedPickupSlot} үзілісіне дайындалады)`
+        : resolvedClassroom
+          ? `${resolvedClassroom.buildingName}, ${resolvedClassroom.floor}-қабат, ${resolvedClassroom.room} · ${getDropoffOption(resolvedClassroom.dropoffMode).label}`
+          : "Тапсырыс қабылданды, 2-қабат сөресіне берілді";
 
       const newOrder: Order = {
         id,
         customerName: customerName.trim().slice(0, 120),
         phone: phone.trim().slice(0, 40),
-        address: address.trim().slice(0, 240),
+        address: resolvedAddress,
         serviceMode: validServiceMode,
+        ...(resolvedClassroom ? { classroomDelivery: resolvedClassroom } : {}),
         paymentMethod: validPayment,
         paymentStatus: "pending",
         ...(kaspiRef ? { kaspiRef } : {}),
@@ -1923,16 +1983,14 @@ export function createStandaloneHandler(
             : "CANTEEN · URBO · YoGood · WeDrink"
           : "Кампус курьері",
         courierPhone: "+7 (7292) 78-87-88",
-        estimatedMinutes: isDineInOrPickup ? 6 : 15,
+        estimatedMinutes,
         createdAt: now.toISOString(),
         updatedAt: now.toISOString(),
         timeline: [
           {
             status: "received",
             timestamp: formatTime(now),
-            note: resolvedPickupSlot
-              ? `Тапсырыс қабылданды (${resolvedPickupSlot} үзілісіне дайындалады)`
-              : "Тапсырыс қабылданды, 2-қабат сөресіне берілді",
+            note: initialNote,
           },
         ],
       };
@@ -2404,6 +2462,151 @@ export function createStandaloneHandler(
           saveState(state);
           emitOrderEvent(state, order);
         }
+        return jsonResponse(200, { order });
+      }
+
+      const assignCourierMatch =
+        /^\/api\/admin\/orders\/([^/]+)\/assign-courier$/.exec(pathname);
+      if (method === "POST" && assignCourierMatch?.[1]) {
+        const id = decodeURIComponent(assignCourierMatch[1])
+          .toUpperCase()
+          .replace(/^#/, "");
+        const order = state.orders.find((o) => o.id === id);
+        if (!order) {
+          return jsonResponse(404, { error: "Тапсырыс табылмады." });
+        }
+        if (order.serviceMode !== "delivery") {
+          return jsonResponse(400, {
+            error: "Бұл тапсырыс аудиторияға жеткізуге жатпайды.",
+          });
+        }
+        if (order.status === "delivered") {
+          return jsonResponse(409, {
+            error: "Бұл тапсырыс әлдеқашан тапсырылған.",
+          });
+        }
+        const runnerName =
+          typeof bodyObj.runnerName === "string"
+            ? bodyObj.runnerName.trim().slice(0, 80)
+            : "";
+        if (runnerName.length < 2) {
+          return jsonResponse(400, { error: "Курьер атын енгізіңіз." });
+        }
+
+        order.courierName = runnerName;
+        if (typeof bodyObj.runnerPhone === "string" && bodyObj.runnerPhone.trim()) {
+          order.courierPhone = bodyObj.runnerPhone.trim().slice(0, 40);
+        }
+        if (order.classroomDelivery) {
+          order.classroomDelivery.runnerName = runnerName;
+          if (typeof bodyObj.runnerId === "string" && bodyObj.runnerId.trim()) {
+            order.classroomDelivery.runnerId = bodyObj.runnerId
+              .trim()
+              .slice(0, 40);
+          }
+        }
+
+        const deliveringIdx = STATUS_SEQUENCE.indexOf("delivering");
+        const startDelivering = bodyObj.startDelivering !== false;
+        if (
+          startDelivering &&
+          STATUS_SEQUENCE.indexOf(order.status) < deliveringIdx
+        ) {
+          while (STATUS_SEQUENCE.indexOf(order.status) < deliveringIdx) {
+            if (!advanceOrderInMemory(state, order)) break;
+          }
+          const last = order.timeline[order.timeline.length - 1];
+          if (last && last.status === "delivering") {
+            last.note = `Курьер ${runnerName} аудиторияға жолға шықты`;
+          }
+        } else {
+          const now = new Date();
+          order.updatedAt = now.toISOString();
+          order.timeline.push({
+            status: order.status,
+            timestamp: formatTime(now),
+            note: `Курьер тағайындалды: ${runnerName}`,
+          });
+        }
+
+        addTelegramLog(
+          state,
+          "classroom_delivery",
+          order.telegramHandle || "staff",
+          `Тапсырыс #${order.id} курьерге берілді (${runnerName}) — ${order.address}`
+        );
+        saveState(state);
+        emitOrderEvent(state, order);
+        return jsonResponse(200, { order });
+      }
+
+      const deliverOrderMatch =
+        /^\/api\/admin\/orders\/([^/]+)\/deliver$/.exec(pathname);
+      if (method === "POST" && deliverOrderMatch?.[1]) {
+        const id = decodeURIComponent(deliverOrderMatch[1])
+          .toUpperCase()
+          .replace(/^#/, "");
+        const order = state.orders.find((o) => o.id === id);
+        if (!order) {
+          return jsonResponse(404, { error: "Тапсырыс табылмады." });
+        }
+        const expectedPin = order.classroomDelivery?.handoffCode;
+        const bypassPin = Boolean(bodyObj.bypassPin);
+        const enteredPin =
+          typeof bodyObj.handoffCode === "string"
+            ? bodyObj.handoffCode.trim()
+            : "";
+        if (expectedPin && !bypassPin) {
+          if (!enteredPin) {
+            return jsonResponse(400, {
+              error: "4 таңбалы PIN-кодты енгізіңіз.",
+            });
+          }
+          if (enteredPin !== expectedPin) {
+            return jsonResponse(400, {
+              error:
+                "PIN-код сәйкес келмейді. Студенттің экранындағы 4 таңбалы кодты тексеріңіз.",
+            });
+          }
+        }
+
+        const cleanRunner =
+          typeof bodyObj.runnerName === "string" ? bodyObj.runnerName.trim() : "";
+        if (
+          cleanRunner.length >= 2 &&
+          (!order.courierName || order.courierName === "Кампус курьері")
+        ) {
+          order.courierName = cleanRunner.slice(0, 80);
+          if (order.classroomDelivery) {
+            order.classroomDelivery.runnerName = cleanRunner.slice(0, 80);
+          }
+        }
+
+        if (order.classroomDelivery) {
+          order.classroomDelivery.deliveredMode = bypassPin
+            ? "silent_door"
+            : "pin";
+        }
+
+        const deliveredIdx = STATUS_SEQUENCE.indexOf("delivered");
+        while (STATUS_SEQUENCE.indexOf(order.status) < deliveredIdx) {
+          if (!advanceOrderInMemory(state, order)) break;
+        }
+        const last = order.timeline[order.timeline.length - 1];
+        if (last && last.status === "delivered") {
+          last.note = bypassPin
+            ? "Тапсырыс есік алдына үнсіз қойылды (PIN-сіз)"
+            : "PIN-код расталды · Аудиторияға сәтті тапсырылды";
+        }
+
+        addTelegramLog(
+          state,
+          "classroom_delivery",
+          order.telegramHandle || "staff",
+          `Тапсырыс #${order.id} сәтті тапсырылды — ${order.address}`
+        );
+        saveState(state);
+        emitOrderEvent(state, order);
         return jsonResponse(200, { order });
       }
 

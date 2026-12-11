@@ -2,10 +2,13 @@ import { t } from "../i18n";
 import { useEffect, useState } from "react";
 import {
   AlertCircle,
+  Building2,
   Clock,
   Loader2,
+  MapPin,
   Minus,
   Plus,
+  ShieldCheck,
   Sparkles,
   Tag,
   Trash2,
@@ -26,6 +29,19 @@ import type {
   Order,
   ServiceMode,
 } from "../data/menu";
+import {
+  CAMPUS_BUILDINGS,
+  CLASSROOM_DROPOFF_OPTIONS,
+  estimateClassroomDeliveryMinutes,
+  formatClassroomAddress,
+  getBuildingById,
+  getClassroomDeliveryFee,
+  parseAddressToClassroom,
+} from "../data/classrooms";
+import type {
+  CampusBuildingId,
+  ClassroomDropoffMode,
+} from "../data/classrooms";
 import { SafeImage } from "./SafeImage";
 import { getBreakSlotsForNow, getOpenStatus } from "../data/hours";
 import {
@@ -90,9 +106,14 @@ export function CartDrawer({
   const [selectedTableId, setSelectedTableId] = useState<string>(
     initialSeatId || seats[0]?.id || "T-01"
   );
-  const [campusAddress, setCampusAddress] = useState(
-    () => profile.defaultAddress
+  const initialClassroom = parseAddressToClassroom(profile.defaultAddress);
+  const [buildingId, setBuildingId] = useState<CampusBuildingId>(
+    initialClassroom.buildingId
   );
+  const [floor, setFloor] = useState<number>(initialClassroom.floor);
+  const [room, setRoom] = useState<string>(initialClassroom.room);
+  const [dropoffMode, setDropoffMode] =
+    useState<ClassroomDropoffMode>("silent_door");
   const [paymentMethod, setPaymentMethod] = useState<
     "card_courier" | "online" | "cash"
   >("online");
@@ -115,10 +136,13 @@ export function CartDrawer({
   }, [isOpen, onClose]);
 
   useEffect(() => {
+    const parsed = parseAddressToClassroom(profile.defaultAddress);
     if (!isOpen) {
       setCustomerName(profile.name);
       setPhone(profile.phone);
-      setCampusAddress(profile.defaultAddress);
+      setBuildingId(parsed.buildingId);
+      setFloor(parsed.floor);
+      setRoom(parsed.room);
       setTelegramHandle(profile.telegramHandle);
       if (!initialSeatId) {
         setServiceMode(profile.defaultServiceMode);
@@ -127,9 +151,7 @@ export function CartDrawer({
     }
     setCustomerName((prev) => (prev.trim() ? prev : profile.name));
     setPhone((prev) => (prev.trim() ? prev : profile.phone));
-    setCampusAddress((prev) =>
-      prev.trim() ? prev : profile.defaultAddress
-    );
+    setRoom((prev) => (prev.trim() ? prev : parsed.room));
     setTelegramHandle((prev) =>
       prev.trim() ? prev : profile.telegramHandle
     );
@@ -222,12 +244,33 @@ export function CartDrawer({
   if (!isOpen) return null;
 
   const breakSlots = getBreakSlotsForNow();
+  const selectedBuilding =
+    getBuildingById(buildingId) ?? CAMPUS_BUILDINGS[0]!;
   const isDineInOrPickup =
     serviceMode === "dine_in" || serviceMode === "pickup";
   const deliveryFee =
-    subtotal === 0 || isDineInOrPickup || subtotal >= FREE_DELIVERY_THRESHOLD
+    subtotal === 0 || isDineInOrPickup
       ? 0
-      : STANDARD_DELIVERY_FEE;
+      : getClassroomDeliveryFee(
+          selectedBuilding.id,
+          subtotal,
+          FREE_DELIVERY_THRESHOLD,
+          STANDARD_DELIVERY_FEE
+        );
+  const maxPrepMinutes = Math.max(
+    4,
+    ...items.map((e) => e.dish.prepMinutes ?? 4)
+  );
+  const classroomEta = estimateClassroomDeliveryMinutes(
+    selectedBuilding.id,
+    floor,
+    maxPrepMinutes
+  );
+  const formattedClassroomAddr = formatClassroomAddress(
+    selectedBuilding.id,
+    floor,
+    room
+  );
   const { discount: comboDiscount } = calculateComboSavings(
     items.map((e) => ({ dishId: e.dish.id, quantity: e.quantity }))
   );
@@ -268,7 +311,7 @@ export function CartDrawer({
     if (serviceMode === "pickup") {
       return t("Yessenov University · CANTEEN / URBO / YoGood (2-қабат) · WeDrink (3-қабат) (Өзім аламын)");
     }
-    return campusAddress.trim();
+    return formattedClassroomAddr;
   }
 
   async function handleSubmitOrder(e: React.FormEvent) {
@@ -277,6 +320,11 @@ export function CartDrawer({
 
     if (items.length === 0) {
       setError(t("Себет бос. Алдымен өнім таңдаңыз."));
+      return;
+    }
+
+    if (serviceMode === "delivery" && room.trim().length < 1) {
+      setError(t("Аудитория немесе кабинет нөмірін енгізіңіз."));
       return;
     }
 
@@ -296,6 +344,16 @@ export function CartDrawer({
           phone,
           address: addressToSend,
           serviceMode,
+          ...(serviceMode === "delivery"
+            ? {
+                classroomDelivery: {
+                  buildingId: selectedBuilding.id,
+                  floor,
+                  room: room.trim(),
+                  dropoffMode,
+                },
+              }
+            : {}),
           paymentMethod,
           comment,
           ...(telegramHandle.trim()
@@ -321,8 +379,8 @@ export function CartDrawer({
         onSaveProfileFromCheckout({
           name: customerName.trim(),
           phone: phone.trim(),
-          ...(serviceMode === "delivery" && campusAddress.trim()
-            ? { defaultAddress: campusAddress.trim() }
+          ...(serviceMode === "delivery" && room.trim()
+            ? { defaultAddress: formattedClassroomAddr }
             : {}),
           telegramHandle: telegramHandle.trim(),
           defaultServiceMode: serviceMode,
@@ -330,7 +388,7 @@ export function CartDrawer({
       } else {
         setCustomerName("");
         setPhone("");
-        setCampusAddress("");
+        setRoom("");
         setTelegramHandle("");
       }
 
@@ -695,22 +753,169 @@ export function CartDrawer({
                 )}
 
                 {serviceMode === "delivery" && (
-                  <div>
-                    <label
-                      htmlFor="order-address"
-                      className="block text-xs font-semibold text-stone-600 mb-1"
-                    >
-                      {t("Корпус және аудитория / кабинет")}
-                    </label>
-                    <input
-                      id="order-address"
-                      type="text"
-                      required
-                      value={campusAddress}
-                      onChange={(e) => setCampusAddress(e.target.value)}
-                      placeholder={t("Мысалы: Бас корпус, 314-аудитория")}
-                      className="w-full px-3.5 py-2.5 text-sm bg-[#F7F5F4] border border-stone-200 rounded-lg focus:outline-none focus:border-[#6B1D2F]"
-                    />
+                  <div className="bg-[#F7F5F4] border border-stone-200 rounded-xl p-3.5 space-y-3">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#181416]">
+                        <Building2 className="w-3.5 h-3.5 text-[#6B1D2F]" />
+                        <span>{t("Оқу корпусы")}</span>
+                      </span>
+                      <span className="font-mono text-[11px] font-semibold text-[#6B1D2F] tabular-nums">
+                        {deliveryFee === 0
+                          ? t("Тегін")
+                          : `${selectedBuilding.deliveryFee.toLocaleString("ru-RU")} ₸`}
+                      </span>
+                    </div>
+
+                    <div className="flex flex-wrap gap-1.5">
+                      {CAMPUS_BUILDINGS.map((b) => {
+                        const active = selectedBuilding.id === b.id;
+                        return (
+                          <button
+                            key={b.id}
+                            type="button"
+                            onClick={() => {
+                              setBuildingId(b.id);
+                              if (!b.floors.includes(floor)) {
+                                setFloor(b.floors[0] ?? 1);
+                              }
+                            }}
+                            className={`px-2.5 py-1.5 rounded-lg border text-[11px] font-semibold transition-colors cursor-pointer ${
+                              active
+                                ? "bg-[#6B1D2F] text-white border-[#6B1D2F]"
+                                : "bg-white text-stone-700 border-stone-200 hover:border-[#6B1D2F]/50"
+                            }`}
+                          >
+                            <span>{t(b.shortName)}</span>
+                            <span
+                              className={`ml-1 font-mono text-[10px] ${
+                                active ? "text-white/80" : "text-stone-400"
+                              }`}
+                            >
+                              {subtotal >= FREE_DELIVERY_THRESHOLD
+                                ? "0 ₸"
+                                : `${b.deliveryFee} ₸`}
+                            </span>
+                          </button>
+                        );
+                      })}
+                    </div>
+
+                    <div>
+                      <span className="block text-[11px] font-semibold text-stone-600 mb-1">
+                        {t("Қабат")}
+                      </span>
+                      <div className="flex flex-wrap gap-1.5">
+                        {selectedBuilding.floors.map((f) => {
+                          const active = floor === f;
+                          return (
+                            <button
+                              key={f}
+                              type="button"
+                              onClick={() => setFloor(f)}
+                              className={`px-2.5 py-1 rounded-lg border text-[11px] font-mono font-semibold transition-colors cursor-pointer ${
+                                active
+                                  ? "bg-[#181416] text-white border-[#181416]"
+                                  : "bg-white text-stone-700 border-stone-200 hover:border-stone-300"
+                              }`}
+                            >
+                              {t("{n}-қабат", { n: f })}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+
+                    <div>
+                      <label
+                        htmlFor="order-room"
+                        className="block text-[11px] font-semibold text-stone-600 mb-1"
+                      >
+                        {t("Аудитория / кабинет нөмірі")}
+                      </label>
+                      {(selectedBuilding.quickRoomsByFloor[floor] ?? []).length > 0 && (
+                        <div className="flex flex-wrap gap-1.5 mb-2">
+                          {(selectedBuilding.quickRoomsByFloor[floor] ?? []).map(
+                            (quickRoom) => {
+                              const active = room.trim() === quickRoom;
+                              return (
+                                <button
+                                  key={quickRoom}
+                                  type="button"
+                                  onClick={() => setRoom(quickRoom)}
+                                  className={`px-2 py-1 rounded-md border text-[11px] font-medium transition-colors cursor-pointer ${
+                                    active
+                                      ? "bg-[#6B1D2F]/10 border-[#6B1D2F] text-[#6B1D2F] font-semibold"
+                                      : "bg-white border-stone-200 text-stone-600 hover:border-stone-300"
+                                  }`}
+                                >
+                                  {t(quickRoom)}
+                                </button>
+                              );
+                            }
+                          )}
+                        </div>
+                      )}
+                      <input
+                        id="order-room"
+                        type="text"
+                        required
+                        value={room}
+                        onChange={(e) => setRoom(e.target.value)}
+                        placeholder={t("Мысалы: 314 немесе Т-201")}
+                        className="w-full px-3 py-2 text-sm bg-white border border-stone-200 rounded-lg focus:outline-none focus:border-[#6B1D2F]"
+                      />
+                    </div>
+
+                    <div>
+                      <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-stone-600 mb-1.5">
+                        <ShieldCheck className="w-3.5 h-3.5 text-[#6B1D2F]" />
+                        <span>{t("Тапсыру тәсілі")}</span>
+                      </span>
+                      <div className="grid grid-cols-2 gap-1.5">
+                        {CLASSROOM_DROPOFF_OPTIONS.map((opt) => {
+                          const active = dropoffMode === opt.id;
+                          return (
+                            <button
+                              key={opt.id}
+                              type="button"
+                              onClick={() => setDropoffMode(opt.id)}
+                              className={`text-left px-2.5 py-2 rounded-lg border transition-colors cursor-pointer ${
+                                active
+                                  ? "bg-white border-[#6B1D2F] ring-1 ring-[#6B1D2F]/25"
+                                  : "bg-white/70 border-stone-200 hover:border-stone-300"
+                              }`}
+                            >
+                              <p
+                                className={`text-[11px] font-semibold leading-tight ${
+                                  active ? "text-[#6B1D2F]" : "text-[#181416]"
+                                }`}
+                              >
+                                {t(opt.label)}
+                              </p>
+                              <p className="text-[10px] text-stone-500 leading-tight mt-0.5">
+                                {t(opt.hint)}
+                              </p>
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+
+                    <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-stone-200/80 text-[11px] text-stone-700">
+                      <span className="inline-flex items-center gap-1.5 min-w-0 font-medium">
+                        <MapPin className="w-3.5 h-3.5 text-[#6B1D2F] shrink-0" />
+                        <span className="truncate">
+                          {t(selectedBuilding.name)}, {t("{n}-қабат", { n: floor })}
+                          {room.trim() ? `, ${t(room.trim())}` : ""}
+                        </span>
+                      </span>
+                      <span className="font-mono font-semibold text-[#6B1D2F] tabular-nums shrink-0">
+                        ~{classroomEta} {t("мин")} ·{" "}
+                        {deliveryFee === 0
+                          ? t("Тегін")
+                          : `${deliveryFee.toLocaleString("ru-RU")} ₸`}
+                      </span>
+                    </div>
                   </div>
                 )}
 

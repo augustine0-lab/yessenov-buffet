@@ -1,16 +1,20 @@
 import { t } from "../i18n";
 import { useState } from "react";
 import {
+  Building2,
   CheckCircle2,
   ChefHat,
   Clock,
+  KeyRound,
   Monitor,
+  Navigation,
   Package,
   Phone,
   QrCode,
   RotateCcw,
   Search,
   Send,
+  ShieldCheck,
   Star,
   Truck,
   ArrowRight,
@@ -18,6 +22,7 @@ import {
 } from "lucide-react";
 import { DELIVERY_STEPS } from "../data/menu";
 import type { DeliveryStatus, Order } from "../data/menu";
+import { getClassroomRouteSteps, getDropoffOption } from "../data/classrooms";
 
 interface DeliveryTrackerProps {
   orders: Order[];
@@ -122,6 +127,14 @@ export function DeliveryTracker({
             >
               <Monitor className="w-4 h-4" />
               <span>{t("Тапсырыс таблосын ашу")}</span>
+            </a>
+
+            <a
+              href="#/courier"
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-stone-700 bg-[#F7F5F4] border border-stone-200 hover:border-[#6B1D2F] hover:text-[#6B1D2F] rounded-xl transition-colors whitespace-nowrap shrink-0"
+            >
+              <Truck className="w-4 h-4" />
+              <span>{t("Курьер панелі")}</span>
             </a>
 
             <form onSubmit={handleLookup} className="flex items-center gap-2">
@@ -242,6 +255,151 @@ export function DeliveryTracker({
                   />
                 </div>
               </div>
+
+              {activeOrder.serviceMode === "delivery" && (
+                <div className="mb-6 bg-white border border-stone-200 rounded-xl p-4 sm:p-5 space-y-4">
+                  <div className="flex flex-wrap items-start justify-between gap-3">
+                    <div className="min-w-0">
+                      <p className="inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wide text-[#6B1D2F]">
+                        <Building2 className="w-3.5 h-3.5" />
+                        <span>
+                          {activeOrder.classroomDelivery
+                            ? `${t(activeOrder.classroomDelivery.buildingName)} · ${t("{n}-қабат", { n: activeOrder.classroomDelivery.floor })}`
+                            : t("Аудиторияға")}
+                        </span>
+                      </p>
+                      <p className="font-display text-base sm:text-lg font-bold text-[#181416] mt-0.5 break-words">
+                        {activeOrder.classroomDelivery
+                          ? activeOrder.classroomDelivery.room
+                          : activeOrder.address}
+                      </p>
+                      {activeOrder.classroomDelivery && (
+                        <div className="mt-1.5 flex flex-wrap items-center gap-1.5 text-xs">
+                          <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-stone-100 text-stone-700 font-medium">
+                            <ShieldCheck className="w-3.5 h-3.5 text-[#6B1D2F]" />
+                            <span>
+                              {t(getDropoffOption(activeOrder.classroomDelivery.dropoffMode).label)}
+                              {" · "}
+                              {t(getDropoffOption(activeOrder.classroomDelivery.dropoffMode).hint)}
+                            </span>
+                          </span>
+                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-[#F7F5F4] border border-stone-200 font-mono text-[11px] text-stone-600">
+                            <Navigation className="w-3 h-3 text-[#6B1D2F]" />
+                            <span>
+                              {t("~{min} мин жаяу", {
+                                min: activeOrder.classroomDelivery.walkMinutes,
+                              })}
+                            </span>
+                          </span>
+                        </div>
+                      )}
+                    </div>
+
+                    {activeOrder.classroomDelivery?.handoffCode && (
+                      activeOrder.status !== "delivered" ? (
+                        <div className="px-3.5 py-2.5 rounded-xl bg-[#6B1D2F]/8 border border-[#6B1D2F]/25 text-center shrink-0">
+                          <p className="inline-flex items-center gap-1 text-[10px] font-semibold uppercase tracking-wide text-[#6B1D2F]">
+                            <KeyRound className="w-3 h-3" />
+                            <span>{t("Алу PIN-коды — курьерге көрсетіңіз")}</span>
+                          </p>
+                          <p className="font-mono text-xl font-bold tracking-[0.22em] text-[#181416] tabular-nums mt-0.5">
+                            {activeOrder.classroomDelivery.handoffCode}
+                          </p>
+                        </div>
+                      ) : (
+                        <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-semibold shrink-0">
+                          <CheckCircle2 className="w-4 h-4" />
+                          <span>
+                            {activeOrder.classroomDelivery.deliveredMode === "silent_door"
+                              ? t("Есік алдына қалдырылды")
+                              : t("PIN арқылы расталды")}
+                          </span>
+                        </span>
+                      )
+                    )}
+                  </div>
+
+                  {activeOrder.classroomDelivery && (
+                    <div className="pt-3 border-t border-stone-100">
+                      <p className="text-[11px] font-semibold text-stone-500 mb-2">
+                        {t("Кампус ішіндегі бағыт")}
+                      </p>
+                      <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                        {getClassroomRouteSteps(activeOrder.classroomDelivery).map(
+                          (step, idx) => {
+                            const routeActiveIdx =
+                              activeOrder.status === "delivered"
+                                ? 4
+                                : activeOrder.status === "delivering"
+                                  ? 2
+                                  : activeOrder.status === "packing"
+                                    ? 1
+                                    : 0;
+                            const isDone = idx < routeActiveIdx;
+                            const isActive = idx === routeActiveIdx;
+                            const stepLabel = step.labelKey
+                              ? t(
+                                  step.labelKey,
+                                  Object.fromEntries(
+                                    Object.entries(step.labelVars ?? {}).map(
+                                      ([k, v]) => [
+                                        k,
+                                        typeof v === "string" ? t(v) : v,
+                                      ]
+                                    )
+                                  )
+                                )
+                              : t(step.label);
+                            const stepDetail = step.detailKey
+                              ? t(
+                                  step.detailKey,
+                                  Object.fromEntries(
+                                    Object.entries(step.detailVars ?? {}).map(
+                                      ([k, v]) => [
+                                        k,
+                                        typeof v === "string" ? t(v) : v,
+                                      ]
+                                    )
+                                  )
+                                )
+                              : t(step.detail);
+                            return (
+                              <div
+                                key={step.id}
+                                className={`rounded-lg border px-2.5 py-2 transition-colors ${
+                                  isActive
+                                    ? "bg-[#6B1D2F]/8 border-[#6B1D2F] text-[#181416]"
+                                    : isDone
+                                      ? "bg-emerald-50/70 border-emerald-200 text-emerald-950"
+                                      : "bg-[#F7F5F4] border-stone-200 text-stone-400"
+                                }`}
+                              >
+                                <div className="flex items-center gap-1.5">
+                                  <span
+                                    className={`w-2 h-2 rounded-full shrink-0 ${
+                                      isActive
+                                        ? "bg-[#6B1D2F] animate-pulse"
+                                        : isDone
+                                          ? "bg-emerald-600"
+                                          : "bg-stone-300"
+                                    }`}
+                                  />
+                                  <p className="text-[11px] font-semibold truncate">
+                                    {stepLabel}
+                                  </p>
+                                </div>
+                                <p className="text-[10px] opacity-80 truncate mt-0.5 pl-3.5">
+                                  {stepDetail}
+                                </p>
+                              </div>
+                            );
+                          }
+                        )}
+                      </div>
+                    </div>
+                  )}
+                </div>
+              )}
 
               <div className="flex flex-wrap items-center justify-between gap-4 pb-6 border-b border-stone-200">
                 <div>

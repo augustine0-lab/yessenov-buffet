@@ -9,6 +9,15 @@ import {
   getEffectiveDishPrice,
 } from "../../src/data/menu.ts";
 import { isValidBreakSlot } from "../../src/data/hours.ts";
+import {
+  estimateClassroomDeliveryMinutes,
+  formatClassroomAddress,
+  generateHandoffCode,
+  getClassroomDeliveryFee,
+  getDropoffOption,
+  validateClassroomDeliveryInput,
+} from "../../src/data/classrooms.ts";
+import type { ClassroomDeliveryInfo } from "../../src/data/classrooms.ts";
 import type {
   KaspiQrInfo,
   Order,
@@ -266,6 +275,7 @@ export function createPublicRouter(
       phone,
       address,
       serviceMode,
+      classroomDelivery,
       paymentMethod,
       telegramHandle,
       comment,
@@ -275,13 +285,46 @@ export function createPublicRouter(
       usePoints,
     } = req.body ?? {};
 
+    const validServiceMode: ServiceMode =
+      serviceMode === "dine_in" ||
+      serviceMode === "pickup" ||
+      serviceMode === "delivery"
+        ? serviceMode
+        : "dine_in";
+
+    let resolvedClassroom: ClassroomDeliveryInfo | undefined;
+    if (
+      validServiceMode === "delivery" &&
+      classroomDelivery !== undefined &&
+      classroomDelivery !== null
+    ) {
+      const validated = validateClassroomDeliveryInput(classroomDelivery);
+      if (!validated.ok) {
+        res.status(400).json({ error: validated.error });
+        return;
+      }
+      resolvedClassroom = {
+        ...validated.value,
+        handoffCode: generateHandoffCode(),
+      };
+    }
+
+    const resolvedAddress = resolvedClassroom
+      ? formatClassroomAddress(
+          resolvedClassroom.buildingId,
+          resolvedClassroom.floor,
+          resolvedClassroom.room
+        )
+      : typeof address === "string"
+        ? address.trim().slice(0, 240)
+        : "";
+
     if (
       typeof customerName !== "string" ||
       customerName.trim().length < 2 ||
       typeof phone !== "string" ||
       phone.trim().length < 6 ||
-      typeof address !== "string" ||
-      address.trim().length < 3
+      resolvedAddress.length < 3
     ) {
       res.status(400).json({
         error:
@@ -414,19 +457,17 @@ export function createPublicRouter(
         }
       }
 
-      const validServiceMode: ServiceMode =
-        serviceMode === "dine_in" ||
-        serviceMode === "pickup" ||
-        serviceMode === "delivery"
-          ? serviceMode
-          : "dine_in";
-
       const isDineInOrPickup =
         validServiceMode === "dine_in" || validServiceMode === "pickup";
       const deliveryFee =
         isDineInOrPickup || subtotal >= FREE_DELIVERY_THRESHOLD
           ? 0
-          : STANDARD_DELIVERY_FEE;
+          : getClassroomDeliveryFee(
+              resolvedClassroom?.buildingId,
+              subtotal,
+              FREE_DELIVERY_THRESHOLD,
+              STANDARD_DELIVERY_FEE
+            );
 
       const { discount: comboDiscount, appliedCombos } =
         calculateComboSavings(validatedItems);
@@ -490,13 +531,33 @@ export function createPublicRouter(
         validPayment === "online"
           ? `KP-${id.replace("-", "")}-${crypto.randomBytes(2).toString("hex").toUpperCase()}`
           : undefined;
+      const maxPrepMinutes = Math.max(
+        4,
+        ...validatedItems.map((it) => store.getMenuItem(it.dishId)?.prepMinutes ?? 4)
+      );
+      const estimatedMinutes = resolvedClassroom
+        ? estimateClassroomDeliveryMinutes(
+            resolvedClassroom.buildingId,
+            resolvedClassroom.floor,
+            maxPrepMinutes
+          )
+        : isDineInOrPickup
+          ? 6
+          : 15;
+
+      const initialNote = resolvedPickupSlot
+        ? `Тапсырыс қабылданды (${resolvedPickupSlot} үзілісіне дайындалады)`
+        : resolvedClassroom
+          ? `${resolvedClassroom.buildingName}, ${resolvedClassroom.floor}-қабат, ${resolvedClassroom.room} · ${getDropoffOption(resolvedClassroom.dropoffMode).label}`
+          : "Тапсырыс қабылданды, 2-қабат сөресіне берілді";
 
       const newOrder: Order = {
         id,
         customerName: customerName.trim().slice(0, 120),
         phone: phone.trim().slice(0, 40),
-        address: address.trim().slice(0, 240),
+        address: resolvedAddress,
         serviceMode: validServiceMode,
+        ...(resolvedClassroom ? { classroomDelivery: resolvedClassroom } : {}),
         paymentMethod: validPayment,
         paymentStatus: "pending",
         ...(kaspiRef ? { kaspiRef } : {}),
@@ -521,16 +582,14 @@ export function createPublicRouter(
             : "CANTEEN · URBO · YoGood · WeDrink"
           : "Кампус курьері",
         courierPhone: "+7 (7292) 78-87-88",
-        estimatedMinutes: isDineInOrPickup ? 6 : 15,
+        estimatedMinutes,
         createdAt: now.toISOString(),
         updatedAt: now.toISOString(),
         timeline: [
           {
             status: "received",
             timestamp: formatTime(now),
-            note: resolvedPickupSlot
-              ? `Тапсырыс қабылданды (${resolvedPickupSlot} үзілісіне дайындалады)`
-              : "Тапсырыс қабылданды, 2-қабат сөресіне берілді",
+            note: initialNote,
           },
         ],
       };

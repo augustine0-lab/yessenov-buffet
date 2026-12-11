@@ -9,6 +9,8 @@
 import { URBO_MENU_ITEMS } from "./urbo.ts";
 import { YOGOOD_MENU_ITEMS } from "./yogood.ts";
 import { WEDRINK_MENU_ITEMS } from "./wedrink.ts";
+import type { ClassroomDeliveryInfo } from "./classrooms.ts";
+export type { ClassroomDeliveryInfo } from "./classrooms.ts";
 
 // ---------- Отделы, категории, зоны ----------
 
@@ -182,6 +184,7 @@ export interface Order {
   phone: string;
   address: string;
   serviceMode: ServiceMode;
+  classroomDelivery?: ClassroomDeliveryInfo;
   paymentMethod: "online" | "cash" | "card_courier";
   paymentStatus?: PaymentStatus;
   kaspiRef?: string;

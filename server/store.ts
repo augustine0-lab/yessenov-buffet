@@ -557,6 +557,146 @@ export class BuffetStore {
     });
   }
 
+  assignOrderCourier(
+    id: string,
+    runner: {
+      runnerName: string;
+      runnerPhone?: string;
+      runnerId?: string;
+      startDelivering?: boolean;
+    }
+  ):
+    | { ok: true; order: Order }
+    | { ok: false; status: 400 | 404 | 409; error: string } {
+    return this.runInTransaction(() => {
+      const order = this.getOrder(id);
+      if (!order) {
+        return { ok: false, status: 404, error: "Тапсырыс табылмады." };
+      }
+      if (order.serviceMode !== "delivery") {
+        return {
+          ok: false,
+          status: 400,
+          error: "Бұл тапсырыс аудиторияға жеткізуге жатпайды.",
+        };
+      }
+      if (order.status === "delivered") {
+        return {
+          ok: false,
+          status: 409,
+          error: "Бұл тапсырыс әлдеқашан тапсырылған.",
+        };
+      }
+      const runnerName = runner.runnerName.trim().slice(0, 80);
+      if (runnerName.length < 2) {
+        return { ok: false, status: 400, error: "Курьер атын енгізіңіз." };
+      }
+
+      order.courierName = runnerName;
+      if (runner.runnerPhone && runner.runnerPhone.trim()) {
+        order.courierPhone = runner.runnerPhone.trim().slice(0, 40);
+      }
+      if (order.classroomDelivery) {
+        order.classroomDelivery.runnerName = runnerName;
+        if (runner.runnerId && runner.runnerId.trim()) {
+          order.classroomDelivery.runnerId = runner.runnerId.trim().slice(0, 40);
+        }
+      }
+
+      const deliveringIdx = STATUS_SEQUENCE.indexOf("delivering");
+      if (
+        runner.startDelivering &&
+        STATUS_SEQUENCE.indexOf(order.status) < deliveringIdx
+      ) {
+        while (STATUS_SEQUENCE.indexOf(order.status) < deliveringIdx) {
+          if (!this.advanceOrderInMemory(order)) break;
+        }
+        const last = order.timeline[order.timeline.length - 1];
+        if (last && last.status === "delivering") {
+          last.note = `Курьер ${runnerName} аудиторияға жолға шықты`;
+        }
+      } else {
+        const now = new Date();
+        order.updatedAt = now.toISOString();
+        order.timeline.push({
+          status: order.status,
+          timestamp: formatTime(now),
+          note: `Курьер тағайындалды: ${runnerName}`,
+        });
+      }
+
+      this.saveOrder(order);
+      return { ok: true, order };
+    });
+  }
+
+  completeClassroomDelivery(
+    id: string,
+    opts: { handoffCode?: string; bypassPin?: boolean; runnerName?: string }
+  ):
+    | { ok: true; order: Order }
+    | { ok: false; status: 400 | 404; error: string } {
+    return this.runInTransaction(() => {
+      const order = this.getOrder(id);
+      if (!order) {
+        return { ok: false, status: 404, error: "Тапсырыс табылмады." };
+      }
+      const expectedPin = order.classroomDelivery?.handoffCode;
+      const enteredPin =
+        typeof opts.handoffCode === "string" ? opts.handoffCode.trim() : "";
+      if (expectedPin && !opts.bypassPin) {
+        if (!enteredPin) {
+          return {
+            ok: false,
+            status: 400,
+            error: "4 таңбалы PIN-кодты енгізіңіз.",
+          };
+        }
+        if (enteredPin !== expectedPin) {
+          return {
+            ok: false,
+            status: 400,
+            error:
+              "PIN-код сәйкес келмейді. Студенттің экранындағы 4 таңбалы кодты тексеріңіз.",
+          };
+        }
+      }
+
+      const cleanRunner =
+        typeof opts.runnerName === "string" ? opts.runnerName.trim() : "";
+      if (
+        cleanRunner.length >= 2 &&
+        (!order.courierName || order.courierName === "Кампус курьері")
+      ) {
+        order.courierName = cleanRunner.slice(0, 80);
+        if (order.classroomDelivery) {
+          order.classroomDelivery.runnerName = cleanRunner.slice(0, 80);
+        }
+      }
+
+      if (order.classroomDelivery) {
+        order.classroomDelivery.deliveredMode = opts.bypassPin
+          ? "silent_door"
+          : "pin";
+      }
+
+      const deliveredIdx = STATUS_SEQUENCE.indexOf("delivered");
+      while (STATUS_SEQUENCE.indexOf(order.status) < deliveredIdx) {
+        if (!this.advanceOrderInMemory(order)) break;
+      }
+
+      const last = order.timeline[order.timeline.length - 1];
+      if (last && last.status === "delivered") {
+        last.note = opts.bypassPin
+          ? "Тапсырыс есік алдына үнсіз қойылды (PIN-сіз)"
+          : "PIN-код расталды · Аудиторияға сәтті тапсырылды";
+      }
+
+      this.saveOrder(order);
+      return { ok: true, order };
+    });
+  }
+
   getOrderVenues(order: Order): VenueName[] {
     const dishIds = Array.from(new Set(order.items.map((i) => i.dishId)));
     if (dishIds.length === 0) return ["CANTEEN"];
