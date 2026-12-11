@@ -20,6 +20,7 @@ import { setLang, t, useLang } from "../i18n";
 import { VENUES } from "../data/menu";
 import type { DeliveryStatus, MenuItem, Order, VenueName } from "../data/menu";
 import { getDropoffOption } from "../data/classrooms";
+import { getCustomDrinkRecipeText } from "../data/drinkBuilder";
 import { resolveAssetUrl } from "../lib/assets";
 import {
   aggregateKdsPrepItems,
@@ -484,12 +485,15 @@ export function KitchenDisplay() {
         <p className="text-xs text-stone-500 leading-snug">{order.address}</p>
 
         <ul className="space-y-1.5 pt-2 border-t border-stone-100">
-          {order.items.map((it) => {
+          {order.items.map((it, idx) => {
             const itemVenue = venueByDishId.get(it.dishId);
             const matchesSelectedVenue =
               venueFilter !== "Барлығы" && itemVenue === venueFilter;
-            const checkKey = `${order.id}::${it.dishId}::${it.optionLabel ?? ""}`;
+            const checkKey = `${order.id}::${it.dishId}::${it.optionLabel ?? ""}::${idx}`;
             const isChecked = isPrepTicket && checkedItems.has(checkKey);
+            const drinkSpec = it.customDrink
+              ? getCustomDrinkRecipeText(it.customDrink, t)
+              : "";
             return (
               <li key={checkKey}>
                 {isPrepTicket ? (
@@ -515,12 +519,20 @@ export function KitchenDisplay() {
                       >
                         {isChecked && <Check className="w-3 h-3" />}
                       </span>
-                      <span className="min-w-0 truncate">
-                        <span className="text-[10px] font-semibold text-[#6B1D2F] mr-1.5">
-                          {itemVenue ?? "CANTEEN"}
+                      <span className="min-w-0">
+                        <span className="block truncate">
+                          <span className="text-[10px] font-semibold text-[#6B1D2F] mr-1.5">
+                            {itemVenue ?? "CANTEEN"}
+                          </span>
+                          {t(it.name)}
+                          {it.optionLabel ? ` (${t(it.optionLabel)})` : ""}
                         </span>
-                        {t(it.name)}
-                        {it.optionLabel ? ` (${t(it.optionLabel)})` : ""}
+                        {it.customDrink && (
+                          <span className="block text-[11px] font-medium text-[#6B1D2F] truncate">
+                            {it.customDrink.customName ? `«${it.customDrink.customName}» · ` : ""}
+                            {drinkSpec}
+                          </span>
+                        )}
                       </span>
                     </span>
                     <span className="font-mono tabular-nums text-xs font-bold bg-stone-100 px-2 py-0.5 rounded shrink-0 no-underline">
@@ -536,11 +548,19 @@ export function KitchenDisplay() {
                     }`}
                   >
                     <span className="min-w-0">
-                      <span className="text-[10px] font-semibold text-[#6B1D2F] mr-1.5">
-                        {itemVenue ?? "CANTEEN"}
+                      <span className="block">
+                        <span className="text-[10px] font-semibold text-[#6B1D2F] mr-1.5">
+                          {itemVenue ?? "CANTEEN"}
+                        </span>
+                        {t(it.name)}
+                        {it.optionLabel ? ` (${t(it.optionLabel)})` : ""}
                       </span>
-                      {t(it.name)}
-                      {it.optionLabel ? ` (${t(it.optionLabel)})` : ""}
+                      {it.customDrink && (
+                        <span className="block text-[11px] font-medium text-[#6B1D2F]">
+                          {it.customDrink.customName ? `«${it.customDrink.customName}» · ` : ""}
+                          {drinkSpec}
+                        </span>
+                      )}
                     </span>
                     <span className="font-mono tabular-nums text-xs font-bold bg-stone-100 px-2 py-0.5 rounded shrink-0">
                       ×{it.quantity}

@@ -10,7 +10,9 @@ import { URBO_MENU_ITEMS } from "./urbo.ts";
 import { YOGOOD_MENU_ITEMS } from "./yogood.ts";
 import { WEDRINK_MENU_ITEMS } from "./wedrink.ts";
 import type { ClassroomDeliveryInfo } from "./classrooms.ts";
+import type { CustomDrinkOrderData } from "./drinkBuilder.ts";
 export type { ClassroomDeliveryInfo } from "./classrooms.ts";
+export type { CustomDrinkOrderData } from "./drinkBuilder.ts";
 
 // ---------- Отделы, категории, зоны ----------
 
@@ -167,6 +169,7 @@ export interface OrderItem {
   dishId: string;
   name: string;
   optionLabel?: string;
+  customDrink?: CustomDrinkOrderData;
   price: number;
   quantity: number;
   image: string;

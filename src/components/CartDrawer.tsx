@@ -42,6 +42,11 @@ import type {
   CampusBuildingId,
   ClassroomDropoffMode,
 } from "../data/classrooms";
+import {
+  getCustomDrinkKey,
+  getCustomDrinkRecipeText,
+} from "../data/drinkBuilder";
+import type { CustomDrinkOrderData } from "../data/drinkBuilder";
 import { SafeImage } from "./SafeImage";
 import { getBreakSlotsForNow, getOpenStatus } from "../data/hours";
 import {
@@ -55,10 +60,18 @@ export interface CartEntry {
   dish: MenuItem;
   quantity: number;
   option?: MenuOption;
+  customDrink?: CustomDrinkOrderData;
 }
 
-export function getCartEntryKey(dishId: string, optionLabel?: string): string {
-  return optionLabel ? `${dishId}::${optionLabel}` : dishId;
+export function getCartEntryKey(
+  dishId: string,
+  optionLabel?: string,
+  customDrink?: CustomDrinkOrderData
+): string {
+  const base = optionLabel ? `${dishId}::${optionLabel}` : dishId;
+  return customDrink
+    ? `${base}::custom::${getCustomDrinkKey(customDrink)}`
+    : base;
 }
 
 interface CartDrawerProps {
@@ -170,7 +183,7 @@ export function CartDrawer({
       Date.now(),
       entry.option?.price
     );
-    return sum + price * entry.quantity;
+    return sum + (price + (entry.customDrink?.extraPrice ?? 0)) * entry.quantity;
   }, 0);
 
   // Promo code + loyalty points
@@ -366,6 +379,7 @@ export function CartDrawer({
             dishId: entry.dish.id,
             quantity: entry.quantity,
             ...(entry.option ? { optionLabel: entry.option.label } : {}),
+            ...(entry.customDrink ? { customDrink: entry.customDrink } : {}),
           })),
         }),
       });
@@ -516,13 +530,17 @@ export function CartDrawer({
                 {items.map((entry) => {
                   const entryKey = getCartEntryKey(
                     entry.dish.id,
-                    entry.option?.label
+                    entry.option?.label,
+                    entry.customDrink
                   );
                   const pricing = getEffectiveDishPrice(
                     entry.dish,
                     Date.now(),
                     entry.option?.price
                   );
+                  const extra = entry.customDrink?.extraPrice ?? 0;
+                  const unitPrice = pricing.price + extra;
+                  const unitBasePrice = pricing.basePrice + extra;
                   const totalDishInCart = items
                     .filter((e) => e.dish.id === entry.dish.id)
                     .reduce((sum, e) => sum + e.quantity, 0);
@@ -549,25 +567,35 @@ export function CartDrawer({
                         </p>
                         <h3 className="text-sm font-semibold text-[#181416] truncate">
                           {t(entry.dish.name)}
+                          {entry.customDrink?.customName
+                            ? ` («${entry.customDrink.customName}»)`
+                            : ""}
                         </h3>
                         {entry.option && (
                           <p className="text-xs font-medium text-[#6B1D2F] mt-0.5 truncate">
                             {t(entry.option.label)}
                           </p>
                         )}
+                        {entry.customDrink && (
+                          <p className="text-[11px] font-medium text-[#6B1D2F] mt-0.5 line-clamp-2">
+                            {getCustomDrinkRecipeText(entry.customDrink, t)}
+                          </p>
+                        )}
                         <p className="text-xs text-stone-500 mt-0.5 tabular-nums">
-                          {entry.dish.weight} · {entry.dish.nutrition.calories}{" "}
+                          {entry.dish.weight} ·{" "}
+                          {entry.customDrink?.totalCalories ??
+                            entry.dish.nutrition.calories}{" "}
                           {t("ккал")}
                         </p>
                         <p className="font-mono tabular-nums text-sm font-semibold text-[#6B1D2F] mt-1">
-                          {(pricing.price * entry.quantity).toLocaleString(
+                          {(unitPrice * entry.quantity).toLocaleString(
                             "ru-RU"
                           )}{" "}
                           ₸
                           {pricing.isDiscounted && (
                             <span className="ml-2 text-xs text-stone-400 line-through font-normal">
                               {(
-                                pricing.basePrice * entry.quantity
+                                unitBasePrice * entry.quantity
                               ).toLocaleString("ru-RU")}{" "}
                               ₸
                             </span>

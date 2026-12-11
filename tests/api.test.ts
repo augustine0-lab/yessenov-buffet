@@ -1040,4 +1040,89 @@ test("Доставка в учебные аудитории: тариф, PIN, /a
   assert.ok((deliveredBody.order.pointsEarned ?? 0) > 0);
 });
 
+test("Авторский напиток (customDrink) + промокод LUCKY5 (−5%) на сервере Express", async () => {
+  const promoCheck = await fetch(
+    `${BASE}/api/promo/validate`,
+    json({ code: "LUCKY5", subtotal: 1000 })
+  );
+  assert.equal(promoCheck.status, 200);
+  const promoData = await promoCheck.json();
+  assert.equal(promoData.code, "LUCKY5");
+  assert.equal(promoData.discount, 50);
 
+  const badDrinkRes = await fetch(
+    `${BASE}/api/orders`,
+    json({
+      customerName: "Дана",
+      phone: "+77019998877",
+      address: "2-қабат стойкасы",
+      serviceMode: "pickup",
+      paymentMethod: "online",
+      items: [
+        {
+          dishId: "urbo-latte",
+          quantity: 1,
+          customDrink: {
+            baseId: "coffee_latte",
+            milkId: "unknown_milk",
+            syrupId: "none",
+            toppingIds: [],
+            iceLevel: "normal",
+            sweetness: 75,
+            customName: "",
+          },
+        },
+      ],
+    })
+  );
+  assert.equal(badDrinkRes.status, 400);
+  const badDrinkBody = await badDrinkRes.json();
+  assert.match(badDrinkBody.error, /Сүт түрі/);
+
+  const menuRes = await fetch(`${BASE}/api/menu`);
+  const menuBody = (await menuRes.json()) as {
+    items: Array<{ id: string; price: number; options?: Array<{ label: string; price: number }> }>;
+  };
+  const latte = menuBody.items.find((m) => m.id === "urbo-latte");
+  assert.ok(latte);
+  const opt = latte.options?.find((o) => o.label === "0.3 л");
+  const baseUnitPrice = opt ? opt.price : latte.price;
+
+  const okRes = await fetch(
+    `${BASE}/api/orders`,
+    json({
+      customerName: "Дана",
+      phone: "+77019998877",
+      address: "2-қабат стойкасы",
+      serviceMode: "pickup",
+      paymentMethod: "online",
+      promoCode: "LUCKY5",
+      items: [
+        {
+          dishId: "urbo-latte",
+          optionLabel: opt?.label,
+          quantity: 1,
+          customDrink: {
+            baseId: "coffee_latte",
+            milkId: "oat",
+            syrupId: "caramel",
+            toppingIds: ["tapioca", "cheese_foam"],
+            iceLevel: "normal",
+            sweetness: 75,
+            customName: "Сессия құтқарушы",
+          },
+        },
+      ],
+    })
+  );
+  assert.equal(okRes.status, 201);
+  const created = await okRes.json();
+  assert.equal(created.order.items.length, 1);
+  const expectedUnit = baseUnitPrice + 200 + 150 + 200 + 200;
+  assert.equal(created.order.items[0].price, expectedUnit);
+  assert.equal(created.order.items[0].customDrink?.customName, "Сессия құтқарушы");
+  assert.equal(created.order.items[0].customDrink?.extraPrice, 750);
+  assert.equal(created.order.promoCode, "LUCKY5");
+  assert.equal(created.order.discount, Math.round(expectedUnit * 0.05));
+  assert.equal(created.order.total, expectedUnit - Math.round(expectedUnit * 0.05));
+});

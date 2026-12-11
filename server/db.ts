@@ -21,6 +21,7 @@ export function formatTime(date: Date): string {
 export const SEED_PROMOS: PromoCode[] = [
   { code: "STUDENT10", percent: 10, amount: null, minTotal: 0, active: true },
   { code: "WELCOME", percent: null, amount: 300, minTotal: 1500, active: true },
+  { code: "LUCKY5", percent: 5, amount: null, minTotal: 0, active: true },
 ];
 
 export function buildSeedMenuItems(nowMs: number = Date.now()): {
@@ -872,6 +873,20 @@ export function openDatabase(dataDir: string): DatabaseSync {
             JSON.stringify(seat)
           );
         });
+      }
+
+      const insertPromoIfMissing = db.prepare(
+        `INSERT OR IGNORE INTO promos (code, percent, amount, min_total, active)
+         VALUES (?, ?, ?, ?, ?)`
+      );
+      for (const p of SEED_PROMOS) {
+        insertPromoIfMissing.run(
+          p.code,
+          p.percent ?? null,
+          p.amount ?? null,
+          p.minTotal,
+          p.active ? 1 : 0
+        );
       }
 
       db.prepare("DELETE FROM admin_sessions WHERE expires_at < ?").run(nowMs);

@@ -32,6 +32,7 @@ import {
   parseAddressToClassroom,
 } from "../data/classrooms";
 import type { CampusBuildingId } from "../data/classrooms";
+import { getCustomDrinkRecipeText } from "../data/drinkBuilder";
 import { resolveAssetUrl } from "../lib/assets";
 import { subscribeLiveEvents } from "../lib/sse";
 import { StaffLoginCard } from "./StaffLoginCard";
@@ -901,16 +902,24 @@ export function CourierPanel() {
                           «{order.comment}»
                         </p>
                       )}
-                      <ul className="pt-1.5 border-t border-stone-200/70 space-y-0.5 text-stone-700">
-                        {order.items.map((it) => (
+                      <ul className="pt-1.5 border-t border-stone-200/70 space-y-1 text-stone-700">
+                        {order.items.map((it, idx) => (
                           <li
-                            key={`${it.dishId}-${it.optionLabel ?? ""}`}
+                            key={`${it.dishId}-${it.optionLabel ?? ""}-${idx}`}
                             className="flex justify-between gap-2"
                           >
-                            <span className="truncate">
-                              {t(it.name)}
-                              {it.optionLabel ? ` (${t(it.optionLabel)})` : ""}
-                            </span>
+                            <div className="min-w-0">
+                              <p className="truncate">
+                                {t(it.name)}
+                                {it.optionLabel ? ` (${t(it.optionLabel)})` : ""}
+                              </p>
+                              {it.customDrink && (
+                                <p className="text-[11px] font-medium text-[#6B1D2F] truncate">
+                                  {it.customDrink.customName ? `«${it.customDrink.customName}» · ` : ""}
+                                  {getCustomDrinkRecipeText(it.customDrink, t)}
+                                </p>
+                              )}
+                            </div>
                             <span className="font-mono font-semibold shrink-0">
                               ×{it.quantity}
                             </span>

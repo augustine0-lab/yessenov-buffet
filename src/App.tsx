@@ -1,8 +1,8 @@
 import { t, useLang } from "./i18n";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
-  Armchair,
   BellRing,
+  Armchair,
   Camera,
   Compass,
   ReceiptText,
@@ -27,6 +27,7 @@ import type {
   StudentCombo,
   VenueName,
 } from "./data/menu";
+import type { CustomDrinkOrderData } from "./data/drinkBuilder";
 import { Header } from "./components/Header";
 import type { AppTab } from "./components/Header";
 import { SeatBookingSection } from "./components/SeatBookingSection";
@@ -34,6 +35,8 @@ import { DishScanner } from "./components/DishScanner";
 import { MealPlanner } from "./components/MealPlanner";
 import { MenuSection } from "./components/MenuSection";
 import { DishDetailModal } from "./components/DishDetailModal";
+import { DrinkBuilderModal } from "./components/DrinkBuilderModal";
+import { BreakRouletteModal } from "./components/BreakRouletteModal";
 import { CartDrawer, getCartEntryKey } from "./components/CartDrawer";
 import type { CartEntry } from "./components/CartDrawer";
 import { DeliveryTracker } from "./components/DeliveryTracker";
@@ -52,6 +55,13 @@ import {
   syncCartWithMenu,
 } from "./lib/studentProfile";
 import type { StudentProfile } from "./lib/studentProfile";
+import {
+  applyGamificationEvent,
+  computeGamificationSummary,
+  loadGamificationState,
+  saveGamificationState,
+} from "./lib/gamification";
+import type { FacultyId, GamificationState } from "./lib/gamification";
 import {
   registerClientPushPreference,
   showLocalNotification,
@@ -125,6 +135,11 @@ export default function App() {
   const [cart, setCart] = useState<CartEntry[]>(() => hydrateCart(MENU_ITEMS));
   const [isCartOpen, setIsCartOpen] = useState(false);
   const [selectedDish, setSelectedDish] = useState<MenuItem | null>(null);
+  const [isDrinkBuilderOpen, setIsDrinkBuilderOpen] = useState(false);
+  const [isRouletteOpen, setIsRouletteOpen] = useState(false);
+  const [gamification, setGamification] = useState<GamificationState>(() =>
+    applyGamificationEvent(loadGamificationState(), "visit")
+  );
   const [kaspiModalOrder, setKaspiModalOrder] = useState<Order | null>(null);
   const [selectedMenuVenue, setSelectedMenuVenue] = useState<
     "Барлығы" | VenueName
@@ -144,6 +159,10 @@ export default function App() {
   useEffect(() => {
     saveCart(cart);
   }, [cart]);
+
+  useEffect(() => {
+    saveGamificationState(gamification);
+  }, [gamification]);
 
   function rememberOrder(id: string) {
     setMyOrderIds((prev) => {
@@ -178,7 +197,7 @@ export default function App() {
         const opt = it.optionLabel
           ? dish.options?.find((o) => o.label === it.optionLabel)
           : undefined;
-        addToCart(dish, it.quantity, opt);
+        addToCart(dish, it.quantity, opt, it.customDrink);
         added += 1;
       }
     }
@@ -474,9 +493,14 @@ export default function App() {
     }
   }
 
-  function addToCart(dish: MenuItem, quantity = 1, option?: MenuOption) {
+  function addToCart(
+    dish: MenuItem,
+    quantity = 1,
+    option?: MenuOption,
+    customDrink?: CustomDrinkOrderData
+  ) {
     const resolvedOption = option ?? getDefaultMenuOption(dish);
-    const key = getCartEntryKey(dish.id, resolvedOption?.label);
+    const key = getCartEntryKey(dish.id, resolvedOption?.label, customDrink);
     setCart((prev) => {
       if (dish.available === false) return prev;
       const maxTotal = dish.isMadeToOrder
@@ -494,23 +518,33 @@ export default function App() {
       const addQty = Math.min(quantity, roomLeft);
 
       const existing = prev.find(
-        (e) => getCartEntryKey(e.dish.id, e.option?.label) === key
+        (e) =>
+          getCartEntryKey(e.dish.id, e.option?.label, e.customDrink) === key
       );
       if (existing) {
         return prev.map((e) =>
-          getCartEntryKey(e.dish.id, e.option?.label) === key
+          getCartEntryKey(e.dish.id, e.option?.label, e.customDrink) === key
             ? { ...e, quantity: e.quantity + addQty }
             : e
         );
       }
-      return [...prev, { dish, quantity: addQty, option: resolvedOption }];
+      return [
+        ...prev,
+        {
+          dish,
+          quantity: addQty,
+          option: resolvedOption,
+          ...(customDrink ? { customDrink } : {}),
+        },
+      ];
     });
   }
 
   function updateCartQuantity(entryKey: string, delta: number) {
     setCart((prev) => {
       const target = prev.find(
-        (e) => getCartEntryKey(e.dish.id, e.option?.label) === entryKey
+        (e) =>
+          getCartEntryKey(e.dish.id, e.option?.label, e.customDrink) === entryKey
       );
       if (!target) return prev;
       const maxTotal = target.dish.isMadeToOrder
@@ -528,7 +562,10 @@ export default function App() {
 
       return prev
         .map((e) => {
-          if (getCartEntryKey(e.dish.id, e.option?.label) !== entryKey) {
+          if (
+            getCartEntryKey(e.dish.id, e.option?.label, e.customDrink) !==
+            entryKey
+          ) {
             return e;
           }
           const nextQty =
@@ -547,7 +584,8 @@ export default function App() {
   function removeCartItem(entryKey: string) {
     setCart((prev) =>
       prev.filter(
-        (e) => getCartEntryKey(e.dish.id, e.option?.label) !== entryKey
+        (e) =>
+          getCartEntryKey(e.dish.id, e.option?.label, e.customDrink) !== entryKey
       )
     );
   }
@@ -625,6 +663,32 @@ export default function App() {
     setCart([]);
   }
 
+  function handleAddCustomDrink(
+    dish: MenuItem,
+    customDrink: CustomDrinkOrderData
+  ) {
+    addToCart(dish, 1, undefined, customDrink);
+    setGamification((prev) => applyGamificationEvent(prev, "custom_drink"));
+    setIsCartOpen(true);
+  }
+
+  function handleApplyRouletteWin(wonItems: MenuItem[]) {
+    for (const item of wonItems) {
+      addToCart(item, 1);
+    }
+    setGamification((prev) => applyGamificationEvent(prev, "roulette_spin"));
+    setPendingPromoCode("LUCKY5");
+    setIsCartOpen(true);
+  }
+
+  function handleCheerCourier() {
+    setGamification((prev) => applyGamificationEvent(prev, "courier_cheer"));
+  }
+
+  function handleSelectFaculty(facultyId: FacultyId) {
+    setGamification((prev) => ({ ...prev, facultyId }));
+  }
+
   function handleApplyPromoFromProfile(code: string) {
     setPendingPromoCode(code);
     if (cart.length > 0) {
@@ -687,7 +751,7 @@ export default function App() {
       Date.now(),
       entry.option?.price
     );
-    return sum + price * entry.quantity;
+    return sum + (price + (entry.customDrink?.extraPrice ?? 0)) * entry.quantity;
   }, 0);
   const cartCombo = calculateComboSavings(
     cart.map((e) => ({ dishId: e.dish.id, quantity: e.quantity }))
@@ -697,6 +761,16 @@ export default function App() {
   const activeOrdersCount = orders.filter(
     (o) => myOrderIds.includes(o.id) && o.status !== "delivered"
   ).length;
+  const gamificationSummary = useMemo(
+    () =>
+      computeGamificationSummary(
+        gamification,
+        orders.filter((o) => myOrderIds.includes(o.id)),
+        favorites.length,
+        menuItems
+      ),
+    [gamification, orders, myOrderIds, favorites.length, menuItems]
+  );
 
   function openTabAndScroll(tab: AppTab) {
     setActiveTab(tab);
@@ -812,6 +886,9 @@ export default function App() {
             studentName={studentProfile.name}
             loyaltyPoints={loyaltyPoints}
             onOpenProfile={() => openTabAndScroll("profile")}
+            onOpenDrinkBuilder={() => setIsDrinkBuilderOpen(true)}
+            onOpenRoulette={() => setIsRouletteOpen(true)}
+            gamificationSummary={gamificationSummary}
           />
         )}
 
@@ -858,6 +935,7 @@ export default function App() {
             onOpenKaspiQr={(o) => setKaspiModalOrder(o)}
             onRateDish={handleRateDish}
             onGoToMenu={() => openTabAndScroll("menu")}
+            onCheerCourier={handleCheerCourier}
           />
         )}
 
@@ -948,6 +1026,8 @@ export default function App() {
             onApplyPromoCode={handleApplyPromoFromProfile}
             onGoToMenu={() => openTabAndScroll("menu")}
             onGoToSeats={() => openTabAndScroll("seats")}
+            gamificationSummary={gamificationSummary}
+            onSelectFaculty={handleSelectFaculty}
           />
         )}
       </main>
@@ -1150,6 +1230,21 @@ export default function App() {
           );
           setKaspiModalOrder(updated);
         }}
+      />
+
+      <DrinkBuilderModal
+        isOpen={isDrinkBuilderOpen}
+        menuItems={menuItems}
+        onClose={() => setIsDrinkBuilderOpen(false)}
+        onAddCustomDrink={handleAddCustomDrink}
+      />
+
+      <BreakRouletteModal
+        isOpen={isRouletteOpen}
+        menuItems={menuItems}
+        excludedAllergens={studentProfile.excludedAllergens}
+        onClose={() => setIsRouletteOpen(false)}
+        onApplyRouletteWin={handleApplyRouletteWin}
       />
     </div>
   );

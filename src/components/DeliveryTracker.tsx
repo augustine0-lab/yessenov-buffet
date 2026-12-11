@@ -23,6 +23,8 @@ import {
 import { DELIVERY_STEPS } from "../data/menu";
 import type { DeliveryStatus, Order } from "../data/menu";
 import { getClassroomRouteSteps, getDropoffOption } from "../data/classrooms";
+import { getCustomDrinkRecipeText } from "../data/drinkBuilder";
+import { CampusDeliveryMap } from "./CampusDeliveryMap";
 
 interface DeliveryTrackerProps {
   orders: Order[];
@@ -35,6 +37,7 @@ interface DeliveryTrackerProps {
   onOpenKaspiQr?: (order: Order) => void;
   onRateDish?: (dishId: string) => void;
   onGoToMenu?: () => void;
+  onCheerCourier?: () => void;
 }
 
 const STEP_ICONS: Record<DeliveryStatus, typeof Clock> = {
@@ -56,6 +59,7 @@ export function DeliveryTracker({
   onOpenKaspiQr,
   onRateDish,
   onGoToMenu,
+  onCheerCourier,
 }: DeliveryTrackerProps) {
   const [searchId, setSearchId] = useState("");
   const [lookupError, setLookupError] = useState<string | null>(null);
@@ -398,6 +402,11 @@ export function DeliveryTracker({
                       </div>
                     </div>
                   )}
+
+                  <CampusDeliveryMap
+                    order={activeOrder}
+                    onCheerCourier={onCheerCourier}
+                  />
                 </div>
               )}
 
@@ -570,18 +579,28 @@ export function DeliveryTracker({
                   {t("Тапсырыс құрамы")}
                 </h4>
                 <div className="space-y-3">
-                  {activeOrder.items.map((item) => (
+                  {activeOrder.items.map((item, idx) => (
                     <div
-                      key={`${item.dishId}-${item.optionLabel ?? ""}`}
-                      className="flex items-center justify-between gap-2 text-sm"
+                      key={`${item.dishId}-${item.optionLabel ?? ""}-${idx}`}
+                      className="flex items-start justify-between gap-2 text-sm"
                     >
-                      <span className="text-stone-700 truncate flex-1 min-w-0">
-                        {t(item.name)}
-                        {item.optionLabel ? ` (${t(item.optionLabel)})` : ""}{" "}
-                        <span className="font-mono text-xs text-stone-500">
-                          ×{item.quantity}
+                      <div className="flex-1 min-w-0">
+                        <span className="block text-stone-700 truncate">
+                          {t(item.name)}
+                          {item.optionLabel ? ` (${t(item.optionLabel)})` : ""}{" "}
+                          <span className="font-mono text-xs text-stone-500">
+                            ×{item.quantity}
+                          </span>
                         </span>
-                      </span>
+                        {item.customDrink && (
+                          <span className="block text-[11px] font-medium text-[#6B1D2F] mt-0.5">
+                            {item.customDrink.customName
+                              ? `«${item.customDrink.customName}» · `
+                              : ""}
+                            {getCustomDrinkRecipeText(item.customDrink, t)}
+                          </span>
+                        )}
+                      </div>
                       <div className="flex items-center gap-2 shrink-0">
                         {activeOrder.status === "delivered" && onRateDish && (
                           <button

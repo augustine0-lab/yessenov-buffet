@@ -542,4 +542,102 @@ test("standalone: доставка в аудитории (Технопарк), �
   );
 });
 
+test("standalone: customDrink доплаты, валидация, LUCKY5 (−5%) и миграция сохранённых промокодов", async () => {
+  const storage = createMemoryStorage();
+  storage.setItem(
+    STANDALONE_STORAGE_KEY,
+    JSON.stringify({
+      promos: [
+        { code: "STUDENT10", percent: 10, amount: null, minTotal: 800, active: true },
+      ],
+    })
+  );
 
+  const { handle } = createStandaloneHandler(storage, {
+    scheduleTimers: false,
+  });
+
+  const promoRes = await call(handle, "POST", "/api/promo/validate", {
+    code: "LUCKY5",
+    subtotal: 1200,
+  });
+  assert.equal(promoRes.status, 200);
+  assert.equal((promoRes.body as { discount: number }).discount, 60);
+
+  const badRes = await call(handle, "POST", "/api/orders", {
+    customerName: "Санжар",
+    phone: "+7 702 111 22 33",
+    address: "2-қабат стойкасы",
+    serviceMode: "pickup",
+    items: [
+      {
+        dishId: "wedrink-boba-milk-tea",
+        quantity: 1,
+        customDrink: {
+          baseId: "boba_milk_tea",
+          milkId: "classic",
+          syrupId: "invalid_syrup",
+          toppingIds: [],
+          iceLevel: "normal",
+          sweetness: 75,
+          customName: "",
+        },
+      },
+    ],
+  });
+  assert.equal(badRes.status, 400);
+  assert.match((badRes.body as { error: string }).error, /Сироп түрі/);
+
+  const latteDish = MENU_ITEMS.find((m) => m.id === "urbo-latte");
+  assert.ok(latteDish);
+  const opt = latteDish.options?.find((o) => o.label === "0.3 л");
+  const baseUnitPrice = opt ? opt.price : latteDish.price;
+
+  const createRes = await call(handle, "POST", "/api/orders", {
+    customerName: "Санжар",
+    phone: "+7 702 111 22 33",
+    address: "2-қабат стойкасы",
+    serviceMode: "pickup",
+    promoCode: "LUCKY5",
+    items: [
+      {
+        dishId: "urbo-latte",
+        optionLabel: opt?.label,
+        quantity: 1,
+        customDrink: {
+          baseId: "coffee_latte",
+          milkId: "oat",
+          syrupId: "caramel",
+          toppingIds: ["tapioca"],
+          iceLevel: "hot",
+          sweetness: 100,
+          customName: "Ақтау самалы",
+        },
+      },
+    ],
+  });
+  assert.equal(createRes.status, 201);
+  const createdOrder = (
+    createRes.body as {
+      order: {
+        items: Array<{
+          name: string;
+          price: number;
+          customDrink?: { extraPrice: number; customName: string };
+        }>;
+        promoCode?: string | null;
+        discount?: number;
+        total: number;
+      };
+    }
+  ).order;
+
+  const expectedUnit = baseUnitPrice + 200 + 150 + 200;
+  assert.equal(createdOrder.items[0]?.name, latteDish.name);
+  assert.equal(createdOrder.items[0]?.price, expectedUnit);
+  assert.equal(createdOrder.items[0]?.customDrink?.extraPrice, 550);
+  assert.equal(createdOrder.items[0]?.customDrink?.customName, "Ақтау самалы");
+  assert.equal(createdOrder.promoCode, "LUCKY5");
+  assert.equal(createdOrder.discount, Math.round(expectedUnit * 0.05));
+  assert.equal(createdOrder.total, expectedUnit - Math.round(expectedUnit * 0.05));
+});

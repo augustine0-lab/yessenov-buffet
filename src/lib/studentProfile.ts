@@ -5,10 +5,12 @@ import {
 } from "../data/menu";
 import type {
   AllergenKey,
+  CustomDrinkOrderData,
   MenuItem,
   MenuOption,
   ServiceMode,
 } from "../data/menu";
+import { getCustomDrinkKey } from "../data/drinkBuilder";
 
 export interface StorageLike {
   getItem(key: string): string | null;
@@ -35,12 +37,14 @@ export interface StoredCartItem {
   dishId: string;
   quantity: number;
   optionLabel?: string;
+  customDrink?: CustomDrinkOrderData;
 }
 
 export interface CartLikeEntry {
   dish: MenuItem;
   quantity: number;
   option?: MenuOption;
+  customDrink?: CustomDrinkOrderData;
 }
 
 export interface PromoOffer {
@@ -249,8 +253,13 @@ function getDishMaxQuantity(dish: MenuItem): number {
   return 20;
 }
 
-function getCartKey(dishId: string, optionLabel?: string): string {
-  return optionLabel ? `${dishId}::${optionLabel}` : dishId;
+function getCartKey(
+  dishId: string,
+  optionLabel?: string,
+  customDrink?: CustomDrinkOrderData
+): string {
+  const base = optionLabel ? `${dishId}::${optionLabel}` : dishId;
+  return customDrink ? `${base}::custom::${getCustomDrinkKey(customDrink)}` : base;
 }
 
 export function serializeCart(
@@ -263,6 +272,7 @@ export function serializeCart(
       dishId: entry.dish.id,
       quantity: Math.floor(entry.quantity),
       ...(entry.option?.label ? { optionLabel: entry.option.label } : {}),
+      ...(entry.customDrink ? { customDrink: entry.customDrink } : {}),
     });
   }
   return out;
@@ -342,7 +352,11 @@ export function hydrateCart(
       (optionLabel
         ? dish.options?.find((o) => o.label === optionLabel)
         : undefined) ?? getDefaultMenuOption(dish);
-    const key = getCartKey(dish.id, resolvedOption?.label);
+    const customDrink =
+      rec.customDrink && typeof rec.customDrink === "object"
+        ? (rec.customDrink as CustomDrinkOrderData)
+        : undefined;
+    const key = getCartKey(dish.id, resolvedOption?.label, customDrink);
     const existingIdx = indexByKey.get(key);
 
     if (existingIdx !== undefined) {
@@ -356,6 +370,7 @@ export function hydrateCart(
         dish,
         quantity: addQty,
         ...(resolvedOption ? { option: resolvedOption } : {}),
+        ...(customDrink ? { customDrink } : {}),
       });
     }
     usedByDish.set(dish.id, currentDishTotal + addQty);
@@ -394,7 +409,11 @@ export function syncCartWithMenu(
       (entry.option?.label
         ? freshDish.options?.find((o) => o.label === entry.option?.label)
         : undefined) ?? getDefaultMenuOption(freshDish);
-    const key = getCartKey(freshDish.id, resolvedOption?.label);
+    const key = getCartKey(
+      freshDish.id,
+      resolvedOption?.label,
+      entry.customDrink
+    );
     const existingIdx = indexByKey.get(key);
 
     if (existingIdx !== undefined) {
@@ -408,6 +427,7 @@ export function syncCartWithMenu(
         dish: freshDish,
         quantity: clampedQty,
         ...(resolvedOption ? { option: resolvedOption } : {}),
+        ...(entry.customDrink ? { customDrink: entry.customDrink } : {}),
       });
     }
     usedByDish.set(freshDish.id, currentDishTotal + clampedQty);

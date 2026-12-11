@@ -1,11 +1,14 @@
 import { useEffect, useMemo, useState } from "react";
 import {
   Armchair,
+  Award,
   Bell,
   BellRing,
   Check,
   Clock,
   Coins,
+  CupSoda,
+  Dices,
   Flame,
   Heart,
   Minus,
@@ -40,6 +43,8 @@ import type {
   StudentCombo,
   VenueName,
 } from "../data/menu";
+import { getNextBreakCountdown } from "../data/hours";
+import type { GamificationSummary } from "../lib/gamification";
 import { getCartEntryKey } from "./CartDrawer";
 import type { CartEntry } from "./CartDrawer";
 import { Stars } from "./DishReviews";
@@ -68,6 +73,9 @@ interface MenuSectionProps {
   studentName?: string;
   loyaltyPoints?: number;
   onOpenProfile?: () => void;
+  onOpenDrinkBuilder?: () => void;
+  onOpenRoulette?: () => void;
+  gamificationSummary?: GamificationSummary;
 }
 
 const PAGE_SIZE = 24;
@@ -155,6 +163,9 @@ export function MenuSection({
   studentName,
   loyaltyPoints,
   onOpenProfile,
+  onOpenDrinkBuilder,
+  onOpenRoulette,
+  gamificationSummary,
 }: MenuSectionProps) {
   const [localVenue, setLocalVenue] = useState<"Барлығы" | VenueName>(
     "Барлығы"
@@ -171,6 +182,10 @@ export function MenuSection({
   const [justAddedId, setJustAddedId] = useState<string | null>(null);
   const [justAddedComboId, setJustAddedComboId] = useState<string | null>(null);
   const [nowMs, setNowMs] = useState(() => Date.now());
+  const breakCountdown = useMemo(
+    () => getNextBreakCountdown(new Date(nowMs)),
+    [nowMs]
+  );
   const [sortBy, setSortBy] = useState<
     "default" | "price_asc" | "price_desc" | "kcal_asc"
   >("default");
@@ -439,6 +454,35 @@ export function MenuSection({
             <div>
               <div className="flex flex-wrap items-center gap-2 mb-1.5">
                 <OpenBadge />
+                <span
+                  className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold border tabular-nums ${
+                    breakCountdown.isNowBreak
+                      ? "bg-emerald-50 text-emerald-800 border-emerald-200"
+                      : "bg-[#FAF5F6] text-[#6B1D2F] border-[#6B1D2F]/20"
+                  }`}
+                >
+                  <Clock className="w-3.5 h-3.5 shrink-0" />
+                  <span>
+                    {breakCountdown.isNowBreak
+                      ? t("Қазір үзіліс ({time})", {
+                          time: breakCountdown.slot.time,
+                        })
+                      : breakCountdown.isTomorrow
+                        ? t("Келесі үзіліс ертең {time}", {
+                            time: breakCountdown.slot.time,
+                          })
+                        : breakCountdown.minutesUntil >= 60
+                          ? t("Үзіліске {h} сағ {m} мин ({time})", {
+                              h: Math.floor(breakCountdown.minutesUntil / 60),
+                              m: breakCountdown.minutesUntil % 60,
+                              time: breakCountdown.slot.time,
+                            })
+                          : t("Үзіліске {min} мин ({time})", {
+                              min: breakCountdown.minutesUntil,
+                              time: breakCountdown.slot.time,
+                            })}
+                  </span>
+                </span>
                 <button
                   type="button"
                   onClick={onOpenSeats}
@@ -844,6 +888,100 @@ export function MenuSection({
               </div>
             );
           })}
+        </div>
+
+        {/* 3-card Student WOW Features Launch Strip */}
+        <div className="mb-7">
+          <div className="flex items-center justify-between gap-2 mb-2.5">
+            <h2 className="font-display text-sm sm:text-base font-bold text-[#181416]">
+              {t("Студенттік фишкалар")}
+            </h2>
+            <span className="text-[11px] font-semibold text-[#6B1D2F]">
+              {t("2D конструктор · Рулетка · Факультеттер")}
+            </span>
+          </div>
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+            <button
+              type="button"
+              onClick={() => onOpenDrinkBuilder?.()}
+              className="group text-left rounded-2xl border border-[#6B1D2F]/20 bg-white hover:border-[#6B1D2F] hover:shadow-sm p-3.5 sm:p-4 flex items-start gap-3 transition-all cursor-pointer"
+            >
+              <div className="w-10 h-10 rounded-xl bg-[#6B1D2F]/10 text-[#6B1D2F] group-hover:bg-[#6B1D2F] group-hover:text-white flex items-center justify-center shrink-0 transition-colors">
+                <CupSoda className="w-5 h-5" />
+              </div>
+              <div className="min-w-0 flex-1">
+                <div className="flex items-center justify-between gap-2">
+                  <p className="font-display text-sm font-bold text-[#181416]">
+                    {t("Авторлық сусын")}
+                  </p>
+                  <span className="text-[11px] font-semibold text-[#6B1D2F] shrink-0">
+                    {t("Құрастыру →")}
+                  </span>
+                </div>
+                <p className="text-xs text-stone-500 mt-1 leading-snug">
+                  {t("2D стақан · сироп, боба және өз атауыңыз")}
+                </p>
+              </div>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => onOpenRoulette?.()}
+              className="group text-left rounded-2xl border border-amber-300/60 bg-amber-50/50 hover:border-[#6B1D2F] hover:bg-white hover:shadow-sm p-3.5 sm:p-4 flex items-start gap-3 transition-all cursor-pointer"
+            >
+              <div className="w-10 h-10 rounded-xl bg-amber-500 text-white group-hover:bg-[#6B1D2F] flex items-center justify-center shrink-0 transition-colors">
+                <Dices className="w-5 h-5" />
+              </div>
+              <div className="min-w-0 flex-1">
+                <div className="flex items-center justify-between gap-2">
+                  <p className="font-display text-sm font-bold text-[#181416]">
+                    {t("Үзіліс рулеткасы")}
+                  </p>
+                  <span className="text-[11px] font-semibold text-[#6B1D2F] shrink-0">
+                    {t("Айналдыру →")}
+                  </span>
+                </div>
+                <p className="text-xs text-stone-600 mt-1 leading-snug">
+                  {t("Не жеуді білмесең — дөңгелек таңдайды + LUCKY5 −5%")}
+                </p>
+              </div>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => onOpenProfile?.()}
+              className="group text-left rounded-2xl border border-stone-200 bg-[#181416] text-white hover:border-[#6B1D2F] p-3.5 sm:p-4 flex items-start gap-3 transition-all cursor-pointer"
+            >
+              <div className="w-10 h-10 rounded-xl bg-white/10 text-amber-300 flex items-center justify-center shrink-0">
+                <Award className="w-5 h-5" />
+              </div>
+              <div className="min-w-0 flex-1">
+                <div className="flex items-center justify-between gap-2">
+                  <p className="font-display text-sm font-bold truncate">
+                    {gamificationSummary
+                      ? `Lv.${gamificationSummary.rank.level} · ${t(gamificationSummary.rank.title)}`
+                      : t("Кампус деңгейі")}
+                  </p>
+                  {gamificationSummary && (
+                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-amber-400/20 text-amber-300 text-[10px] font-mono font-bold shrink-0">
+                      <Flame className="w-3 h-3" />
+                      {gamificationSummary.state.streakDays} {t("күн")}
+                    </span>
+                  )}
+                </div>
+                <p className="text-xs text-stone-300 mt-1 flex items-center justify-between gap-2">
+                  <span className="font-mono tabular-nums">
+                    {gamificationSummary
+                      ? `${gamificationSummary.xp} XP · ${gamificationSummary.unlockedCount}/${gamificationSummary.totalAchievements}`
+                      : t("Бейдждер мен XP")}
+                  </span>
+                  <span className="text-[11px] font-semibold text-[#F4B8C4] shrink-0">
+                    {t("Факультеттер рейтингі →")}
+                  </span>
+                </p>
+              </div>
+            </button>
+          </div>
         </div>
 
         {/* Combos & Daily Specials (hidden when user is filtering/searching) */}

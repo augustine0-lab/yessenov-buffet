@@ -192,3 +192,46 @@ export function getBreakSlotsForNow(
   }));
 }
 
+export interface NextBreakCountdown {
+  slot: BreakSlot;
+  minutesUntil: number;
+  isNowBreak: boolean;
+  isTomorrow: boolean;
+}
+
+export function getNextBreakCountdown(
+  now: Date = new Date()
+): NextBreakCountdown {
+  const { minutes } = getLocalClock(now);
+  for (const slot of BREAK_SLOTS) {
+    const slotMin = toMinutes(slot.time);
+    if (minutes >= slotMin && minutes < slotMin + 10) {
+      return {
+        slot,
+        minutesUntil: 0,
+        isNowBreak: true,
+        isTomorrow: false,
+      };
+    }
+  }
+
+  const upcoming = BREAK_SLOTS.find((slot) => toMinutes(slot.time) > minutes);
+  if (upcoming) {
+    return {
+      slot: upcoming,
+      minutesUntil: toMinutes(upcoming.time) - minutes,
+      isNowBreak: false,
+      isTomorrow: false,
+    };
+  }
+
+  const first = BREAK_SLOTS[0]!;
+  return {
+    slot: first,
+    minutesUntil: 24 * 60 - minutes + toMinutes(first.time),
+    isNowBreak: false,
+    isTomorrow: true,
+  };
+}
+
+

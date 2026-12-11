@@ -18,6 +18,8 @@ import {
   validateClassroomDeliveryInput,
 } from "../../src/data/classrooms.ts";
 import type { ClassroomDeliveryInfo } from "../../src/data/classrooms.ts";
+import { calculateCustomDrinkSpec } from "../../src/data/drinkBuilder.ts";
+import type { CustomDrinkOrderData } from "../../src/data/drinkBuilder.ts";
 import type {
   KaspiQrInfo,
   Order,
@@ -419,12 +421,26 @@ export function createPublicRouter(
           price = getEffectiveDishPrice(dish).price;
         }
 
+        let resolvedCustomDrink: CustomDrinkOrderData | undefined;
+        if (rawItem?.customDrink !== undefined && rawItem?.customDrink !== null) {
+          const drinkCheck = calculateCustomDrinkSpec(rawItem.customDrink, price);
+          if (!drinkCheck.ok) {
+            return {
+              status: 400 as const,
+              body: { error: drinkCheck.error },
+            };
+          }
+          price = drinkCheck.totalPrice;
+          resolvedCustomDrink = drinkCheck.data;
+        }
+
         subtotal += price * qty;
         requestedByDish.set(dish.id, (requestedByDish.get(dish.id) ?? 0) + qty);
         validatedItems.push({
           dishId: dish.id,
           name: dish.name,
           ...(resolvedOptionLabel ? { optionLabel: resolvedOptionLabel } : {}),
+          ...(resolvedCustomDrink ? { customDrink: resolvedCustomDrink } : {}),
           price,
           quantity: qty,
           image: dish.image,

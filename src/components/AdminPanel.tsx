@@ -33,6 +33,7 @@ import type {
   VenueName,
 } from "../data/menu";
 import { resolveAssetUrl } from "../lib/assets";
+import { getCustomDrinkRecipeText } from "../data/drinkBuilder";
 import {
   filterAdminMenuItems,
   filterAdminOrders,
@@ -922,12 +923,18 @@ export function AdminPanel() {
                     </div>
                   </div>
 
-                  <ul className="text-sm text-stone-700 space-y-0.5">
-                    {o.items.map((it) => (
-                      <li key={`${it.dishId}-${it.optionLabel ?? ""}`}>
+                  <ul className="text-sm text-stone-700 space-y-1">
+                    {o.items.map((it, idx) => (
+                      <li key={`${it.dishId}-${it.optionLabel ?? ""}-${idx}`}>
                         {t(it.name)}
                         {it.optionLabel ? ` (${t(it.optionLabel)})` : ""}{" "}
                         <span className="font-mono text-xs text-stone-500">×{it.quantity}</span>
+                        {it.customDrink && (
+                          <p className="text-xs font-medium text-[#6B1D2F]">
+                            {it.customDrink.customName ? `«${it.customDrink.customName}» · ` : ""}
+                            {getCustomDrinkRecipeText(it.customDrink, t)}
+                          </p>
+                        )}
                       </li>
                     ))}
                   </ul>

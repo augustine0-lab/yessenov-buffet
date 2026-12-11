@@ -36,6 +36,8 @@ import {
   isProfileFilled,
 } from "../lib/studentProfile";
 import type { StudentProfile } from "../lib/studentProfile";
+import type { FacultyId, GamificationSummary } from "../lib/gamification";
+import { GamificationHub } from "./GamificationHub";
 import { SafeImage } from "./SafeImage";
 
 interface StudentProfileSectionProps {
@@ -62,6 +64,8 @@ interface StudentProfileSectionProps {
   onApplyPromoCode: (code: string) => void;
   onGoToMenu: () => void;
   onGoToSeats: () => void;
+  gamificationSummary: GamificationSummary;
+  onSelectFaculty: (id: FacultyId) => void;
 }
 
 function formatOrderDate(iso: string): string {
@@ -99,6 +103,8 @@ export function StudentProfileSection({
   onApplyPromoCode,
   onGoToMenu,
   onGoToSeats,
+  gamificationSummary,
+  onSelectFaculty,
 }: StudentProfileSectionProps) {
   const [draft, setDraft] = useState<StudentProfile>(profile);
   const [savedToast, setSavedToast] = useState(false);
@@ -597,7 +603,7 @@ export function StudentProfileSection({
                           {order.items
                             .map(
                               (it) =>
-                                `${t(it.name)}${it.optionLabel ? ` (${t(it.optionLabel)})` : ""} ×${it.quantity}`
+                                `${t(it.name)}${it.customDrink?.customName ? ` («${it.customDrink.customName}»)` : ""}${it.optionLabel ? ` (${t(it.optionLabel)})` : ""} ×${it.quantity}`
                             )
                             .join(" · ")}
                         </p>
@@ -632,8 +638,13 @@ export function StudentProfileSection({
             </div>
           </div>
 
-          {/* Right Column: Promos + Favorites + Quick Settings */}
+          {/* Right Column: Gamification + Promos + Favorites + Quick Settings */}
           <div className="lg:col-span-5 space-y-6">
+            <GamificationHub
+              summary={gamificationSummary}
+              onSelectFaculty={onSelectFaculty}
+            />
+
             {/* Active Promo Codes */}
             <div className="bg-white border border-stone-200 rounded-2xl p-5 sm:p-6 space-y-4">
               <div className="flex items-center gap-2">

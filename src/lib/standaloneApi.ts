@@ -25,6 +25,8 @@ import {
   validateClassroomDeliveryInput,
 } from "../data/classrooms";
 import type { ClassroomDeliveryInfo } from "../data/classrooms";
+import { calculateCustomDrinkSpec } from "../data/drinkBuilder";
+import type { CustomDrinkOrderData } from "../data/drinkBuilder";
 import type {
   AllergenKey,
   BoardOrderEntry,
@@ -128,6 +130,7 @@ interface StandaloneState {
 const SEED_PROMOS: PromoCode[] = [
   { code: "STUDENT10", percent: 10, amount: null, minTotal: 0, active: true },
   { code: "WELCOME", percent: null, amount: 300, minTotal: 1500, active: true },
+  { code: "LUCKY5", percent: 5, amount: null, minTotal: 0, active: true },
 ];
 
 export function isStandaloneMode(): boolean {
@@ -677,6 +680,25 @@ export function createStandaloneHandler(
           }
         }
 
+        let mergedPromos = base.promos;
+        if (Array.isArray(parsed.promos)) {
+          const hasLucky5 = parsed.promos.some(
+            (promo) =>
+              promo &&
+              typeof promo.code === "string" &&
+              promo.code.toUpperCase() === "LUCKY5"
+          );
+          if (hasLucky5) {
+            mergedPromos = parsed.promos;
+          } else {
+            changed = true;
+            mergedPromos = [
+              ...parsed.promos,
+              { code: "LUCKY5", percent: 5, amount: null, minTotal: 0, active: true },
+            ];
+          }
+        }
+
         const state: StandaloneState = {
           menu: mergedMenu,
           deletedMenuIds: Array.from(deletedSet),
@@ -686,7 +708,7 @@ export function createStandaloneHandler(
           seats: Array.isArray(parsed.seats) ? parsed.seats : base.seats,
           orders: Array.isArray(parsed.orders) ? parsed.orders : base.orders,
           reviews: Array.isArray(parsed.reviews) ? parsed.reviews : [],
-          promos: Array.isArray(parsed.promos) ? parsed.promos : base.promos,
+          promos: mergedPromos,
           loyalty:
             parsed.loyalty && typeof parsed.loyalty === "object"
               ? parsed.loyalty
@@ -1827,12 +1849,23 @@ export function createStandaloneHandler(
           price = getEffectiveDishPrice(dish).price;
         }
 
+        let customDrinkData: CustomDrinkOrderData | undefined;
+        if (rawItem?.customDrink !== undefined && rawItem?.customDrink !== null) {
+          const drinkCheck = calculateCustomDrinkSpec(rawItem.customDrink, price);
+          if (!drinkCheck.ok) {
+            return jsonResponse(400, { error: drinkCheck.error });
+          }
+          customDrinkData = drinkCheck.data;
+          price = drinkCheck.totalPrice;
+        }
+
         subtotal += price * qty;
         requestedByDish.set(dish.id, (requestedByDish.get(dish.id) ?? 0) + qty);
         validatedItems.push({
           dishId: dish.id,
           name: dish.name,
           ...(resolvedOptionLabel ? { optionLabel: resolvedOptionLabel } : {}),
+          ...(customDrinkData ? { customDrink: customDrinkData } : {}),
           price,
           quantity: qty,
           image: dish.image,
