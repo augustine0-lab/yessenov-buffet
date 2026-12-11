@@ -6,6 +6,7 @@ import {
   type StandaloneLiveEvent,
   type StorageLike,
 } from "../src/lib/standaloneApi.ts";
+import { MENU_ITEMS, VENUE_CANTEEN_IMAGE } from "../src/data/menu.ts";
 
 function createMemoryStorage(): StorageLike & { store: Map<string, string> } {
   const store = new Map<string, string>();
@@ -340,3 +341,60 @@ test("standalone: отзывы, meal-planner, dish-scanner demo и админ-п
   );
   assert.equal(samsa?.price, 500);
 });
+
+test("standalone: миграция устаревших VENUE_CANTEEN_IMAGE сохраняет кастомные цены и persist", async () => {
+  const legacyIds = new Set([
+    "canteen-sausage-roll",
+    "canteen-pirozhki",
+    "canteen-burger",
+    "canteen-cold-drinks",
+    "canteen-snacks",
+  ]);
+  const legacyMenu = MENU_ITEMS.map((item) => {
+    if (!legacyIds.has(item.id)) return item;
+    return {
+      ...item,
+      image: VENUE_CANTEEN_IMAGE,
+      price: item.id === "canteen-burger" ? 690 : item.price,
+    };
+  });
+
+  const storage = createMemoryStorage();
+  storage.setItem(
+    STANDALONE_STORAGE_KEY,
+    JSON.stringify({ menu: legacyMenu })
+  );
+
+  const { handle } = createStandaloneHandler(storage, {
+    scheduleTimers: false,
+  });
+  const menuRes = await call(handle, "GET", "/api/menu");
+  assert.equal(menuRes.status, 200);
+  const items = (
+    menuRes.body as { items: Array<{ id: string; image: string; price: number }> }
+  ).items;
+
+  const expectedImages: Record<string, string> = {
+    "canteen-sausage-roll": "/assets/menu/canteen/canteen_sausage_roll.jpg",
+    "canteen-pirozhki": "/assets/menu/canteen/canteen_pirozhki.jpg",
+    "canteen-burger": "/assets/menu/canteen/canteen_burger.jpg",
+    "canteen-cold-drinks": "/assets/menu/canteen/canteen_cold_drinks.jpg",
+    "canteen-snacks": "/assets/menu/canteen/canteen_snacks.jpg",
+  };
+
+  for (const [id, expectedImage] of Object.entries(expectedImages)) {
+    const found = items.find((i) => i.id === id);
+    assert.ok(found, `Missing ${id}`);
+    assert.equal(found.image, expectedImage);
+  }
+
+  const burger = items.find((i) => i.id === "canteen-burger");
+  assert.equal(burger?.price, 690);
+
+  const persisted = JSON.parse(
+    storage.getItem(STANDALONE_STORAGE_KEY) ?? "{}"
+  ) as { menu?: Array<{ id: string; image: string }> };
+  const persistedBurger = persisted.menu?.find((i) => i.id === "canteen-burger");
+  assert.equal(persistedBurger?.image, expectedImages["canteen-burger"]);
+});
+

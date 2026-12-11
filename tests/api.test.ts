@@ -908,3 +908,37 @@ test("Cache-Control: динамический API отключает кэш CDN,
   controller.abort();
   await sseRes.body?.cancel().catch(() => undefined);
 });
+
+test("CANTEEN и все 123 позиции меню: уникальные фото на диске без заглушек aistudio", async () => {
+  const res = await fetch(`${BASE}/api/menu`);
+  assert.equal(res.status, 200);
+  const { items } = (await res.json()) as {
+    items: Array<{ id: string; venue: string; image: string }>;
+  };
+  assert.equal(items.length, 123);
+
+  const canteenItems = items.filter((i) => i.venue === "CANTEEN");
+  assert.equal(canteenItems.length, 9);
+
+  const seenImages = new Set<string>();
+  for (const item of items) {
+    assert.ok(item.image, `Missing image field for ${item.id}`);
+    assert.equal(
+      item.image.startsWith("/assets/aistudio/"),
+      false,
+      `Legacy aistudio placeholder on dish ${item.id}: ${item.image}`
+    );
+    assert.equal(
+      seenImages.has(item.image),
+      false,
+      `Duplicate image across menu: ${item.image} (${item.id})`
+    );
+    seenImages.add(item.image);
+
+    const diskPath = item.image.startsWith("/src/")
+      ? path.join(process.cwd(), item.image.replace(/^\/+/, ""))
+      : path.join(process.cwd(), "public", item.image.replace(/^\/+/, ""));
+    assert.equal(fs.existsSync(diskPath), true, `Missing disk image ${diskPath}`);
+  }
+});
+

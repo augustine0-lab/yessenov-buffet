@@ -1,7 +1,7 @@
 import fs from "fs";
 import path from "path";
 import { DatabaseSync } from "node:sqlite";
-import { MENU_ITEMS } from "../src/data/menu.ts";
+import { MENU_ITEMS, VENUE_CANTEEN_IMAGE } from "../src/data/menu.ts";
 import type {
   DiningSeat,
   FreshBatchAlert,
@@ -829,6 +829,29 @@ export function openDatabase(dataDir: string): DatabaseSync {
             nextOrder++,
             JSON.stringify(item)
           );
+        }
+      }
+
+      const seedById = new Map(seed.items.map((item) => [item.id, item]));
+      const allMenuRows = db
+        .prepare("SELECT id, data_json FROM menu_items")
+        .all() as Array<{ id: string; data_json: string }>;
+      const updateMenuJson = db.prepare(
+        "UPDATE menu_items SET data_json = ? WHERE id = ?"
+      );
+      for (const row of allMenuRows) {
+        const seedItem = seedById.get(row.id);
+        if (!seedItem || seedItem.image === VENUE_CANTEEN_IMAGE) continue;
+        try {
+          const parsed = JSON.parse(row.data_json) as MenuItem;
+          if (parsed && parsed.image === VENUE_CANTEEN_IMAGE) {
+            updateMenuJson.run(
+              JSON.stringify({ ...parsed, image: seedItem.image }),
+              row.id
+            );
+          }
+        } catch {
+          // ignore malformed legacy row
         }
       }
 

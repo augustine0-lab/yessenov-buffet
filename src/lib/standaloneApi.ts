@@ -11,6 +11,7 @@ import {
   STANDARD_DELIVERY_FEE,
   STUDENT_COMBOS,
   VENUES,
+  VENUE_CANTEEN_IMAGE,
   calculateComboSavings,
   getDefaultMenuOption,
   getEffectiveDishPrice,
@@ -635,14 +636,29 @@ export function createStandaloneHandler(
         const existingMenu = Array.isArray(parsed.menu)
           ? parsed.menu
           : base.menu;
-        const existingIds = new Set(existingMenu.map((m) => m.id));
-        const mergedMenu = [...existingMenu];
+        const seedById = new Map(base.menu.map((m) => [m.id, m]));
+        let changed = false;
+        const migratedMenu = existingMenu.map((item) => {
+          const seedItem = seedById.get(item.id);
+          if (
+            item.image === VENUE_CANTEEN_IMAGE &&
+            seedItem &&
+            seedItem.image !== VENUE_CANTEEN_IMAGE
+          ) {
+            changed = true;
+            return { ...item, image: seedItem.image };
+          }
+          return item;
+        });
+        const existingIds = new Set(migratedMenu.map((m) => m.id));
+        const mergedMenu = [...migratedMenu];
         let seedBatchCounter = Number.isFinite(Number(parsed.batchCounter))
           ? Number(parsed.batchCounter)
           : base.batchCounter;
 
         for (const seedItem of base.menu) {
           if (!existingIds.has(seedItem.id) && !deletedSet.has(seedItem.id)) {
+            changed = true;
             mergedMenu.push({
               ...seedItem,
               batchCode: seedItem.isMadeToOrder
@@ -682,6 +698,9 @@ export function createStandaloneHandler(
           batchCounter: seedBatchCounter,
         };
         memoryFallbackState = state;
+        if (changed) {
+          saveState(state);
+        }
         return state;
       }
     } catch {
