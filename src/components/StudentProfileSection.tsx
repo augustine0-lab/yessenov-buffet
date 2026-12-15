@@ -38,8 +38,10 @@ import {
 } from "../lib/studentProfile";
 import type { StudentProfile } from "../lib/studentProfile";
 import type { FacultyId, GamificationSummary } from "../lib/gamification";
+import type { YusikAccessoryId, YusikState } from "../lib/yusikPet";
 import { GamificationHub } from "./GamificationHub";
 import { SafeImage } from "./SafeImage";
+import { YusikHabitatCard } from "./YusikMascot";
 
 interface StudentProfileSectionProps {
   profile: StudentProfile;
@@ -67,6 +69,11 @@ interface StudentProfileSectionProps {
   onGoToSeats: () => void;
   gamificationSummary: GamificationSummary;
   onSelectFaculty: (id: FacultyId) => void;
+  yusikState: YusikState;
+  onPetYusik: () => void;
+  onEquipYusikAccessory: (id: YusikAccessoryId) => void;
+  onOpenFortuneCookie: () => void;
+  onOpenSecretMenu?: () => void;
 }
 
 function formatOrderDate(iso: string): string {
@@ -106,6 +113,11 @@ export function StudentProfileSection({
   onGoToSeats,
   gamificationSummary,
   onSelectFaculty,
+  yusikState,
+  onPetYusik,
+  onEquipYusikAccessory,
+  onOpenFortuneCookie,
+  onOpenSecretMenu,
 }: StudentProfileSectionProps) {
   const [draft, setDraft] = useState<StudentProfile>(profile);
   const [savedToast, setSavedToast] = useState(false);
@@ -281,6 +293,17 @@ export function StudentProfileSection({
             </div>
           </div>
         </div>
+
+        {/* Yusik Mascot Tamagotchi Habitat */}
+        <YusikHabitatCard
+          yusik={yusikState}
+          gamificationXp={gamificationSummary.xp}
+          ordersCount={myOrders.length}
+          onPet={onPetYusik}
+          onEquipAccessory={onEquipYusikAccessory}
+          onOpenFortuneCookie={onOpenFortuneCookie}
+          onOpenSecretMenu={onOpenSecretMenu}
+        />
 
         {/* Two-Column Hub */}
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">

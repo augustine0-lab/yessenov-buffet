@@ -11,6 +11,7 @@ import {
   Dices,
   Flame,
   Heart,
+  KeyRound,
   Minus,
   Plus,
   Search,
@@ -20,6 +21,7 @@ import {
   User,
   Wand2,
   X,
+  Zap,
 } from "lucide-react";
 import { t } from "../i18n";
 import {
@@ -45,7 +47,9 @@ import type {
 } from "../data/menu";
 import { getNextBreakCountdown } from "../data/hours";
 import type { GamificationSummary } from "../lib/gamification";
+import { formatPanicTimer, isPanicQuickItem } from "../lib/panicMode";
 import { getVenueTheme } from "../lib/venueTheme";
+import type { YusikState } from "../lib/yusikPet";
 import { getCartEntryKey } from "./CartDrawer";
 import type { CartEntry } from "./CartDrawer";
 import { Stars } from "./DishReviews";
@@ -77,6 +81,14 @@ interface MenuSectionProps {
   onOpenDrinkBuilder?: () => void;
   onOpenRoulette?: () => void;
   gamificationSummary?: GamificationSummary;
+  panicModeActive?: boolean;
+  panicSecondsLeft?: number;
+  onTogglePanicMode?: () => void;
+  onTriggerPanicExpressCombo?: () => void;
+  onOpenSwipeMenu?: () => void;
+  secretMenuUnlocked?: boolean;
+  onOpenSecretMenu?: () => void;
+  yusikState?: YusikState;
 }
 
 const PAGE_SIZE = 24;
@@ -167,6 +179,14 @@ export function MenuSection({
   onOpenDrinkBuilder,
   onOpenRoulette,
   gamificationSummary,
+  panicModeActive = false,
+  panicSecondsLeft = 300,
+  onTogglePanicMode,
+  onTriggerPanicExpressCombo,
+  onOpenSwipeMenu,
+  secretMenuUnlocked = false,
+  onOpenSecretMenu,
+  yusikState,
 }: MenuSectionProps) {
   const [localVenue, setLocalVenue] = useState<"Барлығы" | VenueName>(
     "Барлығы"
@@ -232,6 +252,7 @@ export function MenuSection({
     onlyDiscount,
     onlyFavs,
     excludedAllergens,
+    panicModeActive,
   ]);
 
   useEffect(() => {
@@ -321,6 +342,9 @@ export function MenuSection({
     const q = query.trim().toLowerCase();
     return items
       .filter((item) => {
+        if (panicModeActive && !isPanicQuickItem(item)) {
+          return false;
+        }
         const matchesVenue =
           activeVenue === "Барлығы" || item.venue === activeVenue;
         const matchesCategory =
@@ -376,6 +400,12 @@ export function MenuSection({
         if (sortBy === "kcal_asc") {
           return a.nutrition.calories - b.nutrition.calories;
         }
+        if (panicModeActive) {
+          const aShelf = a.isMadeToOrder ? 1 : 0;
+          const bShelf = b.isMadeToOrder ? 1 : 0;
+          if (aShelf !== bShelf) return aShelf - bShelf;
+          if (a.prepMinutes !== b.prepMinutes) return a.prepMinutes - b.prepMinutes;
+        }
         return 0;
       });
   }, [
@@ -391,6 +421,7 @@ export function MenuSection({
     excludedAllergens,
     favorites,
     sortBy,
+    panicModeActive,
   ]);
 
   const activeExtraFiltersCount =
@@ -525,6 +556,35 @@ export function MenuSection({
                     </span>
                   </button>
                 )}
+                {onTogglePanicMode && (
+                  <button
+                    type="button"
+                    aria-pressed={panicModeActive}
+                    onClick={onTogglePanicMode}
+                    className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-extrabold border transition-all cursor-pointer ${
+                      panicModeActive
+                        ? "bg-[#E11D74] text-white border-[#E11D74] animate-panic-pulse shadow-sm"
+                        : "bg-rose-100 text-[#E11D74] border-rose-200 hover:bg-rose-200/80"
+                    }`}
+                  >
+                    <Zap className="w-3.5 h-3.5" />
+                    <span>
+                      {panicModeActive
+                        ? `${t("ТУРБО")} · ${formatPanicTimer(panicSecondsLeft)}`
+                        : t("Параға 5 мин! ⚡")}
+                    </span>
+                  </button>
+                )}
+                {secretMenuUnlocked && onOpenSecretMenu && (
+                  <button
+                    type="button"
+                    onClick={onOpenSecretMenu}
+                    className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-extrabold bg-[#231815] text-amber-300 border border-amber-400/50 hover:bg-black transition-colors cursor-pointer"
+                  >
+                    <KeyRound className="w-3.5 h-3.5" />
+                    <span>{t("Құпия мәзір")}</span>
+                  </button>
+                )}
                 {onOpenProfile &&
                   (studentName?.trim() || (loyaltyPoints ?? 0) > 0) && (
                     <button
@@ -622,6 +682,50 @@ export function MenuSection({
               </button>
             </div>
           </div>
+
+          {/* Active Turbo Panic Mode Banner */}
+          {panicModeActive && (
+            <div className="rounded-3xl bg-gradient-to-r from-[#E11D74] via-[#F05A28] to-[#F59E0B] text-white p-4 shadow-lg flex flex-col md:flex-row md:items-center justify-between gap-3 animate-fade-in">
+              <div className="flex items-start sm:items-center gap-3 min-w-0">
+                <div className="w-10 h-10 rounded-2xl bg-white/20 border border-white/30 flex items-center justify-center shrink-0">
+                  <Zap className="w-5 h-5 text-white" />
+                </div>
+                <div className="min-w-0">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="font-display text-sm sm:text-base font-extrabold">
+                      {t("Турбо-режим «Параға 5 мин!» белсенді")}
+                    </span>
+                    <span className="px-2.5 py-0.5 rounded-full bg-[#231815]/85 text-amber-300 font-mono text-xs font-extrabold tabular-nums">
+                      {formatPanicTimer(panicSecondsLeft)}
+                    </span>
+                  </div>
+                  <p className="text-xs text-white/95 mt-0.5">
+                    {t("Тек сөреде дайын және 1–2 минутта берілетін жылдам өнімдер қалдырылды!")}
+                  </p>
+                </div>
+              </div>
+              <div className="flex flex-wrap items-center gap-2 shrink-0">
+                {onTriggerPanicExpressCombo && (
+                  <button
+                    type="button"
+                    onClick={onTriggerPanicExpressCombo}
+                    className="px-4 py-2 rounded-full bg-white text-[#E11D74] hover:bg-amber-50 text-xs font-extrabold shadow-sm cursor-pointer transition-colors"
+                  >
+                    {t("Экспресс-комбо: Самса + Сусын ⚡")}
+                  </button>
+                )}
+                {onTogglePanicMode && (
+                  <button
+                    type="button"
+                    onClick={onTogglePanicMode}
+                    className="px-3.5 py-2 rounded-full bg-black/20 hover:bg-black/30 text-white text-xs font-bold cursor-pointer transition-colors"
+                  >
+                    {t("Өшіру")}
+                  </button>
+                )}
+              </div>
+            </div>
+          )}
 
           {/* Sleek Single-Line Live Fresh-Bake Strip */}
           {latestAlert && dismissedAlertId !== latestAlert.id && (
@@ -896,17 +1000,17 @@ export function MenuSection({
           })}
         </div>
 
-        {/* 3-card Student WOW Features Launch Strip */}
+        {/* 4-card Student WOW Features Launch Strip */}
         <div className="mb-7">
-          <div className="flex items-center justify-between gap-2 mb-2.5">
+          <div className="flex flex-wrap items-center justify-between gap-2 mb-2.5">
             <h2 className="font-display text-sm sm:text-base font-extrabold text-[#231815]">
               {t("Студенттік фишкалар")}
             </h2>
             <span className="text-[11px] font-bold text-[#F05A28]">
-              {t("2D конструктор · Рулетка · Факультеттер")}
+              {t("2D конструктор · Свайп · Рулетка · Юсик")}
             </span>
           </div>
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
             <button
               type="button"
               onClick={() => onOpenDrinkBuilder?.()}
@@ -926,6 +1030,29 @@ export function MenuSection({
                 </div>
                 <p className="text-xs text-stone-600 mt-1 leading-snug">
                   {t("2D стақан · сироп, боба және өз атауыңыз")}
+                </p>
+              </div>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => onOpenSwipeMenu?.()}
+              className="group text-left rounded-3xl border border-orange-200/80 bg-gradient-to-br from-orange-50 via-rose-50/60 to-white food-card food-card-hover p-3.5 sm:p-4 flex items-start gap-3 cursor-pointer"
+            >
+              <div className="w-10 h-10 rounded-2xl bg-[#F05A28] text-white shadow-sm shadow-orange-500/25 flex items-center justify-center shrink-0 transition-transform group-hover:scale-105">
+                <Flame className="w-5 h-5" />
+              </div>
+              <div className="min-w-0 flex-1">
+                <div className="flex items-center justify-between gap-2">
+                  <p className="font-display text-sm font-extrabold text-[#231815]">
+                    {t("Свайп-меню")}
+                  </p>
+                  <span className="text-[11px] font-bold text-[#F05A28] shrink-0">
+                    {t("Мэтч табу →")}
+                  </span>
+                </div>
+                <p className="text-xs text-stone-600 mt-1 leading-snug">
+                  {t("Оңға-солға свайпта — 10 сек ішінде идеалды себет!")}
                 </p>
               </div>
             </button>
@@ -968,12 +1095,16 @@ export function MenuSection({
                       ? `Lv.${gamificationSummary.rank.level} · ${t(gamificationSummary.rank.title)}`
                       : t("Кампус деңгейі")}
                   </p>
-                  {gamificationSummary && (
+                  {yusikState ? (
+                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-white/20 text-amber-100 text-[10px] font-mono font-bold shrink-0">
+                      🦭 {yusikState.examLuck}%
+                    </span>
+                  ) : gamificationSummary ? (
                     <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-white/20 text-amber-100 text-[10px] font-mono font-bold shrink-0">
                       <Flame className="w-3 h-3" />
                       {gamificationSummary.state.streakDays} {t("күн")}
                     </span>
-                  )}
+                  ) : null}
                 </div>
                 <p className="text-xs text-white/85 mt-1 flex items-center justify-between gap-2">
                   <span className="font-mono tabular-nums">
@@ -982,7 +1113,7 @@ export function MenuSection({
                       : t("Бейдждер мен XP")}
                   </span>
                   <span className="text-[11px] font-bold text-amber-200 shrink-0">
-                    {t("Факультеттер рейтингі →")}
+                    {t("Юсик & рейтинг →")}
                   </span>
                 </p>
               </div>
@@ -990,8 +1121,8 @@ export function MenuSection({
           </div>
         </div>
 
-        {/* Combos & Daily Specials (hidden when user is filtering/searching) */}
-        {!filtersActive && (
+        {/* Combos & Daily Specials (hidden when user is filtering/searching or Panic Mode is active) */}
+        {!filtersActive && !panicModeActive && (
           <div className="mb-7 space-y-5">
             {dailySpecials.length > 0 && (
               <div className="rounded-3xl border border-orange-200/80 bg-gradient-to-r from-[#FFF3E0] via-[#FFF9EE] to-[#FFF1F5] p-4 sm:p-5 food-card">
@@ -1312,9 +1443,17 @@ export function MenuSection({
                           />
                         </button>
 
-                        {topBadge && (
-                          <span className="absolute top-2.5 left-2.5 z-10 px-2.5 py-0.5 text-[10px] font-bold bg-[#F05A28] text-white rounded-full shadow-sm">
-                            {topBadge}
+                        {(panicModeActive || topBadge) && (
+                          <span
+                            className={`absolute top-2.5 left-2.5 z-10 px-2.5 py-0.5 text-[10px] font-bold text-white rounded-full shadow-sm ${
+                              panicModeActive ? "bg-[#E11D74]" : "bg-[#F05A28]"
+                            }`}
+                          >
+                            {panicModeActive
+                              ? item.isMadeToOrder
+                                ? t("⚡ {min} мин", { min: item.prepMinutes })
+                                : t("⚡ Сөреде дайын")
+                              : topBadge}
                           </span>
                         )}
 

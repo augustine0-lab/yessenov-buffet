@@ -2,9 +2,11 @@ import { t } from "../i18n";
 import { useState } from "react";
 import {
   Building2,
+  Camera,
   CheckCircle2,
   ChefHat,
   Clock,
+  Cookie,
   KeyRound,
   Monitor,
   Navigation,
@@ -38,6 +40,8 @@ interface DeliveryTrackerProps {
   onRateDish?: (dishId: string) => void;
   onGoToMenu?: () => void;
   onCheerCourier?: () => void;
+  onOpenFortuneCookie?: (order: Order) => void;
+  onOpenStoryReceipt?: (order: Order) => void;
 }
 
 const STEP_ICONS: Record<DeliveryStatus, typeof Clock> = {
@@ -60,6 +64,8 @@ export function DeliveryTracker({
   onRateDish,
   onGoToMenu,
   onCheerCourier,
+  onOpenFortuneCookie,
+  onOpenStoryReceipt,
 }: DeliveryTrackerProps) {
   const [searchId, setSearchId] = useState("");
   const [lookupError, setLookupError] = useState<string | null>(null);
@@ -630,6 +636,32 @@ export function DeliveryTracker({
                     {t("Сізге {n} бонус балл есептелді!", { n: activeOrder.pointsEarned ?? 0 })}
                   </p>
                 )}
+
+                {(onOpenFortuneCookie || onOpenStoryReceipt) && (
+                  <div className="mt-4 grid grid-cols-2 gap-2">
+                    {onOpenFortuneCookie && (
+                      <button
+                        type="button"
+                        onClick={() => onOpenFortuneCookie(activeOrder)}
+                        className="inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-2xl text-xs font-bold bg-amber-100/90 border border-amber-200 text-amber-900 hover:bg-amber-200/80 transition-colors cursor-pointer"
+                      >
+                        <Cookie className="w-3.5 h-3.5 shrink-0" />
+                        <span className="truncate">{t("Сәттілік печеньесі")}</span>
+                      </button>
+                    )}
+                    {onOpenStoryReceipt && (
+                      <button
+                        type="button"
+                        onClick={() => onOpenStoryReceipt(activeOrder)}
+                        className="inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-2xl text-xs font-bold bg-pink-50 border border-pink-200 text-[#E11D74] hover:bg-pink-100 transition-colors cursor-pointer"
+                      >
+                        <Camera className="w-3.5 h-3.5 shrink-0" />
+                        <span className="truncate">{t("Stories чегі")}</span>
+                      </button>
+                    )}
+                  </div>
+                )}
+
                 <button
                   type="button"
                   onClick={() => onReorder(activeOrder)}

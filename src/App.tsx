@@ -44,6 +44,11 @@ import { CampusDiningSection } from "./components/CampusDiningSection";
 import { StudentProfileSection } from "./components/StudentProfileSection";
 import { KaspiQrModal } from "./components/KaspiQrModal";
 import { HoursTable, OpenBadge } from "./components/OpeningHours";
+import { SwipeMenuModal } from "./components/SwipeMenuModal";
+import { FortuneCookieModal } from "./components/FortuneCookieModal";
+import { StoryReceiptModal } from "./components/StoryReceiptModal";
+import { SecretMenuModal } from "./components/SecretMenuModal";
+import { YusikFloatingCompanion } from "./components/YusikMascot";
 import { subscribeLiveEvents } from "./lib/sse";
 import { resolveAssetUrl } from "./lib/assets";
 import {
@@ -66,6 +71,22 @@ import {
   registerClientPushPreference,
   showLocalNotification,
 } from "./lib/pwa";
+import {
+  isSoundEnabled,
+  playSound,
+  setSoundEnabled as persistSoundEnabled,
+} from "./lib/soundFx";
+import {
+  applyYusikAction,
+  classifyDishForYusik,
+  equipYusikAccessory,
+  loadYusikState,
+  saveYusikState,
+} from "./lib/yusikPet";
+import type { YusikAccessoryId, YusikState } from "./lib/yusikPet";
+import { PANIC_DURATION_SECONDS, PANIC_EXPRESS_COMBO_IDS } from "./lib/panicMode";
+import { SECRET_LOGO_TAPS_REQUIRED } from "./lib/secretMenu";
+import type { ResolvedSecretRecipe } from "./lib/secretMenu";
 
 const DEMO_ORDER_ID = "YU-1042";
 
@@ -107,9 +128,12 @@ export default function App() {
   const [notificationsEnabled, setNotificationsEnabled] = useState(false);
   const [toastAlert, setToastAlert] = useState<FreshBatchAlert | null>(null);
   const [readyToast, setReadyToast] = useState<string | null>(null);
+  const [wowToast, setWowToast] = useState<string | null>(null);
   const lastStatusRef = useRef<Record<string, string>>({});
   const latestAlertIdRef = useRef<string | null>(null);
   const qrScrolledRef = useRef(false);
+  const logoTapCountRef = useRef(0);
+  const logoTapTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [qrSeatParam] = useState<string | null>(() => readSeatParamFromUrl());
 
   const [activeTab, setActiveTab] = useState<AppTab>(() =>
@@ -137,8 +161,32 @@ export default function App() {
   const [selectedDish, setSelectedDish] = useState<MenuItem | null>(null);
   const [isDrinkBuilderOpen, setIsDrinkBuilderOpen] = useState(false);
   const [isRouletteOpen, setIsRouletteOpen] = useState(false);
+  const [isSwipeOpen, setIsSwipeOpen] = useState(false);
+  const [isSecretMenuOpen, setIsSecretMenuOpen] = useState(false);
+  const [fortuneModalTarget, setFortuneModalTarget] = useState<
+    { mode: "order"; order: Order } | { mode: "profile" } | null
+  >(null);
+  const [storyModalPayload, setStoryModalPayload] = useState<{
+    order: Order;
+    fortuneText?: string;
+  } | null>(null);
+  const [lastFortuneText, setLastFortuneText] = useState<string | undefined>(
+    undefined
+  );
+
+  const [soundEnabled, setSoundEnabled] = useState<boolean>(() =>
+    isSoundEnabled()
+  );
+  const [panicModeActive, setPanicModeActive] = useState(false);
+  const [panicSecondsLeft, setPanicSecondsLeft] = useState(
+    PANIC_DURATION_SECONDS
+  );
+
   const [gamification, setGamification] = useState<GamificationState>(() =>
     applyGamificationEvent(loadGamificationState(), "visit")
+  );
+  const [yusikState, setYusikState] = useState<YusikState>(() =>
+    loadYusikState()
   );
   const [kaspiModalOrder, setKaspiModalOrder] = useState<Order | null>(null);
   const [selectedMenuVenue, setSelectedMenuVenue] = useState<
@@ -163,6 +211,24 @@ export default function App() {
   useEffect(() => {
     saveGamificationState(gamification);
   }, [gamification]);
+
+  useEffect(() => {
+    saveYusikState(yusikState);
+  }, [yusikState]);
+
+  useEffect(() => {
+    if (!panicModeActive) return;
+    const timer = setInterval(() => {
+      setPanicSecondsLeft((prev) => (prev <= 1 ? PANIC_DURATION_SECONDS : prev - 1));
+    }, 1000);
+    return () => clearInterval(timer);
+  }, [panicModeActive]);
+
+  useEffect(() => {
+    if (!wowToast) return;
+    const timer = setTimeout(() => setWowToast(null), 3600);
+    return () => clearTimeout(timer);
+  }, [wowToast]);
 
   function rememberOrder(id: string) {
     setMyOrderIds((prev) => {
@@ -387,6 +453,7 @@ export default function App() {
           id: order.id,
         });
         setReadyToast(msg);
+        playSound("ding");
         void showLocalNotification(t("Yessenov · 2-қабат"), msg);
       }
     }
@@ -497,8 +564,15 @@ export default function App() {
     dish: MenuItem,
     quantity = 1,
     option?: MenuOption,
-    customDrink?: CustomDrinkOrderData
+    customDrink?: CustomDrinkOrderData,
+    silent = false
   ) {
+    if (!silent) {
+      playSound("pop");
+      setYusikState((prev) =>
+        applyYusikAction(prev, classifyDishForYusik(dish))
+      );
+    }
     const resolvedOption = option ?? getDefaultMenuOption(dish);
     const key = getCartEntryKey(dish.id, resolvedOption?.label, customDrink);
     setCart((prev) => {
@@ -618,6 +692,9 @@ export default function App() {
     setActiveOrderId(order.id);
     setCart([]);
     setIsCartOpen(false);
+    setPanicModeActive(false);
+    playSound("fanfare");
+    setYusikState((prev) => applyYusikAction(prev, "order_placed"));
     void fetchMenu(false);
     const loyaltyTarget = studentProfile.phone || order.phone;
     if (loyaltyTarget) {
@@ -667,21 +744,35 @@ export default function App() {
     dish: MenuItem,
     customDrink: CustomDrinkOrderData
   ) {
-    addToCart(dish, 1, undefined, customDrink);
+    addToCart(dish, 1, undefined, customDrink, true);
+    playSound("pour");
+    setYusikState((prev) => applyYusikAction(prev, "add_coffee"));
     setGamification((prev) => applyGamificationEvent(prev, "custom_drink"));
     setIsCartOpen(true);
   }
 
   function handleApplyRouletteWin(wonItems: MenuItem[]) {
     for (const item of wonItems) {
-      addToCart(item, 1);
+      addToCart(item, 1, undefined, undefined, true);
     }
+    playSound("fanfare");
+    setYusikState((prev) => applyYusikAction(prev, "roulette"));
     setGamification((prev) => applyGamificationEvent(prev, "roulette_spin"));
     setPendingPromoCode("LUCKY5");
     setIsCartOpen(true);
   }
 
+  function handleApplySwipeMatch(matchedItems: MenuItem[]) {
+    for (const item of matchedItems) {
+      addToCart(item, 1, undefined, undefined, true);
+    }
+    playSound("fanfare");
+    setYusikState((prev) => applyYusikAction(prev, "swipe_match"));
+    setIsCartOpen(true);
+  }
+
   function handleCheerCourier() {
+    playSound("pet");
     setGamification((prev) => applyGamificationEvent(prev, "courier_cheer"));
   }
 
@@ -701,6 +792,89 @@ export default function App() {
   function handleRateDish(dishId: string) {
     const dish = menuItems.find((m) => m.id === dishId);
     if (dish) setSelectedDish(dish);
+  }
+
+  function handleToggleSound() {
+    const next = !soundEnabled;
+    persistSoundEnabled(next);
+    setSoundEnabled(next);
+    if (next) {
+      playSound("pop");
+    }
+  }
+
+  function handleTogglePanicMode() {
+    if (!panicModeActive) {
+      setPanicSecondsLeft(PANIC_DURATION_SECONDS);
+      setPanicModeActive(true);
+      playSound("alarm");
+      setYusikState((prev) => applyYusikAction(prev, "panic_on"));
+    } else {
+      setPanicModeActive(false);
+    }
+  }
+
+  function handleTriggerPanicExpressCombo() {
+    for (const dishId of PANIC_EXPRESS_COMBO_IDS) {
+      const dish = menuItems.find((m) => m.id === dishId);
+      if (dish) addToCart(dish, 1, undefined, undefined, true);
+    }
+    playSound("alarm");
+    setIsCartOpen(true);
+  }
+
+  function handlePetYusik() {
+    playSound("pet");
+    setYusikState((prev) => applyYusikAction(prev, "pet"));
+  }
+
+  function handleEquipYusikAccessory(id: YusikAccessoryId) {
+    playSound("pop");
+    setYusikState((prev) =>
+      equipYusikAccessory(
+        prev,
+        id,
+        gamificationSummary.xp,
+        orders.filter((o) => myOrderIds.includes(o.id)).length
+      )
+    );
+  }
+
+  function handleLogoTap() {
+    if (logoTapTimerRef.current) {
+      clearTimeout(logoTapTimerRef.current);
+    }
+    logoTapCountRef.current += 1;
+    const count = logoTapCountRef.current;
+
+    if (count >= SECRET_LOGO_TAPS_REQUIRED) {
+      logoTapCountRef.current = 0;
+      playSound("fanfare");
+      setYusikState((prev) => applyYusikAction(prev, "secret_unlock"));
+      setIsSecretMenuOpen(true);
+      return;
+    }
+
+    if (count >= 3) {
+      const left = SECRET_LOGO_TAPS_REQUIRED - count;
+      setWowToast(
+        t("Құпия мәзірге тағы {n} рет басу қалды 👀", { n: left })
+      );
+    }
+
+    logoTapTimerRef.current = setTimeout(() => {
+      logoTapCountRef.current = 0;
+    }, 4000);
+  }
+
+  function handleOrderSecretRecipe(resolved: ResolvedSecretRecipe) {
+    for (const item of resolved.resolvedItems) {
+      addToCart(item.dish, 1, undefined, item.customDrink, true);
+    }
+    if (resolved.recipe.promoCode) {
+      setPendingPromoCode(resolved.recipe.promoCode);
+    }
+    setIsCartOpen(true);
   }
 
   async function handleAdvanceOrder(id: string) {
@@ -811,6 +985,9 @@ export default function App() {
         cartCount={cartCount}
         cartTotal={cartTotal}
         onOpenCart={() => setIsCartOpen(true)}
+        soundEnabled={soundEnabled}
+        onToggleSound={handleToggleSound}
+        onLogoTap={handleLogoTap}
       />
 
       {/* Live Fresh-Bake Notification Toast */}
@@ -858,6 +1035,15 @@ export default function App() {
         </div>
       )}
 
+      {wowToast && (
+        <div
+          role="status"
+          className="fixed top-20 left-1/2 -translate-x-1/2 z-50 px-5 py-2.5 rounded-full bg-[#231815] text-amber-300 border border-amber-400/40 shadow-xl text-xs sm:text-sm font-bold whitespace-nowrap animate-fade-in"
+        >
+          {wowToast}
+        </div>
+      )}
+
       {/* App Shell Active Screen */}
       <main
         className={`flex-1 ${
@@ -893,6 +1079,14 @@ export default function App() {
             onOpenDrinkBuilder={() => setIsDrinkBuilderOpen(true)}
             onOpenRoulette={() => setIsRouletteOpen(true)}
             gamificationSummary={gamificationSummary}
+            panicModeActive={panicModeActive}
+            panicSecondsLeft={panicSecondsLeft}
+            onTogglePanicMode={handleTogglePanicMode}
+            onTriggerPanicExpressCombo={handleTriggerPanicExpressCombo}
+            onOpenSwipeMenu={() => setIsSwipeOpen(true)}
+            secretMenuUnlocked={yusikState.secretMenuUnlocked}
+            onOpenSecretMenu={() => setIsSecretMenuOpen(true)}
+            yusikState={yusikState}
           />
         )}
 
@@ -940,6 +1134,12 @@ export default function App() {
             onRateDish={handleRateDish}
             onGoToMenu={() => openTabAndScroll("menu")}
             onCheerCourier={handleCheerCourier}
+            onOpenFortuneCookie={(order) =>
+              setFortuneModalTarget({ mode: "order", order })
+            }
+            onOpenStoryReceipt={(order) =>
+              setStoryModalPayload({ order, fortuneText: lastFortuneText })
+            }
           />
         )}
 
@@ -1032,6 +1232,15 @@ export default function App() {
             onGoToSeats={() => openTabAndScroll("seats")}
             gamificationSummary={gamificationSummary}
             onSelectFaculty={handleSelectFaculty}
+            yusikState={yusikState}
+            onPetYusik={handlePetYusik}
+            onEquipYusikAccessory={handleEquipYusikAccessory}
+            onOpenFortuneCookie={() => setFortuneModalTarget({ mode: "profile" })}
+            onOpenSecretMenu={
+              yusikState.secretMenuUnlocked
+                ? () => setIsSecretMenuOpen(true)
+                : undefined
+            }
           />
         )}
       </main>
@@ -1097,6 +1306,21 @@ export default function App() {
             >
               {t("Профиль")}
             </button>
+            <button
+              type="button"
+              onClick={() => {
+                if (yusikState.secretMenuUnlocked) {
+                  setIsSecretMenuOpen(true);
+                } else {
+                  setWowToast(t("Логотипті 5 рет жылдам басып көріңіз 👀"));
+                }
+              }}
+              className="hover:text-[#F05A28] transition-colors cursor-pointer whitespace-nowrap"
+            >
+              {yusikState.secretMenuUnlocked
+                ? t("🔑 Құпия мәзір")
+                : t("Құпия мәзір бар ма?")}
+            </button>
             <a
               href="#/board"
               className="hover:text-[#F05A28] transition-colors whitespace-nowrap"
@@ -1124,6 +1348,14 @@ export default function App() {
           </div>
         </div>
       </footer>
+
+      {/* Desktop Yusik Floating Companion */}
+      <YusikFloatingCompanion
+        yusik={yusikState}
+        panicModeActive={panicModeActive}
+        onPet={handlePetYusik}
+        onOpenProfile={() => openTabAndScroll("profile")}
+      />
 
       {/* Floating Cart Pill Bar */}
       {cartCount > 0 && !isCartOpen && (
@@ -1214,6 +1446,7 @@ export default function App() {
         initialSeatId={cartSeatId}
         profile={studentProfile}
         initialPromoCode={pendingPromoCode}
+        panicModeActive={panicModeActive}
         onConsumeInitialPromo={() => setPendingPromoCode(null)}
         onClose={() => setIsCartOpen(false)}
         onUpdateQuantity={updateCartQuantity}
@@ -1253,6 +1486,69 @@ export default function App() {
         excludedAllergens={studentProfile.excludedAllergens}
         onClose={() => setIsRouletteOpen(false)}
         onApplyRouletteWin={handleApplyRouletteWin}
+      />
+
+      <SwipeMenuModal
+        isOpen={isSwipeOpen}
+        menuItems={menuItems}
+        excludedAllergens={studentProfile.excludedAllergens}
+        onClose={() => setIsSwipeOpen(false)}
+        onApplySwipeMatch={handleApplySwipeMatch}
+        onPlaySound={playSound}
+      />
+
+      <FortuneCookieModal
+        isOpen={fortuneModalTarget !== null}
+        seed={
+          fortuneModalTarget?.mode === "order"
+            ? fortuneModalTarget.order.id
+            : studentProfile.name || "yessenov-student"
+        }
+        order={
+          fortuneModalTarget?.mode === "order"
+            ? fortuneModalTarget.order
+            : null
+        }
+        menuItems={menuItems}
+        onClose={() => setFortuneModalTarget(null)}
+        onApplyPromo={(code) => {
+          setPendingPromoCode(code);
+          if (cart.length > 0) {
+            setIsCartOpen(true);
+          } else {
+            openTabAndScroll("menu");
+          }
+        }}
+        onCracked={(fortuneText) => {
+          setLastFortuneText(fortuneText);
+          setYusikState((prev) => applyYusikAction(prev, "cookie_cracked"));
+        }}
+        onOpenStoryReceipt={(order, fortuneText) => {
+          setStoryModalPayload({ order, fortuneText });
+        }}
+        onPlaySound={playSound}
+      />
+
+      <StoryReceiptModal
+        isOpen={storyModalPayload !== null}
+        order={storyModalPayload?.order ?? null}
+        studentName={studentProfile.name}
+        facultyName={
+          gamificationSummary.leaderboard.find((f) => f.isUserFaculty)?.name
+        }
+        rankLabel={`Lv.${gamificationSummary.rank.level} · ${t(gamificationSummary.rank.title)}`}
+        fortuneText={storyModalPayload?.fortuneText}
+        yusikMoodLabel={yusikState.lastSpeech}
+        onClose={() => setStoryModalPayload(null)}
+        onPlaySound={playSound}
+      />
+
+      <SecretMenuModal
+        isOpen={isSecretMenuOpen}
+        menuItems={menuItems}
+        onClose={() => setIsSecretMenuOpen(false)}
+        onOrderSecretRecipe={handleOrderSecretRecipe}
+        onPlaySound={playSound}
       />
     </div>
   );

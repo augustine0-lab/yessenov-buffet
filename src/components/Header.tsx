@@ -6,6 +6,8 @@ import {
   ShoppingBag,
   User,
   UtensilsCrossed,
+  Volume2,
+  VolumeX,
 } from "lucide-react";
 import { t, setLang, useLang } from "../i18n";
 import { resolveAssetUrl } from "../lib/assets";
@@ -22,6 +24,9 @@ interface HeaderProps {
   cartCount: number;
   cartTotal: number;
   onOpenCart: () => void;
+  soundEnabled?: boolean;
+  onToggleSound?: () => void;
+  onLogoTap?: () => void;
 }
 
 export function Header({
@@ -33,6 +38,9 @@ export function Header({
   cartCount,
   cartTotal,
   onOpenCart,
+  soundEnabled = true,
+  onToggleSound,
+  onLogoTap,
 }: HeaderProps) {
   const lang = useLang();
   const { canInstall, promptInstall } = usePwaInstall();
@@ -79,10 +87,13 @@ export function Header({
   return (
     <header className="sticky top-0 z-40 h-16 bg-[#FFFBF5]/92 backdrop-blur-md border-b border-orange-200/60">
       <div className="max-w-7xl mx-auto px-2.5 sm:px-6 lg:px-8 h-full flex items-center justify-between gap-1.5 sm:gap-4">
-        {/* Brand Logo -> opens Menu tab */}
+        {/* Brand Logo -> opens Menu tab (5 rapid taps unlock secret menu) */}
         <button
           type="button"
-          onClick={() => selectAndScrollTop("menu")}
+          onClick={() => {
+            selectAndScrollTop("menu");
+            onLogoTap?.();
+          }}
           aria-label={t("Yessenov Buffet — Мәзірге өту")}
           className="flex items-center gap-2 sm:gap-2.5 min-w-0 cursor-pointer rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#F05A28]"
         >
@@ -92,7 +103,7 @@ export function Header({
             className="h-7 sm:h-8 w-auto object-contain shrink-0"
           />
           <div className="min-w-0 text-left leading-tight">
-            <span className="font-display text-sm sm:text-base font-extrabold text-[#231815] tracking-tight block truncate">
+            <span className="font-display text-sm sm:text-base font-extrabold text-[#231815] tracking-tight block truncate max-w-[105px] sm:max-w-none">
               Yessenov Buffet
             </span>
             <span className="hidden lg:block text-[11px] font-semibold text-orange-700/80">
@@ -142,7 +153,7 @@ export function Header({
           })}
         </nav>
 
-        {/* Right Controls: PWA Install + Language + Cart */}
+        {/* Right Controls: PWA Install + Sound + Language + Cart */}
         <div className="flex items-center gap-1.5 sm:gap-2.5 shrink-0">
           {canInstall && (
             <button
@@ -153,6 +164,25 @@ export function Header({
             >
               <Download className="w-3.5 h-3.5" />
               <span className="hidden sm:inline">{t("Орнату")}</span>
+            </button>
+          )}
+
+          {onToggleSound && (
+            <button
+              type="button"
+              onClick={onToggleSound}
+              aria-pressed={soundEnabled}
+              aria-label={
+                soundEnabled ? t("Дыбысты өшіру") : t("Дыбысты қосу")
+              }
+              title={soundEnabled ? t("Дыбысты өшіру") : t("Дыбысты қосу")}
+              className="p-2 rounded-full border border-orange-200/80 bg-white text-[#231815] hover:border-[#F05A28] hover:text-[#F05A28] transition-colors shrink-0 cursor-pointer"
+            >
+              {soundEnabled ? (
+                <Volume2 className="w-3.5 h-3.5 text-[#F05A28]" />
+              ) : (
+                <VolumeX className="w-3.5 h-3.5 text-stone-400" />
+              )}
             </button>
           )}
 

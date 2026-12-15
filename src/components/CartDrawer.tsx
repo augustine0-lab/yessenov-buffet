@@ -14,6 +14,7 @@ import {
   Trash2,
   UserCheck,
   X,
+  Zap,
 } from "lucide-react";
 import {
   FREE_DELIVERY_THRESHOLD,
@@ -47,6 +48,7 @@ import {
   getCustomDrinkRecipeText,
 } from "../data/drinkBuilder";
 import type { CustomDrinkOrderData } from "../data/drinkBuilder";
+import { PANIC_EXPRESS_COMMENT } from "../lib/panicMode";
 import { SafeImage } from "./SafeImage";
 import { getVenueTheme } from "../lib/venueTheme";
 import { getBreakSlotsForNow, getOpenStatus } from "../data/hours";
@@ -83,6 +85,7 @@ interface CartDrawerProps {
   initialSeatId?: string | null;
   profile: StudentProfile;
   initialPromoCode?: string | null;
+  panicModeActive?: boolean;
   onConsumeInitialPromo?: () => void;
   onClose: () => void;
   onUpdateQuantity: (entryKey: string, delta: number) => void;
@@ -102,6 +105,7 @@ export function CartDrawer({
   initialSeatId,
   profile,
   initialPromoCode,
+  panicModeActive = false,
   onConsumeInitialPromo,
   onClose,
   onUpdateQuantity,
@@ -170,6 +174,14 @@ export function CartDrawer({
       prev.trim() ? prev : profile.telegramHandle
     );
   }, [isOpen, initialSeatId, profile]);
+
+  useEffect(() => {
+    if (isOpen && panicModeActive) {
+      setServiceMode("pickup");
+      setPickupSlot("asap");
+      setComment((prev) => (prev.trim() ? prev : t(PANIC_EXPRESS_COMMENT)));
+    }
+  }, [isOpen, panicModeActive]);
 
   useEffect(() => {
     if (initialSeatId) {
@@ -439,9 +451,17 @@ export function CartDrawer({
         {/* Header */}
         <div className="px-5 sm:px-6 py-4 bg-white border-b border-orange-200/70 flex items-center justify-between gap-3">
           <div className="min-w-0">
-            <h2 className="font-display text-lg font-extrabold text-[#231815] truncate">
-              {t("Сіздің тапсырысыңыз")}
-            </h2>
+            <div className="flex flex-wrap items-center gap-2">
+              <h2 className="font-display text-lg font-extrabold text-[#231815] truncate">
+                {t("Сіздің тапсырысыңыз")}
+              </h2>
+              {panicModeActive && (
+                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-rose-100 text-[#E11D74] text-[10px] font-extrabold border border-rose-200">
+                  <Zap className="w-3 h-3" />
+                  {t("Экспресс 5 мин")}
+                </span>
+              )}
+            </div>
             <p className="text-xs text-stone-500 mt-0.5 tabular-nums">
               {items.reduce((acc, i) => acc + i.quantity, 0)} {t("өнім таңдалды")}
             </p>
