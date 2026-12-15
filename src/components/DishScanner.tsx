@@ -16,6 +16,7 @@ import { getEffectiveDishPrice } from "../data/menu";
 import type { DishAnalysisResult, MenuItem } from "../data/menu";
 import { resolveAssetUrl } from "../lib/assets";
 import { SafeImage } from "./SafeImage";
+import { getVenueTheme } from "../lib/venueTheme";
 
 interface DishScannerProps {
   menuItems: MenuItem[];
@@ -311,21 +312,21 @@ export function DishScanner({
   return (
     <section
       id="scanner"
-      className="py-6 sm:py-8 bg-white animate-fade-in"
+      className="py-6 sm:py-8 bg-[#FFFBF5] animate-fade-in"
     >
       <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8">
         <div className="max-w-2xl mb-6">
           <div className="flex flex-wrap items-center gap-2 mb-2">
-            <p className="text-xs font-semibold tracking-wide text-[#6B1D2F]">
+            <p className="text-xs font-bold tracking-wide text-[#F05A28]">
               {t("Жасанды интеллект (ЖИ) арқылы фото-талдау")}
             </p>
             {!aiConfigured && (
-              <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-stone-100 text-stone-700 border border-stone-200">
+              <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-[#FFF1E3] text-[#D94618] border border-orange-200/80">
                 {t("Дайын үлгі өнімдер арқылы жылдам талдау қолжетімді")}
               </span>
             )}
           </div>
-          <h2 className="font-display text-2xl sm:text-3xl font-bold text-[#181416] tracking-tight text-balance">
+          <h2 className="font-display text-2xl sm:text-3xl font-extrabold text-[#231815] tracking-tight text-balance">
             {t("Пісірме, кофе немесе балмұздақ фотосын ЖИ арқылы талдаңыз")}
           </h2>
           <p className="mt-2 text-sm sm:text-base text-stone-600 leading-relaxed">
@@ -335,7 +336,7 @@ export function DishScanner({
 
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-stretch">
           {/* Left: Camera / Drag-and-Drop Upload Zone */}
-          <div className="lg:col-span-6 bg-[#F7F5F4] border border-stone-200 rounded-2xl p-5 sm:p-6 flex flex-col justify-between">
+          <div className="lg:col-span-6 food-card rounded-3xl p-5 sm:p-6 flex flex-col justify-between">
             <div>
               <div
                 onDragOver={(e) => {
@@ -349,13 +350,13 @@ export function DishScanner({
                     fileInputRef.current?.click();
                   }
                 }}
-                className={`relative aspect-[4/3] w-full rounded-xl overflow-hidden transition-colors flex items-center justify-center ${
+                className={`relative aspect-[4/3] w-full rounded-2xl overflow-hidden transition-colors flex items-center justify-center ${
                   cameraActive || previewUrl
-                    ? "bg-[#181416] border border-stone-300"
-                    : "bg-white border-2 border-dashed border-stone-300 hover:border-[#6B1D2F]/60"
+                    ? "bg-[#231815] border border-orange-200"
+                    : "bg-[#FFF9F2] border-2 border-dashed border-orange-300 hover:border-[#F05A28]"
                 } ${
                   isDragging
-                    ? "border-[#6B1D2F] ring-2 ring-[#6B1D2F]/40"
+                    ? "border-[#F05A28] ring-2 ring-[#F05A28]/35"
                     : ""
                 } ${!cameraActive && !analyzing ? "cursor-pointer" : ""}`}
               >
@@ -375,10 +376,10 @@ export function DishScanner({
                   />
                 ) : (
                   <div className="flex flex-col items-center justify-center text-center px-6 py-8">
-                    <div className="w-12 h-12 rounded-xl bg-[#6B1D2F]/10 border border-[#6B1D2F]/15 flex items-center justify-center text-[#6B1D2F] mb-4">
+                    <div className="w-12 h-12 rounded-2xl bg-[#FFF1E3] border border-orange-200 flex items-center justify-center text-[#F05A28] mb-4">
                       <ScanLine className="w-6 h-6" strokeWidth={1.75} />
                     </div>
-                    <p className="text-sm font-semibold text-[#181416]">
+                    <p className="text-sm font-bold text-[#231815]">
                       {t("Суретті осында тастаңыз немесе таңдау үшін басыңыз")}
                     </p>
                     <p className="mt-1.5 text-xs text-stone-500 max-w-xs">
@@ -388,9 +389,9 @@ export function DishScanner({
                 )}
 
                 {analyzing && (
-                  <div className="absolute inset-0 bg-[#181416]/75 backdrop-blur-[2px] flex flex-col items-center justify-center text-white px-4 text-center">
+                  <div className="absolute inset-0 bg-[#231815]/75 backdrop-blur-[2px] flex flex-col items-center justify-center text-white px-4 text-center">
                     <Loader2 className="w-8 h-8 animate-spin mb-3" />
-                    <p className="text-sm font-medium">
+                    <p className="text-sm font-semibold">
                       {t("ЖИ суретті талдап жатыр...")}
                     </p>
                     <p className="mt-1 text-xs text-white/75">
@@ -410,7 +411,7 @@ export function DishScanner({
               />
 
               {cameraError && (
-                <div className="mt-3 flex items-start gap-2.5 text-xs text-amber-900 bg-amber-50 border border-amber-200 rounded-lg p-3">
+                <div className="mt-3 flex items-start gap-2.5 text-xs text-amber-900 bg-amber-50 border border-amber-200 rounded-2xl p-3">
                   <AlertCircle className="w-4 h-4 shrink-0 mt-0.5 text-amber-700" />
                   <span>{cameraError}</span>
                 </div>
@@ -423,7 +424,7 @@ export function DishScanner({
                     type="button"
                     onClick={startCamera}
                     disabled={analyzing}
-                    className="inline-flex items-center justify-center gap-2 px-4 py-2.5 text-sm font-semibold text-white bg-[#6B1D2F] hover:bg-[#521422] disabled:opacity-50 rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                    className="inline-flex items-center justify-center gap-2 px-5 py-2.5 text-sm font-extrabold text-white btn-juicy disabled:opacity-50 rounded-full whitespace-nowrap shrink-0 cursor-pointer"
                   >
                     <Camera className="w-4 h-4" strokeWidth={1.75} />
                     <span>{t("Камераны қосу")}</span>
@@ -432,7 +433,7 @@ export function DishScanner({
                   <button
                     type="button"
                     onClick={captureFromCamera}
-                    className="inline-flex items-center justify-center gap-2 px-4 py-2.5 text-sm font-semibold text-white bg-[#6B1D2F] hover:bg-[#521422] rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                    className="inline-flex items-center justify-center gap-2 px-5 py-2.5 text-sm font-extrabold text-white btn-juicy rounded-full whitespace-nowrap shrink-0 cursor-pointer"
                   >
                     <Camera className="w-4 h-4" strokeWidth={1.75} />
                     <span>{t("Суретке түсіріп талдау")}</span>
@@ -443,7 +444,7 @@ export function DishScanner({
                   type="button"
                   onClick={() => fileInputRef.current?.click()}
                   disabled={analyzing}
-                  className="inline-flex items-center justify-center gap-2 px-4 py-2.5 text-sm font-semibold text-[#181416] bg-white border border-stone-200 hover:border-stone-300 disabled:opacity-50 rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                  className="inline-flex items-center justify-center gap-2 px-5 py-2.5 text-sm font-bold text-[#231815] bg-white border border-orange-200/80 hover:border-[#F05A28] disabled:opacity-50 rounded-full transition-colors whitespace-nowrap shrink-0 cursor-pointer"
                 >
                   <Upload className="w-4 h-4" strokeWidth={1.75} />
                   <span>{t("Фото жүктеу")}</span>
@@ -454,7 +455,7 @@ export function DishScanner({
                     type="button"
                     onClick={handleReset}
                     disabled={analyzing}
-                    className="inline-flex items-center justify-center gap-1.5 px-3 py-2.5 text-sm font-medium text-stone-600 hover:text-[#181416] rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                    className="inline-flex items-center justify-center gap-1.5 px-3 py-2.5 text-sm font-semibold text-stone-600 hover:text-[#231815] rounded-full transition-colors whitespace-nowrap shrink-0 cursor-pointer"
                   >
                     <RotateCcw className="w-4 h-4" strokeWidth={1.75} />
                     <span>{t("Тазалау")}</span>
@@ -464,7 +465,7 @@ export function DishScanner({
             </div>
 
             {/* Quick Sample Photos for Instant AI Verification */}
-            <div className="mt-6 pt-5 border-t border-stone-200">
+            <div className="mt-6 pt-5 border-t border-orange-100">
               <p className="text-xs font-semibold text-stone-500 mb-3">
                 {t("Бір басумен тексеру (CANTEEN · URBO · YoGood үлгілері):")}
               </p>
@@ -475,9 +476,9 @@ export function DishScanner({
                     type="button"
                     onClick={() => void handleSampleDishTest(item)}
                     disabled={analyzing}
-                    className="group text-left bg-white rounded-lg border border-stone-200 p-1.5 hover:border-[#6B1D2F] transition-colors cursor-pointer disabled:opacity-50"
+                    className="group text-left bg-[#FFF9F2] rounded-2xl border border-orange-200/70 p-1.5 hover:border-[#F05A28] transition-colors cursor-pointer disabled:opacity-50"
                   >
-                    <div className="aspect-[4/3] rounded overflow-hidden bg-stone-100">
+                    <div className="aspect-[4/3] rounded-xl overflow-hidden bg-[#FFF1E3]">
                       <SafeImage
                         src={item.image}
                         alt={t(item.name)}
@@ -485,7 +486,7 @@ export function DishScanner({
                         className="w-full h-full object-cover group-hover:scale-[1.03] transition-transform duration-200"
                       />
                     </div>
-                    <p className="mt-1 text-[11px] font-medium text-[#181416] truncate px-0.5">
+                    <p className="mt-1 text-[11px] font-semibold text-[#231815] truncate px-0.5">
                       {t(item.name)}
                     </p>
                   </button>
@@ -495,13 +496,13 @@ export function DishScanner({
           </div>
 
           {/* Right: AI Recognition Result Display */}
-          <div className="lg:col-span-6 bg-[#F7F5F4] border border-stone-200 rounded-xl p-6 flex flex-col justify-between">
+          <div className="lg:col-span-6 food-card rounded-3xl p-6 flex flex-col justify-between">
             {analysisError ? (
               <div className="my-auto py-10 px-4 text-center">
-                <div className="w-11 h-11 rounded-lg bg-red-50 text-red-700 flex items-center justify-center mx-auto mb-3">
+                <div className="w-11 h-11 rounded-2xl bg-red-50 text-red-700 flex items-center justify-center mx-auto mb-3">
                   <AlertCircle className="w-5 h-5" />
                 </div>
-                <h3 className="text-base font-semibold text-[#181416]">
+                <h3 className="text-base font-bold text-[#231815]">
                   {t("ЖИ талдауы кезінде қате шықты")}
                 </h3>
                 <p className="mt-2 text-sm text-stone-600 max-w-md mx-auto">
@@ -510,31 +511,31 @@ export function DishScanner({
               </div>
             ) : !result ? (
               <div className="my-auto py-12 px-4 text-center">
-                <p className="text-xs font-semibold text-[#6B1D2F] mb-2">
+                <p className="text-xs font-bold text-[#F05A28] mb-2">
                   {t("ЖИ талдау нәтижесі")}
                 </p>
-                <h3 className="font-display text-xl sm:text-2xl font-semibold text-[#181416]">
+                <h3 className="font-display text-xl sm:text-2xl font-extrabold text-[#231815]">
                   {t("Өнім ақпараты осы жерде көрсетіледі")}
                 </h3>
                 <p className="mt-3 text-sm text-stone-600 max-w-md mx-auto leading-relaxed">
                   {t("Сурет жіберілгеннен кейін ЖИ өнімнің құрамын, калориясын, аллергендерін және CANTEEN, URBO немесе YoGood мәзіріндегі сәйкес бағасы мен дайындалған уақытын көрсетеді.")}
                 </p>
-                <div className="mt-8 grid grid-cols-3 gap-4 border-t border-stone-200 pt-6 text-left">
+                <div className="mt-8 grid grid-cols-3 gap-4 border-t border-orange-100 pt-6 text-left">
                   <div>
                     <p className="text-xs text-stone-500">{t("Құрамы")}</p>
-                    <p className="mt-1 text-sm font-semibold text-[#181416]">
+                    <p className="mt-1 text-sm font-bold text-[#231815]">
                       {t("ЖИ анықтауы")}
                     </p>
                   </div>
                   <div>
                     <p className="text-xs text-stone-500">{t("Калория")}</p>
-                    <p className="mt-1 text-sm font-semibold text-[#181416]">
+                    <p className="mt-1 text-sm font-bold text-[#231815]">
                       {t("Ккал және БЖУ")}
                     </p>
                   </div>
                   <div>
                     <p className="text-xs text-stone-500">{t("Баға & Срок")}</p>
-                    <p className="mt-1 text-sm font-semibold text-[#181416]">
+                    <p className="mt-1 text-sm font-bold text-[#231815]">
                       {t("2-қабат сәйкестігі")}
                     </p>
                   </div>
@@ -544,8 +545,8 @@ export function DishScanner({
               <div className="flex flex-col h-full justify-between">
                 <div>
                   {/* Status line without pills */}
-                  <div className="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-stone-200">
-                    <div className="flex items-center gap-2 text-xs font-semibold text-[#6B1D2F]">
+                  <div className="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-orange-100">
+                    <div className="flex items-center gap-2 text-xs font-bold text-[#F05A28]">
                       <CheckCircle2 className="w-4 h-4 shrink-0" />
                       <span>
                         {result.isFromMenu
@@ -568,7 +569,9 @@ export function DishScanner({
                       <div className="flex flex-wrap items-center gap-2 text-xs text-stone-500 mb-1">
                         {result.matchedDish && (
                           <>
-                            <span className="font-semibold text-[#6B1D2F]">
+                            <span
+                              className={`px-2 py-0.5 rounded-full text-[11px] font-bold ${getVenueTheme(result.matchedDish.venue).pillClass}`}
+                            >
                               {result.matchedDish.venue}
                             </span>
                             <span aria-hidden="true">·</span>
@@ -578,13 +581,13 @@ export function DishScanner({
                         )}
                         <span>{t(result.cookingMethod)}</span>
                       </div>
-                      <h3 className="font-display text-xl sm:text-2xl font-semibold text-[#181416]">
+                      <h3 className="font-display text-xl sm:text-2xl font-extrabold text-[#231815]">
                         {t(result.detectedName)}
                       </h3>
                     </div>
                     <div className="text-right shrink-0">
                       <p className="text-xs text-stone-500">{t("Бағасы")}</p>
-                      <p className="font-mono tabular-nums text-xl sm:text-2xl font-semibold text-[#6B1D2F]">
+                      <p className="font-mono tabular-nums text-xl sm:text-2xl font-extrabold text-[#F05A28]">
                         {result.estimatedPriceNote}
                       </p>
                     </div>
@@ -596,9 +599,9 @@ export function DishScanner({
 
                   {/* Matched Dish Live Freshness & Microwave Info */}
                   {result.matchedDish && matchedPricing && (
-                    <div className="mt-4 bg-white border border-stone-200 rounded-lg p-3.5 flex flex-wrap items-center justify-between gap-3 text-xs">
-                      <div className="flex items-center gap-2 text-stone-700">
-                        <Clock className="w-4 h-4 text-[#6B1D2F] shrink-0" />
+                    <div className="mt-4 bg-[#FFF9F2] border border-orange-200/70 rounded-2xl p-3.5 flex flex-wrap items-center justify-between gap-3 text-xs">
+                      <div className="flex items-center gap-2 text-[#231815]">
+                        <Clock className="w-4 h-4 text-[#F05A28] shrink-0" />
                         <span>
                           {result.matchedDish.isMadeToOrder
                             ? t("Тапсырыспен жасалады (~{prepMinutes} мин)", { prepMinutes: result.matchedDish.prepMinutes })
@@ -606,7 +609,7 @@ export function DishScanner({
                         </span>
                       </div>
                       {result.matchedDish.canMicrowave && (
-                        <span className="inline-flex items-center gap-1.5 font-semibold text-[#6B1D2F]">
+                        <span className="inline-flex items-center gap-1.5 font-bold text-[#F05A28]">
                           <Flame className="w-3.5 h-3.5" />
                           <span>{t("Микротолқында жылытуға болады")}</span>
                         </span>
@@ -617,18 +620,18 @@ export function DishScanner({
                   {result.dietaryTags.length > 0 && (
                     <p className="mt-3 text-xs text-stone-500">
                       {t("Ерекшелігі:")}{" "}
-                      <span className="text-stone-700 font-semibold">
+                      <span className="text-[#231815] font-semibold">
                         {result.dietaryTags.map((a) => t(a)).join(" · ")}
                       </span>
                     </p>
                   )}
 
                   {/* Nutrition & Calories Grid */}
-                  <div className="mt-5 bg-white border border-stone-200 rounded-lg p-4">
+                  <div className="mt-5 bg-[#FFF9F2] border border-orange-200/70 rounded-2xl p-4">
                     <div className="grid grid-cols-4 gap-3">
                       <div>
                         <p className="text-xs text-stone-500">{t("Калория")}</p>
-                        <p className="mt-1 font-mono tabular-nums text-lg font-semibold text-[#181416]">
+                        <p className="mt-1 font-mono tabular-nums text-lg font-extrabold text-[#231815]">
                           {result.estimatedNutrition.calories}
                           <span className="text-xs font-normal text-stone-500 ml-1">
                             {t("ккал")}
@@ -637,7 +640,7 @@ export function DishScanner({
                       </div>
                       <div>
                         <p className="text-xs text-stone-500">{t("Ақуыз")}</p>
-                        <p className="mt-1 font-mono tabular-nums text-lg font-semibold text-[#181416]">
+                        <p className="mt-1 font-mono tabular-nums text-lg font-extrabold text-[#231815]">
                           {result.estimatedNutrition.protein}
                           <span className="text-xs font-normal text-stone-500 ml-1">
                             {t("г")}
@@ -646,7 +649,7 @@ export function DishScanner({
                       </div>
                       <div>
                         <p className="text-xs text-stone-500">{t("Май")}</p>
-                        <p className="mt-1 font-mono tabular-nums text-lg font-semibold text-[#181416]">
+                        <p className="mt-1 font-mono tabular-nums text-lg font-extrabold text-[#231815]">
                           {result.estimatedNutrition.fat}
                           <span className="text-xs font-normal text-stone-500 ml-1">
                             {t("г")}
@@ -655,7 +658,7 @@ export function DishScanner({
                       </div>
                       <div>
                         <p className="text-xs text-stone-500">{t("Көмірсу")}</p>
-                        <p className="mt-1 font-mono tabular-nums text-lg font-semibold text-[#181416]">
+                        <p className="mt-1 font-mono tabular-nums text-lg font-extrabold text-[#231815]">
                           {result.estimatedNutrition.carbs}
                           <span className="text-xs font-normal text-stone-500 ml-1">
                             {t("г")}
@@ -664,9 +667,9 @@ export function DishScanner({
                       </div>
                     </div>
                     {result.estimatedNutrition.calories > 0 && (
-                      <div className="mt-3 pt-3 border-t border-stone-200 flex items-center justify-between text-xs text-stone-500">
+                      <div className="mt-3 pt-3 border-t border-orange-200/60 flex items-center justify-between text-xs text-stone-500">
                         <span>{t("Тәуліктік калория нормасынан (2000 ккал)")}</span>
-                        <span className="font-mono tabular-nums font-semibold text-[#181416]">
+                        <span className="font-mono tabular-nums font-bold text-[#231815]">
                           ~{dailyCaloriePct}%
                         </span>
                       </div>
@@ -675,13 +678,13 @@ export function DishScanner({
 
                   {/* Ingredients List */}
                   <div className="mt-5">
-                    <h4 className="text-xs font-semibold text-[#181416] mb-2">
+                    <h4 className="text-xs font-bold text-[#231815] mb-2">
                       {t("Өнім құрамы (Составы)")}
                     </h4>
                     <ul className="grid grid-cols-1 sm:grid-cols-2 gap-x-4 gap-y-1.5 text-sm text-stone-700">
                       {result.estimatedIngredients.map((ing, idx) => (
                         <li key={idx} className="flex items-start gap-2">
-                          <span className="text-[#6B1D2F] font-mono text-xs mt-1">
+                          <span className="text-[#F05A28] font-mono text-xs mt-1">
                             —
                           </span>
                           <span>{t(ing)}</span>
@@ -691,7 +694,7 @@ export function DishScanner({
                     {result.estimatedAllergens.length > 0 && (
                       <p className="mt-3 text-xs text-stone-500">
                         {t("Аллергендер:")}{" "}
-                        <span className="text-stone-700 font-semibold">
+                        <span className="text-[#231815] font-semibold">
                           {result.estimatedAllergens.map((a) => t(a)).join(", ")}
                         </span>
                       </p>
@@ -701,18 +704,18 @@ export function DishScanner({
 
                 {/* Action Footer */}
                 {result.matchedDish && matchedPricing ? (
-                  <div className="mt-6 pt-5 border-t border-stone-200 flex flex-wrap items-center justify-between gap-3">
+                  <div className="mt-6 pt-5 border-t border-orange-100 flex flex-wrap items-center justify-between gap-3">
                     <button
                       type="button"
                       onClick={() => onSelectDish(result.matchedDish!)}
-                      className="text-sm font-semibold text-stone-700 hover:text-[#6B1D2F] underline underline-offset-4 cursor-pointer"
+                      className="text-sm font-bold text-[#231815] hover:text-[#F05A28] underline underline-offset-4 cursor-pointer"
                     >
                       {t("Өнім картасын ашу")}
                     </button>
                     <button
                       type="button"
                       onClick={() => handleAddMatchedDish(result.matchedDish!)}
-                      className="inline-flex items-center gap-2 px-5 py-2.5 text-sm font-semibold text-white bg-[#6B1D2F] hover:bg-[#521422] rounded-lg transition-colors cursor-pointer whitespace-nowrap shrink-0"
+                      className="inline-flex items-center gap-2 px-5 py-2.5 text-sm font-extrabold text-white btn-juicy rounded-full cursor-pointer whitespace-nowrap shrink-0"
                     >
                       <Plus className="w-4 h-4" />
                       <span>
@@ -723,7 +726,7 @@ export function DishScanner({
                     </button>
                   </div>
                 ) : result.suggestedAlternative ? (
-                  <div className="mt-6 pt-5 border-t border-stone-200 flex flex-wrap items-center justify-between gap-3">
+                  <div className="mt-6 pt-5 border-t border-orange-100 flex flex-wrap items-center justify-between gap-3">
                     <div className="text-xs text-stone-600">
                       <span>{t("2-қабаттан ұқсас өнім:")} </span>
                       <button
@@ -731,7 +734,7 @@ export function DishScanner({
                         onClick={() =>
                           onSelectDish(result.suggestedAlternative!)
                         }
-                        className="font-semibold text-[#181416] underline underline-offset-4 cursor-pointer"
+                        className="font-bold text-[#231815] hover:text-[#F05A28] underline underline-offset-4 cursor-pointer"
                       >
                         {t(result.suggestedAlternative.name)}
                       </button>
@@ -741,7 +744,7 @@ export function DishScanner({
                       onClick={() =>
                         handleAddMatchedDish(result.suggestedAlternative!)
                       }
-                      className="inline-flex items-center gap-2 px-4 py-2 text-xs font-semibold text-white bg-[#6B1D2F] hover:bg-[#521422] rounded-lg transition-colors cursor-pointer whitespace-nowrap shrink-0"
+                      className="inline-flex items-center gap-2 px-4 py-2 text-xs font-extrabold text-white btn-juicy rounded-full cursor-pointer whitespace-nowrap shrink-0"
                     >
                       <Plus className="w-3.5 h-3.5" />
                       <span>

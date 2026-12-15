@@ -44,8 +44,8 @@ export function StaffLoginCard({
     icon === "kitchen" ? ChefHat : icon === "courier" ? Truck : Settings;
 
   return (
-    <div className="min-h-screen bg-[#F7F5F4] flex items-center justify-center px-4 py-8">
-      <div className="w-full max-w-md bg-white border border-stone-200 rounded-2xl p-6 sm:p-7 shadow-sm space-y-5">
+    <div className="min-h-screen hero-foodcourt flex items-center justify-center px-4 py-8">
+      <div className="w-full max-w-md food-card rounded-3xl p-6 sm:p-7 shadow-lg space-y-5">
         {/* Top Bar: Logo & Language */}
         <div className="flex items-center justify-between gap-3">
           <div className="flex items-center gap-2 min-w-0">
@@ -54,7 +54,7 @@ export function StaffLoginCard({
               alt="Yessenov University"
               className="h-7 w-auto object-contain shrink-0"
             />
-            <span className="font-display text-sm font-bold text-[#181416] truncate">
+            <span className="font-display text-sm font-extrabold text-[#231815] truncate">
               Yessenov Buffet
             </span>
           </div>
@@ -62,7 +62,7 @@ export function StaffLoginCard({
           <div
             role="group"
             aria-label="Language"
-            className="inline-flex rounded-lg border border-stone-200 overflow-hidden text-xs font-semibold shrink-0"
+            className="inline-flex rounded-full bg-[#FFF1E3] border border-orange-200/80 p-0.5 text-xs font-bold shrink-0"
           >
             {(["kk", "ru"] as const).map((l) => (
               <button
@@ -70,10 +70,10 @@ export function StaffLoginCard({
                 type="button"
                 onClick={() => setLang(l)}
                 aria-pressed={lang === l}
-                className={`px-2.5 py-1.5 cursor-pointer transition-colors ${
+                className={`px-2.5 py-1 rounded-full cursor-pointer transition-colors ${
                   lang === l
-                    ? "bg-[#6B1D2F] text-white"
-                    : "bg-white text-stone-600 hover:bg-stone-100"
+                    ? "bg-[#F05A28] text-white"
+                    : "text-stone-600 hover:text-[#231815]"
                 }`}
               >
                 {l === "kk" ? "ҚАЗ" : "РУС"}
@@ -84,11 +84,11 @@ export function StaffLoginCard({
 
         {/* Branded Heading */}
         <div className="flex items-start gap-3">
-          <div className="w-11 h-11 rounded-xl bg-[#6B1D2F] text-white flex items-center justify-center shrink-0">
+          <div className="w-12 h-12 rounded-2xl bg-gradient-to-br from-[#F05A28] to-[#E11D74] text-white flex items-center justify-center shadow-sm shrink-0">
             <BadgeIcon className="w-5 h-5" />
           </div>
           <div className="min-w-0">
-            <h1 className="font-display text-xl font-bold text-[#181416] leading-snug">
+            <h1 className="font-display text-xl font-extrabold text-[#231815] leading-snug">
               {title}
             </h1>
             <p className="mt-1 text-xs sm:text-sm text-stone-500 leading-relaxed">
@@ -114,7 +114,7 @@ export function StaffLoginCard({
                 onChange={(e) => onPasswordChange(e.target.value)}
                 autoFocus
                 placeholder="••••••••"
-                className="w-full pl-3.5 pr-10 py-2.5 text-sm bg-[#F7F5F4] border border-stone-200 rounded-xl focus:outline-none focus:bg-white focus:border-[#6B1D2F] transition-colors"
+                className="w-full pl-3.5 pr-10 py-2.5 text-sm bg-[#FFF6EC] border border-orange-200/80 rounded-2xl focus:outline-none focus:bg-white focus:border-[#F05A28] transition-colors"
               />
               <button
                 type="button"
@@ -122,7 +122,7 @@ export function StaffLoginCard({
                 aria-label={
                   showPassword ? t("Құпия сөзді жасыру") : t("Құпия сөзді көрсету")
                 }
-                className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 text-stone-400 hover:text-[#181416] cursor-pointer"
+                className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 text-stone-400 hover:text-[#231815] cursor-pointer"
               >
                 {showPassword ? (
                   <EyeOff className="w-4 h-4" />
@@ -134,7 +134,7 @@ export function StaffLoginCard({
           </div>
 
           {error && (
-            <p className="text-xs sm:text-sm text-red-700 bg-red-50 border border-red-200 rounded-xl px-3.5 py-2.5">
+            <p className="text-xs sm:text-sm text-red-700 bg-red-50 border border-red-200 rounded-2xl px-3.5 py-2.5">
               {error}
             </p>
           )}
@@ -142,7 +142,7 @@ export function StaffLoginCard({
           <button
             type="submit"
             disabled={submitting}
-            className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 text-sm font-semibold text-white bg-[#6B1D2F] hover:bg-[#521422] disabled:opacity-60 rounded-xl transition-colors cursor-pointer"
+            className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 text-sm font-extrabold text-white btn-juicy disabled:opacity-60 rounded-full cursor-pointer"
           >
             {submitting && <Loader2 className="w-4 h-4 animate-spin" />}
             <span>{t("Кіру")}</span>
@@ -151,9 +151,9 @@ export function StaffLoginCard({
 
         {/* Standalone Demo Helper (GitHub Pages mode only) */}
         {showStandaloneDemo && onDemoLogin && (
-          <div className="bg-[#6B1D2F]/[0.05] border border-[#6B1D2F]/20 rounded-xl p-3.5 space-y-2.5">
-            <div className="flex items-start gap-2 text-xs text-stone-700">
-              <Sparkles className="w-4 h-4 text-[#6B1D2F] shrink-0 mt-0.5" />
+          <div className="bg-[#FFF1E3] border border-orange-200/80 rounded-2xl p-3.5 space-y-2.5">
+            <div className="flex items-start gap-2 text-xs text-[#231815]">
+              <Sparkles className="w-4 h-4 text-[#F05A28] shrink-0 mt-0.5" />
               <p className="leading-relaxed">
                 {t("Демо-нұсқа белсенді. Қызметкер экранын бір батырмамен сынап көре аласыз.")}
               </p>
@@ -162,7 +162,7 @@ export function StaffLoginCard({
               type="button"
               disabled={submitting}
               onClick={onDemoLogin}
-              className="w-full py-2 px-3 rounded-lg bg-white border border-[#6B1D2F]/35 hover:bg-[#6B1D2F] hover:text-white text-xs font-semibold text-[#6B1D2F] transition-colors cursor-pointer"
+              className="w-full py-2 px-3 rounded-full bg-white border border-[#F05A28]/40 hover:bg-[#F05A28] hover:text-white text-xs font-bold text-[#F05A28] transition-colors cursor-pointer"
             >
               {t("Демо-режимде кіру")}
             </button>
@@ -170,13 +170,13 @@ export function StaffLoginCard({
         )}
 
         {/* Quick Links */}
-        <div className="pt-3 border-t border-stone-100 flex flex-wrap items-center justify-between gap-3 text-xs">
+        <div className="pt-3 border-t border-orange-100 flex flex-wrap items-center justify-between gap-3 text-xs">
           <a
             href="#top"
             onClick={() => {
               window.location.hash = "";
             }}
-            className="inline-flex items-center gap-1.5 text-stone-600 hover:text-[#6B1D2F] font-medium"
+            className="inline-flex items-center gap-1.5 text-stone-600 hover:text-[#F05A28] font-medium"
           >
             <ArrowLeft className="w-3.5 h-3.5" />
             <span>{t("Сайтқа оралу")}</span>
@@ -184,7 +184,7 @@ export function StaffLoginCard({
 
           <a
             href="#/board"
-            className="inline-flex items-center gap-1.5 text-[#6B1D2F] hover:underline font-semibold"
+            className="inline-flex items-center gap-1.5 text-[#F05A28] hover:underline font-bold"
           >
             <Monitor className="w-3.5 h-3.5" />
             <span>{t("Беру таблосы")}</span>

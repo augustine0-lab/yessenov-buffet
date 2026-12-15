@@ -801,7 +801,7 @@ export default function App() {
   ];
 
   return (
-    <div id="top" className="min-h-screen flex flex-col bg-[#F7F5F4] text-[#181416]">
+    <div id="top" className="min-h-screen flex flex-col bg-[#FFFBF5] text-[#231815]">
       <Header
         activeTab={activeTab}
         onSelectTab={setActiveTab}
@@ -815,10 +815,10 @@ export default function App() {
 
       {/* Live Fresh-Bake Notification Toast */}
       {toastAlert && (
-        <div className="fixed bottom-24 md:bottom-6 right-4 z-40 max-w-sm bg-[#181416] text-white border border-stone-700 rounded-2xl shadow-xl p-4 flex items-start gap-3">
-          <BellRing className="w-5 h-5 text-[#F4B8C4] shrink-0 mt-0.5" />
+        <div className="fixed bottom-24 md:bottom-6 right-4 z-40 max-w-sm bg-[#231815] text-white border border-orange-400/40 rounded-3xl shadow-xl p-4 flex items-start gap-3">
+          <BellRing className="w-5 h-5 text-[#FBBF24] shrink-0 mt-0.5" />
           <div className="flex-1 min-w-0">
-            <p className="text-xs font-semibold text-[#F4B8C4]">
+            <p className="text-xs font-bold text-[#FBBF24]">
               {toastAlert.venue} {t("· Жаңа піскен партия")}
             </p>
             <p className="mt-1 text-xs text-stone-200 leading-relaxed">
@@ -859,7 +859,11 @@ export default function App() {
       )}
 
       {/* App Shell Active Screen */}
-      <main className="flex-1 pb-24 md:pb-12">
+      <main
+        className={`flex-1 ${
+          cartCount > 0 && !isCartOpen ? "pb-36 md:pb-24" : "pb-24 md:pb-12"
+        }`}
+      >
         {activeTab === "menu" && (
           <MenuSection
             items={menuItems}
@@ -940,8 +944,8 @@ export default function App() {
         )}
 
         {activeTab === "campus" && (
-          <div className="bg-[#F7F5F4]">
-            <div className="bg-white border-b border-stone-200/80">
+          <div className="bg-[#FFFBF5]">
+            <div className="bg-white/95 border-b border-orange-200/70">
               <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 py-3 flex items-center gap-2 overflow-x-auto no-scrollbar">
                 {(
                   [
@@ -958,10 +962,10 @@ export default function App() {
                       type="button"
                       aria-pressed={active}
                       onClick={() => setCampusSubTab(sub.id)}
-                      className={`inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                      className={`inline-flex items-center gap-2 px-4 py-2 rounded-full text-xs sm:text-sm font-bold transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                         active
-                          ? "bg-[#6B1D2F] text-white"
-                          : "bg-[#F7F5F4] text-stone-700 hover:text-[#181416] border border-stone-200"
+                          ? "bg-[#F05A28] text-white shadow-sm"
+                          : "bg-[#FFF6EC] text-stone-700 hover:text-[#231815] border border-orange-200/70"
                       }`}
                     >
                       <Icon className="w-4 h-4" />
@@ -1032,14 +1036,18 @@ export default function App() {
         )}
       </main>
 
-      {/* Compact Editorial Footer */}
-      <footer className="border-t border-stone-200 bg-white pb-20 md:pb-4">
+      {/* Compact Foodcourt Footer */}
+      <footer
+        className={`border-t border-orange-200/70 bg-white ${
+          cartCount > 0 && !isCartOpen ? "pb-36 md:pb-24" : "pb-20 md:pb-4"
+        }`}
+      >
         <div
           id="hours"
           className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 pt-6 pb-2 grid grid-cols-1 sm:grid-cols-2 gap-6"
         >
           <div>
-            <h3 className="font-display text-sm font-semibold text-[#181416]">
+            <h3 className="font-display text-sm font-bold text-[#231815]">
               {t("Жұмыс уақыты")}
             </h3>
             <p className="mt-2">
@@ -1049,7 +1057,7 @@ export default function App() {
           <HoursTable />
         </div>
 
-        <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 py-6 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-stone-500 border-t border-stone-100 mt-4">
+        <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 py-6 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-stone-500 border-t border-orange-100 mt-4">
           <div className="flex flex-wrap items-center justify-center sm:justify-start gap-2.5">
             <img
               src={resolveAssetUrl("/assets/aistudio/i_7ab7c0b3.webp")}
@@ -1064,52 +1072,52 @@ export default function App() {
             <button
               type="button"
               onClick={() => openTabAndScroll("menu")}
-              className="hover:text-[#6B1D2F] transition-colors cursor-pointer"
+              className="hover:text-[#F05A28] transition-colors cursor-pointer"
             >
               {t("Мәзір")}
             </button>
             <button
               type="button"
               onClick={() => openTabAndScroll("seats")}
-              className="hover:text-[#6B1D2F] transition-colors cursor-pointer"
+              className="hover:text-[#F05A28] transition-colors cursor-pointer"
             >
               {t("Үстелдер")}
             </button>
             <button
               type="button"
               onClick={() => openTabAndScroll("campus")}
-              className="hover:text-[#6B1D2F] transition-colors cursor-pointer"
+              className="hover:text-[#F05A28] transition-colors cursor-pointer"
             >
               {t("Кампус нүктелері")}
             </button>
             <button
               type="button"
               onClick={() => openTabAndScroll("profile")}
-              className="hover:text-[#6B1D2F] transition-colors cursor-pointer"
+              className="hover:text-[#F05A28] transition-colors cursor-pointer"
             >
               {t("Профиль")}
             </button>
             <a
               href="#/board"
-              className="hover:text-[#6B1D2F] transition-colors whitespace-nowrap"
+              className="hover:text-[#F05A28] transition-colors whitespace-nowrap"
             >
               {t("Тапсырыс таблосы")}
             </a>
             <a
               href="#/kitchen"
-              className="hover:text-[#6B1D2F] transition-colors whitespace-nowrap"
+              className="hover:text-[#F05A28] transition-colors whitespace-nowrap"
             >
               {t("Ас үй экраны")}
             </a>
             <a
               href="#/courier"
-              className="hover:text-[#6B1D2F] transition-colors whitespace-nowrap"
+              className="hover:text-[#F05A28] transition-colors whitespace-nowrap"
             >
               {t("Курьер панелі")}
             </a>
             <a
               href="#/admin"
-              className="hover:text-[#6B1D2F] transition-colors whitespace-nowrap"
+              className="hover:text-[#F05A28] transition-colors whitespace-nowrap"
             >
               {t("Қызметкерлерге")}
             </a>
@@ -1123,18 +1131,18 @@ export default function App() {
           <button
             type="button"
             onClick={() => setIsCartOpen(true)}
-            className="pointer-events-auto w-full max-w-md bg-[#6B1D2F] hover:bg-[#521422] text-white rounded-2xl shadow-xl shadow-[#6B1D2F]/25 px-4 py-3 flex items-center justify-between gap-3 transition-transform active:scale-[0.99] cursor-pointer"
+            className="pointer-events-auto w-full max-w-md btn-juicy text-white rounded-full px-5 py-3 flex items-center justify-between gap-3 cursor-pointer"
           >
             <div className="flex items-center gap-2.5 min-w-0">
-              <span className="inline-flex items-center justify-center w-7 h-7 rounded-lg bg-white/15 font-mono tabular-nums text-xs font-bold shrink-0">
+              <span className="inline-flex items-center justify-center w-7 h-7 rounded-full bg-white/20 font-mono tabular-nums text-xs font-extrabold shrink-0">
                 {cartCount}
               </span>
               <div className="text-left min-w-0">
-                <p className="text-xs sm:text-sm font-semibold leading-tight truncate">
+                <p className="text-xs sm:text-sm font-bold leading-tight truncate">
                   {t("Себетке өту")}
                 </p>
                 {cartCombo.discount > 0 && (
-                  <p className="text-[11px] text-emerald-200 font-mono tabular-nums truncate">
+                  <p className="text-[11px] text-amber-100 font-mono tabular-nums truncate">
                     {t("Комбо −{n} ₸", {
                       n: cartCombo.discount.toLocaleString("ru-RU"),
                     })}
@@ -1142,7 +1150,7 @@ export default function App() {
                 )}
               </div>
             </div>
-            <span className="font-mono tabular-nums text-sm sm:text-base font-bold shrink-0">
+            <span className="font-mono tabular-nums text-sm sm:text-base font-extrabold shrink-0">
               {cartTotal.toLocaleString("ru-RU")} ₸ →
             </span>
           </button>
@@ -1152,7 +1160,7 @@ export default function App() {
       {/* Mobile Bottom Tab Navigation */}
       <nav
         aria-label={t("Негізгі бөлімдер")}
-        className="md:hidden fixed inset-x-0 bottom-0 z-40 bg-white/95 backdrop-blur-md border-t border-stone-200 pb-[env(safe-area-inset-bottom)]"
+        className="md:hidden fixed inset-x-0 bottom-0 z-40 bg-[#FFFBF5]/95 backdrop-blur-md border-t border-orange-200/70 pb-[env(safe-area-inset-bottom)]"
       >
         <div className="grid grid-cols-5 h-16">
           {mobileTabs.map((tab) => {
@@ -1164,14 +1172,14 @@ export default function App() {
                 type="button"
                 aria-current={active ? "page" : undefined}
                 onClick={() => openTabAndScroll(tab.id)}
-                className={`relative flex flex-col items-center justify-center gap-1 min-w-0 px-0.5 text-[10px] font-semibold transition-colors cursor-pointer ${
-                  active ? "text-[#6B1D2F]" : "text-stone-500 hover:text-[#181416]"
+                className={`relative flex flex-col items-center justify-center gap-1 min-w-0 px-0.5 text-[10px] font-bold transition-colors cursor-pointer ${
+                  active ? "text-[#F05A28]" : "text-stone-500 hover:text-[#231815]"
                 }`}
               >
                 <div className="relative">
                   <Icon className="w-5 h-5" strokeWidth={active ? 2.2 : 1.75} />
                   {tab.badge !== undefined && (
-                    <span className="absolute -top-1.5 -right-2.5 px-1 min-w-[16px] h-4 rounded-full bg-[#6B1D2F] text-white text-[9px] font-mono font-bold flex items-center justify-center">
+                    <span className="absolute -top-1.5 -right-2.5 px-1 min-w-[16px] h-4 rounded-full bg-[#F05A28] text-white text-[9px] font-mono font-bold flex items-center justify-center">
                       {tab.badge}
                     </span>
                   )}

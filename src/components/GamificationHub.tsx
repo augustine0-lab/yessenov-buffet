@@ -62,31 +62,31 @@ export function GamificationHub({
   return (
     <div className="space-y-5">
       {/* Rank + XP + Streak Hero Card */}
-      <div className="bg-white border border-stone-200 rounded-2xl p-5 sm:p-6 space-y-4">
+      <div className="bg-white border border-orange-200/70 rounded-3xl food-card p-5 sm:p-6 space-y-4">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
-            <p className="inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wide text-[#6B1D2F]">
+            <p className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wide text-[#F05A28]">
               <Award className="w-3.5 h-3.5" />
               <span>{t("Кампус деңгейі және XP")}</span>
             </p>
             <div className="mt-1 flex flex-wrap items-center gap-2">
-              <span className="px-2.5 py-0.5 rounded-lg bg-[#181416] text-white text-xs font-mono font-bold">
+              <span className="px-2.5 py-0.5 rounded-full bg-[#231815] text-white text-xs font-mono font-bold">
                 Lv.{summary.rank.level}
               </span>
-              <h2 className="font-display text-lg sm:text-xl font-bold text-[#181416]">
+              <h2 className="font-display text-lg sm:text-xl font-extrabold text-[#231815]">
                 {t(summary.rank.title)}
               </h2>
             </div>
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
-            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-amber-50 border border-amber-200 text-amber-800 text-xs font-bold">
+            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-amber-100/80 border border-amber-200 text-amber-900 text-xs font-bold">
               <Flame className="w-3.5 h-3.5 text-amber-600" />
               <span>
                 {t("{days} күн стрик", { days: summary.state.streakDays })}
               </span>
             </span>
-            <span className="px-3 py-1 rounded-full bg-[#6B1D2F]/10 border border-[#6B1D2F]/20 text-[#6B1D2F] text-xs font-mono font-extrabold tabular-nums">
+            <span className="px-3 py-1 rounded-full bg-orange-100 border border-orange-200 text-[#D94618] text-xs font-mono font-extrabold tabular-nums">
               {summary.xp} XP
             </span>
           </div>
@@ -94,9 +94,9 @@ export function GamificationHub({
 
         {/* XP Bar */}
         <div className="space-y-1.5">
-          <div className="h-2.5 w-full rounded-full bg-stone-100 overflow-hidden">
+          <div className="h-3 w-full rounded-full bg-[#FFF3E6] overflow-hidden border border-orange-100">
             <div
-              className="h-full rounded-full bg-[#6B1D2F] transition-all duration-500"
+              className="h-full rounded-full bg-gradient-to-r from-[#F05A28] via-[#FF7834] to-[#F59E0B] transition-all duration-500"
               style={{ width: `${summary.progressPercent}%` }}
             />
           </div>
@@ -120,25 +120,25 @@ export function GamificationHub({
 
         {/* Activity Stats Strip */}
         <div className="grid grid-cols-3 gap-2 pt-1">
-          <div className="rounded-xl bg-[#F7F5F4] border border-stone-200/80 px-3 py-2 text-center">
-            <p className="text-[11px] text-stone-500">
+          <div className="rounded-2xl bg-[#FFF6EC] border border-orange-200/60 px-3 py-2.5 text-center">
+            <p className="text-[11px] font-medium text-stone-600">
               {t("Авторлық сусын")}
             </p>
-            <p className="text-sm font-mono font-bold text-[#181416] tabular-nums mt-0.5">
+            <p className="text-sm font-mono font-extrabold text-[#231815] tabular-nums mt-0.5">
               {summary.state.customDrinksCreated}
             </p>
           </div>
-          <div className="rounded-xl bg-[#F7F5F4] border border-stone-200/80 px-3 py-2 text-center">
-            <p className="text-[11px] text-stone-500">{t("Рулетка")}</p>
-            <p className="text-sm font-mono font-bold text-[#181416] tabular-nums mt-0.5">
+          <div className="rounded-2xl bg-[#FFF6EC] border border-orange-200/60 px-3 py-2.5 text-center">
+            <p className="text-[11px] font-medium text-stone-600">{t("Рулетка")}</p>
+            <p className="text-sm font-mono font-extrabold text-[#231815] tabular-nums mt-0.5">
               {summary.state.rouletteSpins}
             </p>
           </div>
-          <div className="rounded-xl bg-[#F7F5F4] border border-stone-200/80 px-3 py-2 text-center">
-            <p className="text-[11px] text-stone-500">
+          <div className="rounded-2xl bg-[#FFF6EC] border border-orange-200/60 px-3 py-2.5 text-center">
+            <p className="text-[11px] font-medium text-stone-600">
               {t("Курьерге рақмет")}
             </p>
-            <p className="text-sm font-mono font-bold text-[#181416] tabular-nums mt-0.5">
+            <p className="text-sm font-mono font-extrabold text-[#231815] tabular-nums mt-0.5">
               {summary.state.courierCheers}
             </p>
           </div>
@@ -146,17 +146,17 @@ export function GamificationHub({
       </div>
 
       {/* Achievements Grid */}
-      <div className="bg-white border border-stone-200 rounded-2xl p-5 sm:p-6 space-y-4">
+      <div className="bg-white border border-orange-200/70 rounded-3xl food-card p-5 sm:p-6 space-y-4">
         <div className="flex items-center justify-between gap-2">
           <div>
-            <h3 className="font-display text-base sm:text-lg font-bold text-[#181416]">
+            <h3 className="font-display text-base sm:text-lg font-extrabold text-[#231815]">
               {t("Кампус жетістіктері")}
             </h3>
             <p className="text-xs text-stone-500 mt-0.5">
               {t("Жетістіктерді ашып, факультетіңізге XP жинаңыз")}
             </p>
           </div>
-          <span className="px-2.5 py-1 rounded-full bg-stone-100 text-stone-700 text-xs font-mono font-bold tabular-nums">
+          <span className="px-3 py-1 rounded-full bg-orange-100 text-[#D94618] text-xs font-mono font-bold tabular-nums">
             {summary.unlockedCount}/{summary.totalAchievements}
           </span>
         </div>
@@ -165,24 +165,24 @@ export function GamificationHub({
           {summary.achievements.map((ach) => (
             <div
               key={ach.id}
-              className={`rounded-xl border p-3 flex items-start gap-3 transition-colors ${
+              className={`rounded-2xl border p-3 flex items-start gap-3 transition-colors ${
                 ach.unlocked
-                  ? "bg-emerald-50/70 border-emerald-200"
-                  : "bg-[#F7F5F4] border-stone-200 opacity-85"
+                  ? "bg-gradient-to-br from-emerald-50 to-teal-50/70 border-emerald-200 shadow-xs"
+                  : "bg-[#FFF9F2] border-orange-200/60 opacity-85"
               }`}
             >
               <div
-                className={`w-9 h-9 rounded-lg flex items-center justify-center shrink-0 ${
+                className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 ${
                   ach.unlocked
-                    ? "bg-emerald-600 text-white"
-                    : "bg-stone-200 text-stone-500"
+                    ? "bg-emerald-500 text-white shadow-xs"
+                    : "bg-orange-100 text-orange-500"
                 }`}
               >
                 <AchievementIcon id={ach.id} />
               </div>
               <div className="min-w-0 flex-1">
                 <div className="flex items-center justify-between gap-1.5">
-                  <p className="text-xs font-bold text-[#181416] truncate">
+                  <p className="text-xs font-bold text-[#231815] truncate">
                     {t(ach.title)}
                   </p>
                   {ach.unlocked ? (
@@ -209,13 +209,13 @@ export function GamificationHub({
       </div>
 
       {/* Faculty Battle Leaderboard */}
-      <div className="bg-white border border-stone-200 rounded-2xl p-5 sm:p-6 space-y-4">
+      <div className="bg-white border border-orange-200/70 rounded-3xl food-card p-5 sm:p-6 space-y-4">
         <div>
-          <p className="inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wide text-[#6B1D2F]">
+          <p className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wide text-[#F05A28]">
             <Trophy className="w-3.5 h-3.5" />
             <span>{t("Факультеттер шайқасы")}</span>
           </p>
-          <h3 className="font-display text-base sm:text-lg font-bold text-[#181416] mt-0.5">
+          <h3 className="font-display text-base sm:text-lg font-extrabold text-[#231815] mt-0.5">
             {t("Yessenov University мектептер рейтингі")}
           </h3>
           <p className="text-xs text-stone-500 mt-0.5">
@@ -232,10 +232,10 @@ export function GamificationHub({
                 key={fac.id}
                 type="button"
                 onClick={() => onSelectFaculty(fac.id)}
-                className={`px-3 py-1.5 rounded-xl border text-xs font-semibold transition-colors cursor-pointer ${
+                className={`px-3.5 py-1.5 rounded-full border text-xs font-bold transition-colors cursor-pointer ${
                   active
-                    ? "bg-[#6B1D2F] text-white border-[#6B1D2F]"
-                    : "bg-[#F7F5F4] text-stone-700 border-stone-200 hover:border-stone-300"
+                    ? "bg-[#F05A28] text-white border-[#F05A28] shadow-xs"
+                    : "bg-[#FFF6EC] text-stone-700 border-orange-200/70 hover:border-orange-300"
                 }`}
               >
                 {t(fac.shortName)}
@@ -254,10 +254,10 @@ export function GamificationHub({
             return (
               <div
                 key={row.id}
-                className={`rounded-xl border p-3 space-y-1.5 ${
+                className={`rounded-2xl border p-3 space-y-1.5 ${
                   row.isUserFaculty
-                    ? "bg-[#FAF5F6] border-[#6B1D2F]/40"
-                    : "bg-[#F7F5F4] border-stone-200/80"
+                    ? "bg-[#FFF3E6] border-orange-300"
+                    : "bg-[#FFFBF5] border-orange-200/60"
                 }`}
               >
                 <div className="flex items-center justify-between gap-2 text-xs">
@@ -265,26 +265,26 @@ export function GamificationHub({
                     <span
                       className={`w-6 h-6 rounded-lg flex items-center justify-center font-mono font-bold text-[11px] shrink-0 ${
                         isLeader
-                          ? "bg-amber-400 text-[#181416]"
-                          : "bg-white border border-stone-200 text-stone-700"
+                          ? "bg-amber-400 text-[#231815]"
+                          : "bg-white border border-orange-200/80 text-stone-700"
                       }`}
                     >
                       {isLeader ? "🏆" : `#${row.rankIndex}`}
                     </span>
-                    <span className="font-semibold text-[#181416] truncate">
+                    <span className="font-bold text-[#231815] truncate">
                       {t(row.name)}
                     </span>
                     {row.isUserFaculty && (
-                      <span className="px-2 py-0.5 rounded-full bg-[#6B1D2F] text-white text-[10px] font-bold shrink-0">
+                      <span className="px-2 py-0.5 rounded-full bg-[#F05A28] text-white text-[10px] font-bold shrink-0">
                         {t("Сіздің мектеп")}
                       </span>
                     )}
                   </div>
-                  <span className="font-mono font-bold text-[#181416] tabular-nums shrink-0">
+                  <span className="font-mono font-extrabold text-[#231815] tabular-nums shrink-0">
                     {row.totalPoints.toLocaleString("ru-RU")} pts
                   </span>
                 </div>
-                <div className="h-2 w-full rounded-full bg-white overflow-hidden">
+                <div className="h-2.5 w-full rounded-full bg-white overflow-hidden border border-orange-100">
                   <div
                     className="h-full rounded-full transition-all duration-500"
                     style={{

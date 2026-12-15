@@ -111,15 +111,15 @@ export function DeliveryTracker({
   return (
     <section
       id="delivery"
-      className="py-8 sm:py-10 bg-white animate-fade-in"
+      className="py-8 sm:py-10 bg-[#FFFBF5] animate-fade-in"
     >
       <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8">
         <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-6 mb-8">
           <div className="max-w-2xl">
-            <p className="text-xs font-semibold tracking-wide text-[#6B1D2F] mb-1.5">
+            <p className="text-xs font-bold tracking-wide text-[#F05A28] mb-1.5">
               {t("Тапсырыс және сөре мәртебесі")}
             </p>
-            <h2 className="font-display text-2xl sm:text-3xl font-bold text-[#181416] tracking-tight text-balance">
+            <h2 className="font-display text-2xl sm:text-3xl font-extrabold text-[#231815] tracking-tight text-balance">
               {t("CANTEEN, URBO, YoGood және WeDrink тапсырысын бақылаңыз")}
             </h2>
           </div>
@@ -127,7 +127,7 @@ export function DeliveryTracker({
           <div className="flex flex-wrap items-center gap-2.5">
             <a
               href="#/board"
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-[#6B1D2F] bg-[#F7F5F4] border border-[#6B1D2F]/25 hover:bg-[#6B1D2F] hover:text-white rounded-xl transition-colors whitespace-nowrap shrink-0"
+              className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-bold text-[#F05A28] bg-[#FFF1E3] border border-[#F05A28]/35 hover:bg-[#F05A28] hover:text-white rounded-full transition-colors whitespace-nowrap shrink-0"
             >
               <Monitor className="w-4 h-4" />
               <span>{t("Тапсырыс таблосын ашу")}</span>
@@ -135,7 +135,7 @@ export function DeliveryTracker({
 
             <a
               href="#/courier"
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-stone-700 bg-[#F7F5F4] border border-stone-200 hover:border-[#6B1D2F] hover:text-[#6B1D2F] rounded-xl transition-colors whitespace-nowrap shrink-0"
+              className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-bold text-[#231815] bg-white border border-orange-200/80 hover:border-[#F05A28] hover:text-[#F05A28] rounded-full transition-colors whitespace-nowrap shrink-0"
             >
               <Truck className="w-4 h-4" />
               <span>{t("Курьер панелі")}</span>
@@ -143,19 +143,19 @@ export function DeliveryTracker({
 
             <form onSubmit={handleLookup} className="flex items-center gap-2">
               <div className="relative">
-                <Search className="w-4 h-4 text-stone-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                <Search className="w-4 h-4 text-stone-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
                 <input
                   type="text"
                   value={searchId}
                   onChange={(e) => setSearchId(e.target.value)}
                   placeholder={t("Тапсырыс № (мыс: YU-1042)")}
                   aria-label={t("Тапсырыс нөмірі бойынша іздеу")}
-                  className="pl-9 pr-3 py-2 text-sm bg-[#F7F5F4] border border-stone-200 rounded-xl focus:outline-none focus:border-[#6B1D2F] w-48 sm:w-56"
+                  className="pl-9 pr-3.5 py-2 text-sm bg-white border border-orange-200/80 rounded-full focus:outline-none focus:border-[#F05A28] w-48 sm:w-56"
                 />
               </div>
               <button
                 type="submit"
-                className="px-4 py-2 text-sm font-semibold text-white bg-[#181416] hover:bg-stone-800 rounded-xl transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                className="px-4 py-2 text-sm font-bold text-white bg-[#231815] hover:bg-stone-800 rounded-full transition-colors whitespace-nowrap shrink-0 cursor-pointer"
               >
                 {t("Тексеру")}
               </button>
@@ -164,7 +164,7 @@ export function DeliveryTracker({
         </div>
 
         {lookupError && (
-          <p className="mb-6 text-sm text-red-700 bg-red-50 border border-red-200 rounded-xl px-4 py-2.5">
+          <p className="mb-6 text-sm text-red-700 bg-red-50 border border-red-200 rounded-2xl px-4 py-2.5">
             {lookupError}
           </p>
         )}
@@ -184,15 +184,21 @@ export function DeliveryTracker({
                   key={order.id}
                   type="button"
                   onClick={() => onSelectOrder(order.id)}
-                  className={`inline-flex items-center gap-2 px-4 py-2 text-xs font-semibold rounded-xl border transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                  className={`inline-flex items-center gap-2 px-4 py-2 text-xs font-bold rounded-full border transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                     isSelected
-                      ? "bg-[#6B1D2F] text-white border-[#6B1D2F]"
-                      : "bg-[#F7F5F4] text-stone-700 border-stone-200 hover:border-stone-300"
+                      ? "bg-[#F05A28] text-white border-[#F05A28] shadow-sm"
+                      : "bg-white text-[#231815] border-orange-200/80 hover:border-orange-300"
                   }`}
                 >
                   <span className="font-mono tabular-nums">#{order.id}</span>
                   {!myOrderIds.includes(order.id) && (
-                    <span className="px-1.5 py-0.5 text-[10px] rounded bg-stone-200 text-stone-600">
+                    <span
+                      className={`px-1.5 py-0.5 text-[10px] rounded-full ${
+                        isSelected
+                          ? "bg-white/20 text-white"
+                          : "bg-[#FFF6EC] text-stone-600"
+                      }`}
+                    >
                       {t("Демо")}
                     </span>
                   )}
@@ -207,8 +213,8 @@ export function DeliveryTracker({
         )}
 
         {!activeOrder && (
-          <div className="bg-[#F7F5F4] border border-stone-200 rounded-2xl py-12 px-6 text-center">
-            <p className="text-base font-semibold text-[#181416]">
+          <div className="food-card rounded-3xl py-12 px-6 text-center">
+            <p className="text-base font-bold text-[#231815]">
               {t("Белсенді тапсырыстар әзірге жоқ")}
             </p>
             <p className="mt-1 text-sm text-stone-500">
@@ -218,7 +224,7 @@ export function DeliveryTracker({
               <button
                 type="button"
                 onClick={onGoToMenu}
-                className="mt-5 px-5 py-2.5 text-sm font-semibold text-white bg-[#6B1D2F] rounded-xl hover:bg-[#521422] transition-colors cursor-pointer"
+                className="mt-5 px-6 py-2.5 text-sm font-extrabold text-white btn-juicy rounded-full cursor-pointer"
               >
                 {t("Мәзірге өту")}
               </button>
@@ -229,18 +235,18 @@ export function DeliveryTracker({
         {activeOrder && (
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-8">
             {/* Left: Progress Timeline */}
-            <div className="lg:col-span-8 bg-[#F7F5F4] border border-stone-200 rounded-2xl p-5 sm:p-8">
+            <div className="lg:col-span-8 food-card rounded-3xl p-5 sm:p-8">
               {/* Prominent Pickup Code Strip & 5-Stage Progress Bar */}
-              <div className="mb-6 bg-white border border-stone-200 rounded-xl p-4 space-y-3">
+              <div className="mb-6 bg-[#FFF9F2] border border-orange-200/80 rounded-2xl p-4 space-y-3">
                 <div className="flex flex-wrap items-center justify-between gap-3">
                   <div className="flex flex-wrap items-center gap-2.5">
                     <span className="text-[11px] font-semibold uppercase tracking-wide text-stone-500">
                       {t("Алу коды")}
                     </span>
-                    <span className="text-lg sm:text-xl font-mono font-bold text-[#6B1D2F] bg-[#6B1D2F]/8 px-2.5 py-0.5 rounded-lg">
+                    <span className="text-lg sm:text-xl font-mono font-extrabold text-[#F05A28] bg-[#FFF1E3] px-3 py-0.5 rounded-xl">
                       #{activeOrder.id}
                     </span>
-                    <span className="px-2.5 py-1 rounded-full bg-stone-100 text-stone-700 text-[11px] font-semibold">
+                    <span className="px-2.5 py-1 rounded-full bg-white border border-orange-200/70 text-[#231815] text-[11px] font-bold">
                       {activeOrder.serviceMode === "dine_in"
                         ? t("2-қабат залы")
                         : activeOrder.serviceMode === "pickup"
@@ -248,23 +254,23 @@ export function DeliveryTracker({
                           : t("Аудиторияға")}
                     </span>
                   </div>
-                  <span className="text-xs font-mono font-semibold text-stone-500 tabular-nums">
+                  <span className="text-xs font-mono font-bold text-stone-600 tabular-nums">
                     {currentStepIdx + 1} / {DELIVERY_STEPS.length}
                   </span>
                 </div>
-                <div className="h-2 w-full bg-stone-100 rounded-full overflow-hidden">
+                <div className="h-2.5 w-full bg-[#FFF1E3] rounded-full overflow-hidden">
                   <div
-                    className="h-full bg-[#6B1D2F] rounded-full transition-all duration-300"
+                    className="h-full bg-gradient-to-r from-[#F05A28] to-[#F59E0B] rounded-full transition-all duration-300"
                     style={{ width: `${progressPercent}%` }}
                   />
                 </div>
               </div>
 
               {activeOrder.serviceMode === "delivery" && (
-                <div className="mb-6 bg-white border border-stone-200 rounded-xl p-4 sm:p-5 space-y-4">
+                <div className="mb-6 bg-[#FFF9F2] border border-orange-200/80 rounded-2xl p-4 sm:p-5 space-y-4">
                   <div className="flex flex-wrap items-start justify-between gap-3">
                     <div className="min-w-0">
-                      <p className="inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wide text-[#6B1D2F]">
+                      <p className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wide text-[#F05A28]">
                         <Building2 className="w-3.5 h-3.5" />
                         <span>
                           {activeOrder.classroomDelivery
@@ -272,23 +278,23 @@ export function DeliveryTracker({
                             : t("Аудиторияға")}
                         </span>
                       </p>
-                      <p className="font-display text-base sm:text-lg font-bold text-[#181416] mt-0.5 break-words">
+                      <p className="font-display text-base sm:text-lg font-extrabold text-[#231815] mt-0.5 break-words">
                         {activeOrder.classroomDelivery
                           ? activeOrder.classroomDelivery.room
                           : activeOrder.address}
                       </p>
                       {activeOrder.classroomDelivery && (
                         <div className="mt-1.5 flex flex-wrap items-center gap-1.5 text-xs">
-                          <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-stone-100 text-stone-700 font-medium">
-                            <ShieldCheck className="w-3.5 h-3.5 text-[#6B1D2F]" />
+                          <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-white border border-orange-200/70 text-[#231815] font-medium">
+                            <ShieldCheck className="w-3.5 h-3.5 text-[#F05A28]" />
                             <span>
                               {t(getDropoffOption(activeOrder.classroomDelivery.dropoffMode).label)}
                               {" · "}
                               {t(getDropoffOption(activeOrder.classroomDelivery.dropoffMode).hint)}
                             </span>
                           </span>
-                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-[#F7F5F4] border border-stone-200 font-mono text-[11px] text-stone-600">
-                            <Navigation className="w-3 h-3 text-[#6B1D2F]" />
+                          <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-white border border-orange-200/70 font-mono text-[11px] text-stone-700">
+                            <Navigation className="w-3 h-3 text-[#F05A28]" />
                             <span>
                               {t("~{min} мин жаяу", {
                                 min: activeOrder.classroomDelivery.walkMinutes,
@@ -301,12 +307,12 @@ export function DeliveryTracker({
 
                     {activeOrder.classroomDelivery?.handoffCode && (
                       activeOrder.status !== "delivered" ? (
-                        <div className="px-3.5 py-2.5 rounded-xl bg-[#6B1D2F]/8 border border-[#6B1D2F]/25 text-center shrink-0">
-                          <p className="inline-flex items-center gap-1 text-[10px] font-semibold uppercase tracking-wide text-[#6B1D2F]">
+                        <div className="px-3.5 py-2.5 rounded-2xl bg-[#FFF1E3] border border-[#F05A28]/35 text-center shrink-0">
+                          <p className="inline-flex items-center gap-1 text-[10px] font-bold uppercase tracking-wide text-[#F05A28]">
                             <KeyRound className="w-3 h-3" />
                             <span>{t("Алу PIN-коды — курьерге көрсетіңіз")}</span>
                           </p>
-                          <p className="font-mono text-xl font-bold tracking-[0.22em] text-[#181416] tabular-nums mt-0.5">
+                          <p className="font-mono text-xl font-extrabold tracking-[0.22em] text-[#231815] tabular-nums mt-0.5">
                             {activeOrder.classroomDelivery.handoffCode}
                           </p>
                         </div>
@@ -324,7 +330,7 @@ export function DeliveryTracker({
                   </div>
 
                   {activeOrder.classroomDelivery && (
-                    <div className="pt-3 border-t border-stone-100">
+                    <div className="pt-3 border-t border-orange-200/60">
                       <p className="text-[11px] font-semibold text-stone-500 mb-2">
                         {t("Кампус ішіндегі бағыт")}
                       </p>
@@ -370,25 +376,25 @@ export function DeliveryTracker({
                             return (
                               <div
                                 key={step.id}
-                                className={`rounded-lg border px-2.5 py-2 transition-colors ${
+                                className={`rounded-2xl border px-2.5 py-2 transition-colors ${
                                   isActive
-                                    ? "bg-[#6B1D2F]/8 border-[#6B1D2F] text-[#181416]"
+                                    ? "bg-[#FFF1E3] border-[#F05A28] text-[#231815]"
                                     : isDone
-                                      ? "bg-emerald-50/70 border-emerald-200 text-emerald-950"
-                                      : "bg-[#F7F5F4] border-stone-200 text-stone-400"
+                                      ? "bg-emerald-50/80 border-emerald-200 text-emerald-950"
+                                      : "bg-white border-orange-200/60 text-stone-400"
                                 }`}
                               >
                                 <div className="flex items-center gap-1.5">
                                   <span
                                     className={`w-2 h-2 rounded-full shrink-0 ${
                                       isActive
-                                        ? "bg-[#6B1D2F] animate-pulse"
+                                        ? "bg-[#F05A28] animate-pulse"
                                         : isDone
                                           ? "bg-emerald-600"
                                           : "bg-stone-300"
                                     }`}
                                   />
-                                  <p className="text-[11px] font-semibold truncate">
+                                  <p className="text-[11px] font-bold truncate">
                                     {stepLabel}
                                   </p>
                                 </div>
@@ -410,16 +416,16 @@ export function DeliveryTracker({
                 </div>
               )}
 
-              <div className="flex flex-wrap items-center justify-between gap-4 pb-6 border-b border-stone-200">
+              <div className="flex flex-wrap items-center justify-between gap-4 pb-6 border-b border-orange-100">
                 <div>
                   <div className="flex flex-wrap items-center gap-2 text-xs text-stone-500">
-                    <span className="font-mono tabular-nums font-semibold text-[#181416]">
+                    <span className="font-mono tabular-nums font-bold text-[#231815]">
                       {t("Тапсырыс #")}{activeOrder.id}
                     </span>
                     <span aria-hidden="true">·</span>
                     <span>{activeOrder.customerName}</span>
                     {activeOrder.pickupSlot && (
-                      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-[#6B1D2F] text-white text-[11px] font-semibold">
+                      <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-[#F05A28] text-white text-[11px] font-bold">
                         <Clock className="w-3 h-3" />
                         <span>
                           {t("Үзіліске дайындалады: {slot}", {
@@ -430,13 +436,13 @@ export function DeliveryTracker({
                     )}
                     {activeOrder.paymentMethod === "online" && (
                       activeOrder.paymentStatus === "paid" ? (
-                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-800 text-[11px] font-semibold">
+                        <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-800 text-[11px] font-semibold">
                           <CheckCircle2 className="w-3 h-3" />
                           <span>{t("Kaspi QR төленді")}</span>
                         </span>
                       ) : (
                         <>
-                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-amber-50 border border-amber-200 text-amber-800 text-[11px] font-semibold">
+                          <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-amber-50 border border-amber-200 text-amber-800 text-[11px] font-semibold">
                             <QrCode className="w-3 h-3" />
                             <span>{t("Kaspi QR төлемі күтілуде")}</span>
                           </span>
@@ -444,7 +450,7 @@ export function DeliveryTracker({
                             <button
                               type="button"
                               onClick={() => onOpenKaspiQr(activeOrder)}
-                              className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-[#6B1D2F] hover:bg-[#541524] text-white text-[11px] font-semibold transition-colors cursor-pointer"
+                              className="inline-flex items-center gap-1 px-3 py-0.5 rounded-full bg-[#F05A28] hover:bg-[#D94618] text-white text-[11px] font-bold transition-colors cursor-pointer"
                             >
                               <QrCode className="w-3 h-3" />
                               <span>{t("Kaspi QR ашу")}</span>
@@ -454,14 +460,14 @@ export function DeliveryTracker({
                       )
                     )}
                   </div>
-                  <h3 className="mt-1.5 font-display text-xl sm:text-2xl font-semibold text-[#181416]">
+                  <h3 className="mt-1.5 font-display text-xl sm:text-2xl font-extrabold text-[#231815]">
                     {t(DELIVERY_STEPS[currentStepIdx]?.title ?? "")}
                   </h3>
                 </div>
 
                 <div className="text-left sm:text-right">
                   <p className="text-xs text-stone-500">{t("Дайын болу уақыты")}</p>
-                  <p className="font-mono tabular-nums text-xl font-semibold text-[#6B1D2F]">
+                  <p className="font-mono tabular-nums text-xl font-extrabold text-[#F05A28]">
                     {activeOrder.status === "delivered"
                       ? t("Тапсырылды")
                       : t("~{estimatedMinutes} мин", { estimatedMinutes: activeOrder.estimatedMinutes })}
@@ -485,21 +491,21 @@ export function DeliveryTracker({
                       className="flex items-start gap-4 relative"
                     >
                       <div
-                        className={`w-10 h-10 rounded-lg flex items-center justify-center shrink-0 border transition-colors ${
+                        className={`w-10 h-10 rounded-2xl flex items-center justify-center shrink-0 border transition-colors ${
                           isCurrent
-                            ? "bg-[#6B1D2F] text-white border-[#6B1D2F]"
+                            ? "bg-[#F05A28] text-white border-[#F05A28] shadow-sm"
                             : isCompleted
-                              ? "bg-white text-[#6B1D2F] border-stone-300"
-                              : "bg-stone-100 text-stone-400 border-stone-200"
+                              ? "bg-[#FFF1E3] text-[#F05A28] border-[#F05A28]/40"
+                              : "bg-[#FFF9F2] text-stone-400 border-orange-200/60"
                         }`}
                       >
-                        <Icon className="w-5 h-5" strokeWidth={1.75} />
+                        <Icon className="w-5 h-5" strokeWidth={1.85} />
                       </div>
                       <div className="flex-1 min-w-0 pt-0.5">
                         <div className="flex items-center justify-between gap-4">
                           <p
-                            className={`text-sm font-semibold ${
-                              isCompleted ? "text-[#181416]" : "text-stone-400"
+                            className={`text-sm font-bold ${
+                              isCompleted ? "text-[#231815]" : "text-stone-400"
                             }`}
                           >
                             {t(step.title)}
@@ -524,12 +530,12 @@ export function DeliveryTracker({
               </div>
 
               {activeOrder.status !== "delivered" && (
-                <div className="mt-8 pt-5 border-t border-stone-200 flex items-center justify-end">
+                <div className="mt-8 pt-5 border-t border-orange-100 flex items-center justify-end">
                   <button
                     type="button"
                     onClick={() => void handleAdvance()}
                     disabled={advancing}
-                    className="inline-flex items-center gap-2 px-4 py-2 text-xs font-semibold text-[#181416] bg-white border border-stone-200 hover:border-stone-300 rounded-lg transition-colors cursor-pointer disabled:opacity-50 whitespace-nowrap shrink-0"
+                    className="inline-flex items-center gap-2 px-4 py-2 text-xs font-bold text-[#231815] bg-[#FFF6EC] border border-orange-200/80 hover:border-[#F05A28] hover:text-[#F05A28] rounded-full transition-colors cursor-pointer disabled:opacity-50 whitespace-nowrap shrink-0"
                   >
                     <span>{t("Келесі кезең (демо)")}</span>
                     <ArrowRight className="w-3.5 h-3.5" />
@@ -540,24 +546,24 @@ export function DeliveryTracker({
 
             {/* Right: Courier & Receipt Summary */}
             <div className="lg:col-span-4 space-y-6">
-              <div className="bg-[#F7F5F4] border border-stone-200 rounded-xl p-6 space-y-4">
-                <h4 className="text-xs font-semibold text-stone-500">
+              <div className="food-card rounded-3xl p-6 space-y-4">
+                <h4 className="text-xs font-bold text-stone-500">
                   {t("Тапсырысты беру орны")}
                 </h4>
                 <div className="flex items-start gap-3">
-                  <MapPin className="w-4 h-4 text-[#6B1D2F] shrink-0 mt-0.5" />
+                  <MapPin className="w-4 h-4 text-[#F05A28] shrink-0 mt-0.5" />
                   <div>
                     <p className="text-xs text-stone-500">{t("Орын / Мекенжай")}</p>
-                    <p className="text-sm font-semibold text-[#181416] mt-0.5">
+                    <p className="text-sm font-bold text-[#231815] mt-0.5">
                       {activeOrder.address}
                     </p>
                   </div>
                 </div>
-                <div className="flex items-start gap-3 pt-3 border-t border-stone-200">
-                  <Truck className="w-4 h-4 text-[#6B1D2F] shrink-0 mt-0.5" />
+                <div className="flex items-start gap-3 pt-3 border-t border-orange-100">
+                  <Truck className="w-4 h-4 text-[#F05A28] shrink-0 mt-0.5" />
                   <div>
                     <p className="text-xs text-stone-500">{t("Қызмет көрсету")}</p>
-                    <p className="text-sm font-semibold text-[#181416] mt-0.5">
+                    <p className="text-sm font-bold text-[#231815] mt-0.5">
                       {activeOrder.courierName}
                     </p>
                     <p className="text-xs font-mono tabular-nums text-stone-600 mt-0.5 inline-flex items-center gap-1.5">
@@ -565,7 +571,7 @@ export function DeliveryTracker({
                       <span>{activeOrder.courierPhone}</span>
                     </p>
                     {activeOrder.telegramHandle && (
-                      <p className="text-xs font-mono text-[#6B1D2F] mt-1 inline-flex items-center gap-1.5">
+                      <p className="text-xs font-mono text-[#F05A28] mt-1 inline-flex items-center gap-1.5">
                         <Send className="w-3 h-3" />
                         <span>Telegram: {activeOrder.telegramHandle}</span>
                       </p>
@@ -574,8 +580,8 @@ export function DeliveryTracker({
                 </div>
               </div>
 
-              <div className="bg-[#F7F5F4] border border-stone-200 rounded-xl p-6">
-                <h4 className="text-xs font-semibold text-stone-500 mb-4">
+              <div className="food-card rounded-3xl p-6">
+                <h4 className="text-xs font-bold text-stone-500 mb-4">
                   {t("Тапсырыс құрамы")}
                 </h4>
                 <div className="space-y-3">
@@ -585,7 +591,7 @@ export function DeliveryTracker({
                       className="flex items-start justify-between gap-2 text-sm"
                     >
                       <div className="flex-1 min-w-0">
-                        <span className="block text-stone-700 truncate">
+                        <span className="block text-[#231815] font-medium truncate">
                           {t(item.name)}
                           {item.optionLabel ? ` (${t(item.optionLabel)})` : ""}{" "}
                           <span className="font-mono text-xs text-stone-500">
@@ -593,7 +599,7 @@ export function DeliveryTracker({
                           </span>
                         </span>
                         {item.customDrink && (
-                          <span className="block text-[11px] font-medium text-[#6B1D2F] mt-0.5">
+                          <span className="block text-[11px] font-medium text-[#E11D74] mt-0.5">
                             {item.customDrink.customName
                               ? `«${item.customDrink.customName}» · `
                               : ""}
@@ -606,13 +612,13 @@ export function DeliveryTracker({
                           <button
                             type="button"
                             onClick={() => onRateDish(item.dishId)}
-                            className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-white border border-stone-200 hover:border-[#6B1D2F] text-[11px] font-semibold text-[#6B1D2F] cursor-pointer transition-colors"
+                            className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-[#FFF6EC] border border-orange-200/80 hover:border-[#F05A28] text-[11px] font-bold text-[#F05A28] cursor-pointer transition-colors"
                           >
                             <Star className="w-3 h-3 fill-amber-400 text-amber-400" />
                             <span>{t("Бағалау")}</span>
                           </button>
                         )}
-                        <span className="font-mono tabular-nums text-[#181416]">
+                        <span className="font-mono tabular-nums font-semibold text-[#231815]">
                           {(item.price * item.quantity).toLocaleString("ru-RU")} ₸
                         </span>
                       </div>
@@ -620,19 +626,19 @@ export function DeliveryTracker({
                   ))}
                 </div>
                 {(activeOrder.pointsEarned ?? 0) > 0 && (
-                  <p className="mt-4 text-xs text-emerald-800 bg-emerald-50 border border-emerald-200 rounded-lg px-3 py-2">
+                  <p className="mt-4 text-xs text-emerald-800 bg-emerald-50 border border-emerald-200 rounded-2xl px-3 py-2">
                     {t("Сізге {n} бонус балл есептелді!", { n: activeOrder.pointsEarned ?? 0 })}
                   </p>
                 )}
                 <button
                   type="button"
                   onClick={() => onReorder(activeOrder)}
-                  className="mt-4 w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 text-sm font-semibold text-[#6B1D2F] bg-white border border-[#6B1D2F]/30 hover:bg-[#6B1D2F] hover:text-white rounded-lg transition-colors cursor-pointer"
+                  className="mt-4 w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 text-sm font-bold text-[#F05A28] bg-[#FFF6EC] border border-[#F05A28]/35 hover:bg-[#F05A28] hover:text-white rounded-full transition-colors cursor-pointer"
                 >
                   <RotateCcw className="w-4 h-4" />
                   <span>{t("Қайта тапсырыс беру")}</span>
                 </button>
-                <div className="mt-4 pt-4 border-t border-stone-200 space-y-1.5 text-sm">
+                <div className="mt-4 pt-4 border-t border-orange-100 space-y-1.5 text-sm">
                   {(activeOrder.comboDiscount ?? 0) > 0 && (
                     <div className="flex justify-between text-emerald-700">
                       <span>{t("Комбо жеңілдігі")}</span>
@@ -665,7 +671,7 @@ export function DeliveryTracker({
                         : `${activeOrder.deliveryFee.toLocaleString("ru-RU")} ₸`}
                     </span>
                   </div>
-                  <div className="flex justify-between font-semibold text-[#181416]">
+                  <div className="flex justify-between font-extrabold text-[#231815]">
                     <span>{t("Барлығы")}</span>
                     <span className="font-mono tabular-nums">
                       {activeOrder.total.toLocaleString("ru-RU")} ₸

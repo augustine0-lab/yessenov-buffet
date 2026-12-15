@@ -1,5 +1,11 @@
 import { t } from "../i18n";
-import { Suspense, lazy, useEffect, useMemo, useState } from "react";
+import {
+  Component,
+  type ReactNode,
+  useEffect,
+  useMemo,
+  useState,
+} from "react";
 import {
   Armchair,
   Box,
@@ -24,10 +30,36 @@ import {
 } from "../data/menu";
 import type { DiningSeat, SeatZone } from "../data/menu";
 import { SafeImage } from "./SafeImage";
+import { SeatMap3D } from "./SeatMap3D";
 
-const SeatMap3D = lazy(() =>
-  import("./SeatMap3D").then((m) => ({ default: m.SeatMap3D }))
-);
+interface SeatMapErrorBoundaryProps {
+  onError: () => void;
+  children: ReactNode;
+}
+
+interface SeatMapErrorBoundaryState {
+  hasError: boolean;
+}
+
+class SeatMapErrorBoundary extends Component<
+  SeatMapErrorBoundaryProps,
+  SeatMapErrorBoundaryState
+> {
+  state: SeatMapErrorBoundaryState = { hasError: false };
+
+  static getDerivedStateFromError(): SeatMapErrorBoundaryState {
+    return { hasError: true };
+  }
+
+  componentDidCatch(): void {
+    this.props.onError();
+  }
+
+  render() {
+    if (this.state.hasError) return null;
+    return this.props.children;
+  }
+}
 
 interface SeatBookingSectionProps {
   seats: DiningSeat[];
@@ -276,13 +308,13 @@ export function SeatBookingSection({
   return (
     <section
       id="booking"
-      className="py-8 sm:py-10 bg-[#F7F5F4] animate-fade-in"
+      className="py-8 sm:py-10 bg-[#FFFBF5] animate-fade-in"
     >
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         {qrSeat && (
           <div
             role="status"
-            className="mb-6 flex items-center gap-2.5 text-xs font-semibold text-[#6B1D2F] bg-[#6B1D2F]/[0.06] border border-[#6B1D2F]/25 rounded-xl px-4 py-3"
+            className="mb-6 flex items-center gap-2.5 text-xs font-bold text-[#D94618] bg-[#FFF1E3] border border-[#F05A28]/30 rounded-2xl px-4 py-3"
           >
             <QrCode className="w-4 h-4 shrink-0" />
             <span>
@@ -294,12 +326,12 @@ export function SeatBookingSection({
           </div>
         )}
         {/* Section Heading + Unboxed Tabular Stats */}
-        <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-8 pb-8 border-b border-stone-200">
+        <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-8 pb-8 border-b border-orange-200/70">
           <div className="max-w-2xl">
-            <p className="text-xs font-semibold tracking-wide text-[#6B1D2F] mb-2">
+            <p className="text-xs font-bold tracking-wide text-[#F05A28] mb-2">
               {t("Yessenov University · 2-қабат залы")}
             </p>
-            <h2 className="font-display text-2xl sm:text-3xl lg:text-4xl font-semibold text-[#181416] tracking-tight text-balance">
+            <h2 className="font-display text-2xl sm:text-3xl lg:text-4xl font-extrabold text-[#231815] tracking-tight text-balance">
               {t("Орынды онлайн брондау және автоматты босату")}
             </h2>
             <p className="mt-3 text-sm sm:text-base text-stone-600 leading-relaxed">
@@ -310,7 +342,7 @@ export function SeatBookingSection({
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-6 sm:gap-8 shrink-0">
             <div>
               <p className="text-xs text-stone-500">{t("Бос орындар")}</p>
-              <p className="mt-1 font-mono tabular-nums text-2xl font-semibold text-[#6B1D2F]">
+              <p className="mt-1 font-mono tabular-nums text-2xl font-extrabold text-[#F05A28]">
                 {freeCount}{" "}
                 <span className="text-sm font-normal text-stone-400">
                   / {seats.length}
@@ -319,19 +351,19 @@ export function SeatBookingSection({
             </div>
             <div>
               <p className="text-xs text-stone-500">{t("Қазір бос емес")}</p>
-              <p className="mt-1 font-mono tabular-nums text-2xl font-semibold text-[#181416]">
+              <p className="mt-1 font-mono tabular-nums text-2xl font-extrabold text-[#231815]">
                 {occupiedCount}
               </p>
             </div>
             <div>
               <p className="text-xs text-stone-500">{t("Босатылуда")}</p>
-              <p className="mt-1 font-mono tabular-nums text-2xl font-semibold text-amber-700">
+              <p className="mt-1 font-mono tabular-nums text-2xl font-extrabold text-amber-600">
                 {leavingCount}
               </p>
             </div>
             <div>
               <p className="text-xs text-stone-500">{t("Макс. уақыт")}</p>
-              <p className="mt-1 font-mono tabular-nums text-2xl font-semibold text-[#181416]">
+              <p className="mt-1 font-mono tabular-nums text-2xl font-extrabold text-[#231815]">
                 {t("25–45 м")}
               </p>
             </div>
@@ -352,24 +384,24 @@ export function SeatBookingSection({
                 onClick={() =>
                   setZoneFilter(isZoneActive ? "Барлық аймақ" : item.zone)
                 }
-                className={`group text-left bg-white rounded-xl border overflow-hidden transition-all cursor-pointer ${
+                className={`group text-left food-card food-card-hover rounded-2xl overflow-hidden cursor-pointer ${
                   isZoneActive
-                    ? "border-[#6B1D2F] ring-1 ring-[#6B1D2F]"
-                    : "border-stone-200 hover:border-stone-300"
+                    ? "!border-[#F05A28] ring-2 ring-[#F05A28]/30"
+                    : ""
                 }`}
               >
-                <div className="aspect-[16/9] w-full overflow-hidden bg-stone-200 relative">
+                <div className="aspect-[16/9] w-full overflow-hidden bg-[#FFF1E3] relative">
                   <SafeImage
                     src={item.image}
                     alt={t(item.zone)}
                     fallbackTitle={t(item.zone)}
                     className="w-full h-full object-cover group-hover:scale-[1.03] transition-transform duration-300"
                   />
-                  <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/75 via-black/30 to-transparent px-3 py-2 flex items-center justify-between text-white">
-                    <span className="text-[11px] font-semibold truncate">
+                  <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-[#231815]/80 via-[#231815]/30 to-transparent px-3 py-2 flex items-center justify-between text-white">
+                    <span className="text-[11px] font-bold truncate">
                       {t(item.zone)}
                     </span>
-                    <span className="font-mono tabular-nums text-[11px] text-white/90 shrink-0 ml-2">
+                    <span className="font-mono tabular-nums text-[11px] text-amber-200 shrink-0 ml-2">
                       {zoneFree} {t("бос")}
                     </span>
                   </div>
@@ -392,10 +424,10 @@ export function SeatBookingSection({
                   key={zone}
                   type="button"
                   onClick={() => setZoneFilter(zone)}
-                  className={`px-3.5 py-2 text-xs font-semibold rounded-lg border transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                  className={`px-4 py-2 text-xs font-bold rounded-full border transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                     active
-                      ? "bg-[#6B1D2F] text-white border-[#6B1D2F]"
-                      : "bg-white text-stone-700 border-stone-200 hover:border-stone-300"
+                      ? "bg-[#F05A28] text-white border-[#F05A28] shadow-sm"
+                      : "bg-white text-[#231815] border-orange-200/80 hover:border-orange-300"
                   }`}
                 >
                   {t(zone)}
@@ -404,7 +436,7 @@ export function SeatBookingSection({
             })}
           </div>
 
-          <div className="flex items-center gap-1 bg-stone-200/75 rounded-lg p-1 self-start sm:self-auto">
+          <div className="flex items-center gap-1 bg-[#FFF1E3] border border-orange-200/70 rounded-full p-1 self-start sm:self-auto">
             {[
               { id: "all", label: t("Барлығы") },
               { id: "free", label: t("Тек бос") },
@@ -416,10 +448,10 @@ export function SeatBookingSection({
                 onClick={() =>
                   setStatusFilter(tab.id as "all" | "free" | "occupied")
                 }
-                className={`px-3 py-1.5 text-xs font-semibold rounded-md transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
+                className={`px-3.5 py-1.5 text-xs font-bold rounded-full transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
                   statusFilter === tab.id
-                    ? "bg-white text-[#181416] shadow-xs"
-                    : "text-stone-600 hover:text-[#181416]"
+                    ? "bg-white text-[#F05A28] shadow-sm"
+                    : "text-stone-600 hover:text-[#231815]"
                 }`}
               >
                 {t(tab.label)}
@@ -431,17 +463,17 @@ export function SeatBookingSection({
         {/* Main 2-Column Interactive Floor Plan + Booking Control Panel */}
         <div className="mt-8 grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
           {/* Left: 2nd-floor Seats Grid */}
-          <div className="lg:col-span-7 bg-white border border-stone-200 rounded-xl p-5 sm:p-6">
-            <div className="flex flex-wrap items-center justify-between gap-3 pb-4 mb-5 border-b border-stone-200">
+          <div className="lg:col-span-7 food-card rounded-3xl p-5 sm:p-6">
+            <div className="flex flex-wrap items-center justify-between gap-3 pb-4 mb-5 border-b border-orange-100">
               <div>
-                <h3 className="text-sm font-semibold text-[#181416]">
+                <h3 className="text-sm font-bold text-[#231815]">
                   {t("2-қабат залының орналасу сұлбасы")}
                 </h3>
                 <p className="text-xs text-stone-500 mt-0.5">
                   {t("Брондау немесе күйін басқару үшін үстелді таңдаңыз")}
                 </p>
               </div>
-              <div className="flex items-center gap-1 bg-stone-200/75 rounded-lg p-1">
+              <div className="flex items-center gap-1 bg-[#FFF1E3] border border-orange-200/70 rounded-full p-1">
                 {[
                   { id: "3d", label: "3D", icon: Box },
                   { id: "list", label: t("Тізім"), icon: LayoutGrid },
@@ -453,10 +485,10 @@ export function SeatBookingSection({
                       type="button"
                       onClick={() => setViewMode(tab.id as "3d" | "list")}
                       aria-pressed={viewMode === tab.id}
-                      className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-md transition-colors cursor-pointer ${
+                      className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-bold rounded-full transition-colors cursor-pointer ${
                         viewMode === tab.id
-                          ? "bg-white text-[#181416] shadow-xs"
-                          : "text-stone-600 hover:text-[#181416]"
+                          ? "bg-white text-[#F05A28] shadow-sm"
+                          : "text-stone-600 hover:text-[#231815]"
                       }`}
                     >
                       <Icon className="w-3.5 h-3.5" />
@@ -467,29 +499,22 @@ export function SeatBookingSection({
               </div>
               <div className="flex items-center gap-4 text-xs text-stone-600">
                 <span className="inline-flex items-center gap-1.5">
-                  <CheckCircle2 className="w-3.5 h-3.5 text-[#6B1D2F]" />
+                  <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
                   <span>{t("Бос")}</span>
                 </span>
                 <span className="inline-flex items-center gap-1.5">
-                  <Clock className="w-3.5 h-3.5 text-stone-700" />
+                  <Clock className="w-3.5 h-3.5 text-[#F05A28]" />
                   <span>{t("Бос емес")}</span>
                 </span>
                 <span className="inline-flex items-center gap-1.5">
-                  <LogOut className="w-3.5 h-3.5 text-amber-700" />
+                  <LogOut className="w-3.5 h-3.5 text-amber-600" />
                   <span>{t("Тұрып кетті")}</span>
                 </span>
               </div>
             </div>
 
             {viewMode === "3d" ? (
-              <Suspense
-                fallback={
-                  <div className="h-[360px] sm:h-[460px] lg:h-[520px] flex items-center justify-center gap-2 text-sm text-stone-500 bg-[#F1EEEC] rounded-lg">
-                    <Loader2 className="w-4 h-4 animate-spin" />
-                    <span>{t("3D сұлба жүктелуде...")}</span>
-                  </div>
-                }
-              >
+              <SeatMapErrorBoundary onError={() => setViewMode("list")}>
                 <SeatMap3D
                   seats={seats}
                   selectedSeatId={selectedSeat?.id ?? ""}
@@ -497,7 +522,7 @@ export function SeatBookingSection({
                   visibleSeatIds={visibleSeatIds}
                   onUnsupported={() => setViewMode("list")}
                 />
-              </Suspense>
+              </SeatMapErrorBoundary>
             ) : filteredSeats.length === 0 ? (
               <div className="py-12 text-center text-sm text-stone-500">
                 {t("Таңдалған сүзгі бойынша үстелдер табылмады.")}
@@ -517,11 +542,11 @@ export function SeatBookingSection({
                       key={seat.id}
                       type="button"
                       onClick={() => onSelectSeat(seat.id)}
-                      className={`text-left rounded-lg p-4 border transition-all cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#6B1D2F] ${
+                      className={`text-left rounded-2xl p-4 border transition-all cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#F05A28] ${
                         isSelected
-                          ? "border-[#6B1D2F] bg-[#6B1D2F]/[0.05] ring-1 ring-[#6B1D2F]"
+                          ? "border-[#F05A28] bg-[#FFF1E3] ring-2 ring-[#F05A28]/25"
                           : seat.status === "free"
-                            ? "border-stone-200 bg-[#F7F5F4]/80 hover:border-stone-300"
+                            ? "border-orange-200/70 bg-[#FFF9F2] hover:border-orange-300"
                             : seat.status === "leaving"
                               ? "border-amber-300 bg-amber-50/70 hover:border-amber-400"
                               : "border-stone-200 bg-stone-100/80 hover:border-stone-300"
@@ -529,7 +554,7 @@ export function SeatBookingSection({
                     >
                       <div className="flex items-start justify-between gap-2">
                         <div>
-                          <p className="text-sm font-semibold text-[#181416]">
+                          <p className="text-sm font-bold text-[#231815]">
                             {t(seat.label)}
                           </p>
                           <p className="text-[11px] text-stone-500 mt-0.5">
@@ -542,10 +567,10 @@ export function SeatBookingSection({
                         </span>
                       </div>
 
-                      <div className="mt-4 pt-3 border-t border-stone-200 space-y-1.5">
+                      <div className="mt-4 pt-3 border-t border-orange-200/60 space-y-1.5">
                         {seat.status === "free" && (
                           <div className="flex items-center justify-between text-xs">
-                            <span className="inline-flex items-center gap-1.5 font-semibold text-[#6B1D2F]">
+                            <span className="inline-flex items-center gap-1.5 font-bold text-emerald-700">
                               <CheckCircle2 className="w-3.5 h-3.5" />
                               <span>{t("Бос")}</span>
                             </span>
@@ -558,11 +583,11 @@ export function SeatBookingSection({
                         {seat.status === "occupied" && (
                           <>
                             <div className="flex items-center justify-between text-xs">
-                              <span className="inline-flex items-center gap-1.5 font-semibold text-[#181416]">
-                                <Clock className="w-3.5 h-3.5 text-stone-700" />
+                              <span className="inline-flex items-center gap-1.5 font-bold text-[#231815]">
+                                <Clock className="w-3.5 h-3.5 text-[#F05A28]" />
                                 <span>{t("Бос емес")}</span>
                               </span>
-                              <span className="font-mono tabular-nums text-xs font-semibold text-[#181416]">
+                              <span className="font-mono tabular-nums text-xs font-bold text-[#231815]">
                                 {countdown}
                               </span>
                             </div>
@@ -575,11 +600,11 @@ export function SeatBookingSection({
                         {seat.status === "leaving" && (
                           <>
                             <div className="flex items-center justify-between text-xs">
-                              <span className="inline-flex items-center gap-1.5 font-semibold text-amber-800">
+                              <span className="inline-flex items-center gap-1.5 font-bold text-amber-800">
                                 <LogOut className="w-3.5 h-3.5 text-amber-700" />
                                 <span>{t("Тұрып кетті")}</span>
                               </span>
-                              <span className="font-mono tabular-nums text-xs font-semibold text-amber-800">
+                              <span className="font-mono tabular-nums text-xs font-bold text-amber-800">
                                 {leavingSeconds} {t("сек")}
                               </span>
                             </div>
@@ -597,10 +622,10 @@ export function SeatBookingSection({
           </div>
 
           {/* Right: Selected Seat Booking & Sensor Auto-Release Panel */}
-          <div className="lg:col-span-5 bg-white border border-stone-200 rounded-xl p-6 space-y-5">
+          <div className="lg:col-span-5 food-card rounded-3xl p-6 space-y-5">
             {selectedSeat ? (
               <>
-                <div className="flex items-start justify-between gap-4 pb-4 border-b border-stone-200">
+                <div className="flex items-start justify-between gap-4 pb-4 border-b border-orange-100">
                   <div>
                     <div className="flex flex-wrap items-center gap-2 text-xs text-stone-500">
                       <span>{t(selectedSeat.zone)}</span>
@@ -613,7 +638,7 @@ export function SeatBookingSection({
                         {t("Макс")} {selectedSeat.maxMinutes} {t("мин")}
                       </span>
                     </div>
-                    <h3 className="mt-1.5 font-display text-xl sm:text-2xl font-semibold text-[#181416]">
+                    <h3 className="mt-1.5 font-display text-xl sm:text-2xl font-extrabold text-[#231815]">
                       {t(selectedSeat.label)}
                     </h3>
                   </div>
@@ -621,8 +646,8 @@ export function SeatBookingSection({
                   <div className="flex flex-col items-end gap-2 shrink-0">
                     <div className="text-right">
                       <p className="text-[11px] text-stone-500">{t("Орын сенсоры")}</p>
-                      <p className="mt-0.5 inline-flex items-center gap-1.5 text-xs font-semibold text-[#181416]">
-                        <Radio className="w-3.5 h-3.5 text-[#6B1D2F]" />
+                      <p className="mt-0.5 inline-flex items-center gap-1.5 text-xs font-bold text-[#231815]">
+                        <Radio className="w-3.5 h-3.5 text-[#F05A28]" />
                         <span>
                           {selectedSeat.sensorState === "empty"
                             ? t("Бос")
@@ -635,7 +660,7 @@ export function SeatBookingSection({
                     <button
                       type="button"
                       onClick={() => void handleCopyQrLink(selectedSeat.id)}
-                      className="inline-flex items-center gap-1.5 px-2.5 py-1 text-[11px] font-semibold text-stone-700 bg-[#F7F5F4] border border-stone-200 hover:border-[#6B1D2F] hover:text-[#6B1D2F] rounded-md transition-colors cursor-pointer whitespace-nowrap"
+                      className="inline-flex items-center gap-1.5 px-3 py-1 text-[11px] font-bold text-[#231815] bg-[#FFF6EC] border border-orange-200/80 hover:border-[#F05A28] hover:text-[#F05A28] rounded-full transition-colors cursor-pointer whitespace-nowrap"
                     >
                       {copiedQr ? (
                         <>
@@ -653,13 +678,13 @@ export function SeatBookingSection({
                 </div>
 
                 {actionNotice && (
-                  <div className="text-xs text-[#6B1D2F] bg-[#6B1D2F]/[0.06] border border-[#6B1D2F]/20 rounded-lg px-3.5 py-2.5">
+                  <div className="text-xs text-[#D94618] bg-[#FFF1E3] border border-[#F05A28]/30 rounded-2xl px-3.5 py-2.5 font-medium">
                     {actionNotice}
                   </div>
                 )}
 
                 {actionError && (
-                  <div className="text-xs text-red-800 bg-red-50 border border-red-200 rounded-lg px-3.5 py-2.5">
+                  <div className="text-xs text-red-800 bg-red-50 border border-red-200 rounded-2xl px-3.5 py-2.5">
                     {actionError}
                   </div>
                 )}
@@ -681,7 +706,7 @@ export function SeatBookingSection({
                         value={bookedBy}
                         onChange={(e) => setBookedBy(e.target.value)}
                         placeholder={t("Мысалы: Дана Қайратқызы")}
-                        className="w-full px-3.5 py-2.5 text-sm bg-[#F7F5F4] border border-stone-200 rounded-lg focus:outline-none focus:border-[#6B1D2F]"
+                        className="w-full px-3.5 py-2.5 text-sm bg-[#FFF6EC] border border-orange-200/80 rounded-2xl focus:outline-none focus:bg-white focus:border-[#F05A28]"
                       />
                     </div>
 
@@ -698,7 +723,7 @@ export function SeatBookingSection({
                         value={groupOrPhone}
                         onChange={(e) => setGroupOrPhone(e.target.value)}
                         placeholder={t("Мысалы: ИС-23-1 немесе +7 707 123 45 67")}
-                        className="w-full px-3.5 py-2.5 text-sm bg-[#F7F5F4] border border-stone-200 rounded-lg focus:outline-none focus:border-[#6B1D2F]"
+                        className="w-full px-3.5 py-2.5 text-sm bg-[#FFF6EC] border border-orange-200/80 rounded-2xl focus:outline-none focus:bg-white focus:border-[#F05A28]"
                       />
                     </div>
 
@@ -716,10 +741,10 @@ export function SeatBookingSection({
                               key={count}
                               type="button"
                               onClick={() => setGuests(count)}
-                              className={`w-9 h-9 text-xs font-mono font-semibold rounded-lg border transition-colors cursor-pointer ${
+                              className={`w-9 h-9 text-xs font-mono font-bold rounded-full border transition-colors cursor-pointer ${
                                 guests === count
-                                  ? "bg-[#6B1D2F] text-white border-[#6B1D2F]"
-                                  : "bg-[#F7F5F4] text-stone-700 border-stone-200 hover:border-stone-300"
+                                  ? "bg-[#F05A28] text-white border-[#F05A28]"
+                                  : "bg-[#FFF6EC] text-[#231815] border-orange-200/80 hover:border-orange-300"
                               }`}
                             >
                               {count}
@@ -738,10 +763,10 @@ export function SeatBookingSection({
                               key={mins}
                               type="button"
                               onClick={() => setDurationMinutes(mins)}
-                              className={`px-2.5 h-9 text-xs font-mono font-semibold rounded-lg border transition-colors cursor-pointer whitespace-nowrap ${
+                              className={`px-3 h-9 text-xs font-mono font-bold rounded-full border transition-colors cursor-pointer whitespace-nowrap ${
                                 durationMinutes === mins
-                                  ? "bg-[#6B1D2F] text-white border-[#6B1D2F]"
-                                  : "bg-[#F7F5F4] text-stone-700 border-stone-200 hover:border-stone-300"
+                                  ? "bg-[#F05A28] text-white border-[#F05A28]"
+                                  : "bg-[#FFF6EC] text-[#231815] border-orange-200/80 hover:border-orange-300"
                               }`}
                             >
                               {t("{mins} мин", { mins })}
@@ -751,14 +776,14 @@ export function SeatBookingSection({
                       </div>
                     </div>
 
-                    <div className="bg-[#F7F5F4] border border-stone-200 rounded-lg p-3.5 text-xs text-stone-600 leading-relaxed">
+                    <div className="bg-[#FFF6EC] border border-orange-200/70 rounded-2xl p-3.5 text-xs text-stone-700 leading-relaxed">
                       {t("Белгіленген уақыт аяқталғанда немесе адам үстелден тұрып кеткенде орын автоматты түрде «Бос» мәртебесіне оралады.")}
                     </div>
 
                     <button
                       type="submit"
                       disabled={submitting}
-                      className="w-full inline-flex items-center justify-center gap-2 py-3 px-5 text-sm font-semibold text-white bg-[#6B1D2F] hover:bg-[#521422] disabled:opacity-60 rounded-lg transition-colors cursor-pointer"
+                      className="w-full inline-flex items-center justify-center gap-2 py-3 px-5 text-sm font-extrabold text-white btn-juicy disabled:opacity-60 rounded-full cursor-pointer"
                     >
                       {submitting ? (
                         <>
@@ -782,25 +807,25 @@ export function SeatBookingSection({
                 {/* Case 2: Seat is OCCUPIED -> Live Timer + Sensor Departure Simulation */}
                 {selectedSeat.status === "occupied" && (
                   <div className="space-y-4">
-                    <div className="bg-[#181416] text-white rounded-lg p-4 flex items-center justify-between gap-4">
+                    <div className="bg-[#231815] text-white rounded-2xl p-4 flex items-center justify-between gap-4">
                       <div>
-                        <p className="text-xs text-stone-300">
+                        <p className="text-xs text-orange-200/80">
                           {t("Автоматты босатуға қалған уақыт")}
                         </p>
-                        <p className="mt-1 font-mono tabular-nums text-3xl font-semibold text-white">
+                        <p className="mt-1 font-mono tabular-nums text-3xl font-extrabold text-white">
                           {formatCountdown(selectedSeat.expiresAt, nowMs)}
                         </p>
                       </div>
-                      <div className="text-right text-xs text-stone-300 space-y-1">
+                      <div className="text-right text-xs text-orange-200/80 space-y-1">
                         <p>
                           {t("Басталды:")}{" "}
-                          <span className="font-mono tabular-nums font-semibold text-white">
+                          <span className="font-mono tabular-nums font-bold text-white">
                             {formatClock(selectedSeat.bookedAt)}
                           </span>
                         </p>
                         <p>
                           {t("Аяқталуы:")}{" "}
-                          <span className="font-mono tabular-nums font-semibold text-white">
+                          <span className="font-mono tabular-nums font-bold text-white">
                             {formatClock(selectedSeat.expiresAt)}
                           </span>
                         </p>
@@ -808,15 +833,15 @@ export function SeatBookingSection({
                     </div>
 
                     <div className="grid grid-cols-2 gap-3 text-xs">
-                      <div className="bg-[#F7F5F4] border border-stone-200 rounded-lg p-3">
+                      <div className="bg-[#FFF6EC] border border-orange-200/70 rounded-2xl p-3">
                         <p className="text-stone-500">{t("Брондаған")}</p>
-                        <p className="mt-1 font-semibold text-[#181416] truncate">
+                        <p className="mt-1 font-bold text-[#231815] truncate">
                           {selectedSeat.bookedBy}
                         </p>
                       </div>
-                      <div className="bg-[#F7F5F4] border border-stone-200 rounded-lg p-3">
+                      <div className="bg-[#FFF6EC] border border-orange-200/70 rounded-2xl p-3">
                         <p className="text-stone-500">{t("Тобы / Қонақ саны")}</p>
-                        <p className="mt-1 font-semibold text-[#181416] truncate">
+                        <p className="mt-1 font-bold text-[#231815] truncate">
                           {selectedSeat.groupOrPhone} · {selectedSeat.guests}{" "}
                           {t("адам")}
                         </p>
@@ -827,7 +852,7 @@ export function SeatBookingSection({
                       <button
                         type="button"
                         onClick={() => onOrderToSeat(selectedSeat)}
-                        className="w-full inline-flex items-center justify-center gap-2 py-2.5 px-4 text-sm font-semibold text-white bg-[#6B1D2F] hover:bg-[#521422] rounded-lg transition-colors cursor-pointer"
+                        className="w-full inline-flex items-center justify-center gap-2 py-2.5 px-4 text-sm font-extrabold text-white btn-juicy rounded-full cursor-pointer"
                       >
                         <Utensils className="w-4 h-4" />
                         <span>{t("Осы үстелге тапсырыс беру")}</span>
@@ -837,7 +862,7 @@ export function SeatBookingSection({
                         type="button"
                         onClick={() => void handleLeave(false)}
                         disabled={submitting}
-                        className="w-full inline-flex items-center justify-center gap-2 py-2.5 px-4 text-xs font-semibold text-[#181416] bg-amber-50 hover:bg-amber-100 border border-amber-300 rounded-lg transition-colors cursor-pointer disabled:opacity-60"
+                        className="w-full inline-flex items-center justify-center gap-2 py-2.5 px-4 text-xs font-bold text-[#231815] bg-amber-50 hover:bg-amber-100 border border-amber-300 rounded-full transition-colors cursor-pointer disabled:opacity-60"
                       >
                         <LogOut className="w-4 h-4 text-amber-700" />
                         <span>
@@ -849,7 +874,7 @@ export function SeatBookingSection({
                         type="button"
                         onClick={() => void handleLeave(true)}
                         disabled={submitting}
-                        className="w-full inline-flex items-center justify-center gap-2 py-2.5 px-4 text-xs font-semibold text-stone-700 bg-white hover:bg-stone-50 border border-stone-200 rounded-lg transition-colors cursor-pointer disabled:opacity-60"
+                        className="w-full inline-flex items-center justify-center gap-2 py-2.5 px-4 text-xs font-semibold text-stone-700 bg-white hover:bg-[#FFF6EC] border border-orange-200/80 rounded-full transition-colors cursor-pointer disabled:opacity-60"
                       >
                         <RotateCcw className="w-3.5 h-3.5" />
                         <span>{t("Орынды қазір «Бос» күйіне ауыстыру")}</span>
@@ -861,13 +886,13 @@ export function SeatBookingSection({
                 {/* Case 3: Seat is LEAVING -> 10-second Auto-Release Countdown */}
                 {selectedSeat.status === "leaving" && (
                   <div className="space-y-4">
-                    <div className="bg-amber-50 border border-amber-300 rounded-lg p-4 space-y-2">
+                    <div className="bg-amber-50 border border-amber-300 rounded-2xl p-4 space-y-2">
                       <div className="flex items-center justify-between gap-2">
-                        <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-amber-900">
+                        <span className="inline-flex items-center gap-1.5 text-xs font-bold text-amber-900">
                           <LogOut className="w-4 h-4 text-amber-700" />
                           <span>{t("Адам орнынан тұрып кетті")}</span>
                         </span>
-                        <span className="font-mono tabular-nums text-lg font-semibold text-amber-900">
+                        <span className="font-mono tabular-nums text-lg font-extrabold text-amber-900">
                           {formatSecondsLeft(
                             selectedSeat.leavingReleaseAt,
                             nowMs
@@ -885,7 +910,7 @@ export function SeatBookingSection({
                         type="button"
                         onClick={() => void handleStay()}
                         disabled={submitting}
-                        className="inline-flex items-center justify-center gap-2 py-2.5 px-4 text-xs font-semibold text-white bg-[#6B1D2F] hover:bg-[#521422] rounded-lg transition-colors cursor-pointer disabled:opacity-60"
+                        className="inline-flex items-center justify-center gap-2 py-2.5 px-4 text-xs font-extrabold text-white btn-juicy rounded-full cursor-pointer disabled:opacity-60"
                       >
                         <span>{t("Мен осындамын")}</span>
                       </button>
@@ -893,7 +918,7 @@ export function SeatBookingSection({
                         type="button"
                         onClick={() => void handleLeave(true)}
                         disabled={submitting}
-                        className="inline-flex items-center justify-center gap-2 py-2.5 px-4 text-xs font-semibold text-[#181416] bg-stone-100 hover:bg-stone-200 rounded-lg transition-colors cursor-pointer disabled:opacity-60"
+                        className="inline-flex items-center justify-center gap-2 py-2.5 px-4 text-xs font-bold text-[#231815] bg-[#FFF6EC] hover:bg-[#FFF1E3] border border-orange-200/80 rounded-full transition-colors cursor-pointer disabled:opacity-60"
                       >
                         <span>{t("Қазір босату")}</span>
                       </button>

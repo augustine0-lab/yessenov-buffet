@@ -129,23 +129,23 @@ export function DrinkBuilderModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-[#181416]/55 backdrop-blur-[2px]"
+      className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-[#231815]/55 backdrop-blur-[2px]"
       onClick={onClose}
     >
       <div
         role="dialog"
         aria-modal="true"
         aria-label={t("Авторлық сусын конструкторы")}
-        className="relative w-full max-w-4xl max-h-[92vh] overflow-y-auto bg-white border border-stone-200 rounded-2xl shadow-2xl p-4 sm:p-5 animate-fade-in"
+        className="relative w-full max-w-4xl max-h-[92vh] overflow-y-auto bg-white border border-orange-200/80 rounded-3xl shadow-2xl p-4 sm:p-5 animate-fade-in"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="flex items-start justify-between gap-3 pb-3 border-b border-stone-200">
+        <div className="flex items-start justify-between gap-3 pb-3 border-b border-orange-200/60">
           <div>
-            <p className="inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wide text-[#6B1D2F]">
+            <p className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wide text-[#F05A28]">
               <Sparkles className="w-3.5 h-3.5" />
               <span>URBO coffee · WeDrink · YoGood</span>
             </p>
-            <h2 className="font-display text-lg sm:text-xl font-bold text-[#181416] mt-0.5">
+            <h2 className="font-display text-lg sm:text-xl font-extrabold text-[#231815] mt-0.5">
               {t("Авторлық сусын конструкторы (2D стақан)")}
             </h2>
           </div>
@@ -153,7 +153,7 @@ export function DrinkBuilderModal({
             type="button"
             onClick={onClose}
             aria-label={t("Жабу")}
-            className="p-2 rounded-xl text-stone-500 hover:bg-stone-100 hover:text-[#181416] cursor-pointer"
+            className="p-2 rounded-full text-stone-500 hover:bg-[#FFF3E6] hover:text-[#231815] cursor-pointer"
           >
             <X className="w-5 h-5" />
           </button>
@@ -161,12 +161,12 @@ export function DrinkBuilderModal({
 
         <div className="grid grid-cols-1 md:grid-cols-12 gap-4 pt-3.5">
           {/* Left: Live 2D SVG Cup Preview */}
-          <div className="md:col-span-5 bg-[#F7F5F4] border border-stone-200 rounded-2xl p-3.5 sm:p-4 flex flex-col items-center justify-between gap-3">
+          <div className="md:col-span-5 bg-gradient-to-b from-[#FFF3E6] to-[#FFE7D4] border border-orange-200/70 rounded-3xl p-3.5 sm:p-4 flex flex-col items-center justify-between gap-3">
             <div className="w-full flex items-center justify-between text-xs">
-              <span className="px-2.5 py-1 rounded-full bg-white border border-stone-200 font-semibold text-stone-700">
+              <span className="px-2.5 py-1 rounded-full bg-white border border-orange-200/70 font-bold text-[#231815]">
                 {base.venue}
               </span>
-              <span className="font-mono font-semibold text-stone-600 tabular-nums">
+              <span className="font-mono font-bold text-[#D94618] bg-white/80 px-2.5 py-1 rounded-full tabular-nums">
                 {preview.totalCalories} {t("ккал")}
               </span>
             </div>
@@ -226,7 +226,7 @@ export function DrinkBuilderModal({
                   width="10"
                   height="160"
                   rx="5"
-                  fill="#6B1D2F"
+                  fill="#F05A28"
                 />
                 <rect
                   x="120"
@@ -235,7 +235,7 @@ export function DrinkBuilderModal({
                   height="156"
                   rx="1.2"
                   fill="#FFFFFF"
-                  fillOpacity="0.3"
+                  fillOpacity="0.35"
                 />
               </g>
 
@@ -408,9 +408,9 @@ export function DrinkBuilderModal({
                     x="110"
                     y="165"
                     textAnchor="middle"
-                    fill="#6B1D2F"
+                    fill="#F05A28"
                     fontSize="7"
-                    fontWeight="700"
+                    fontWeight="800"
                     letterSpacing="0.8"
                   >
                     YESSENOV CUSTOM
@@ -419,9 +419,9 @@ export function DrinkBuilderModal({
                     x="110"
                     y="179"
                     textAnchor="middle"
-                    fill="#181416"
+                    fill="#231815"
                     fontSize="9"
-                    fontWeight="700"
+                    fontWeight="800"
                   >
                     {cupDisplayName.slice(0, 15)}
                   </text>
@@ -456,16 +456,16 @@ export function DrinkBuilderModal({
               />
             </svg>
 
-            <div className="w-full flex items-center justify-between gap-2 pt-2 border-t border-stone-200">
+            <div className="w-full flex items-center justify-between gap-2 pt-2 border-t border-orange-200/70">
               <button
                 type="button"
                 onClick={handleRandomize}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white border border-stone-200 hover:border-[#6B1D2F] text-xs font-semibold text-[#181416] hover:text-[#6B1D2F] cursor-pointer transition-colors"
+                className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-white border border-orange-200/80 hover:border-[#F05A28] text-xs font-bold text-[#231815] hover:text-[#F05A28] cursor-pointer transition-colors"
               >
                 <Shuffle className="w-3.5 h-3.5" />
                 <span>{t("Кездейсоқ рецепт")}</span>
               </button>
-              <span className="font-mono font-bold text-lg text-[#6B1D2F] tabular-nums">
+              <span className="font-mono font-extrabold text-lg text-[#F05A28] tabular-nums">
                 {totalPrice.toLocaleString("ru-RU")} ₸
               </span>
             </div>
@@ -475,7 +475,7 @@ export function DrinkBuilderModal({
           <div className="md:col-span-7 space-y-2.5">
             {/* Base */}
             <div>
-              <p className="text-xs font-semibold text-stone-600 mb-1.5">
+              <p className="text-xs font-bold text-stone-600 mb-1.5">
                 {t("1. Негізгі сусын")}
               </p>
               <div className="grid grid-cols-2 gap-2">
@@ -491,16 +491,16 @@ export function DrinkBuilderModal({
                           setIceLevel("normal");
                         }
                       }}
-                      className={`text-left px-3 py-2 rounded-xl border transition-colors cursor-pointer ${
+                      className={`text-left px-3 py-2 rounded-2xl border transition-colors cursor-pointer ${
                         active
-                          ? "bg-[#6B1D2F] text-white border-[#6B1D2F]"
-                          : "bg-[#F7F5F4] text-[#181416] border-stone-200 hover:border-stone-300"
+                          ? "bg-[#F05A28] text-white border-[#F05A28] shadow-xs"
+                          : "bg-[#FFF6EC] text-[#231815] border-orange-200/70 hover:border-orange-300"
                       }`}
                     >
-                      <p className="text-xs font-semibold">{t(b.label)}</p>
+                      <p className="text-xs font-bold">{t(b.label)}</p>
                       <p
                         className={`text-[10px] ${
-                          active ? "text-white/80" : "text-stone-500"
+                          active ? "text-white/85" : "text-stone-500"
                         }`}
                       >
                         {b.venue}
@@ -513,7 +513,7 @@ export function DrinkBuilderModal({
 
             {/* Milk */}
             <div>
-              <p className="text-xs font-semibold text-stone-600 mb-1.5">
+              <p className="text-xs font-bold text-stone-600 mb-1.5">
                 {t("2. Сүт түрі")}
               </p>
               <div className="flex flex-wrap gap-1.5">
@@ -524,10 +524,10 @@ export function DrinkBuilderModal({
                       key={m.id}
                       type="button"
                       onClick={() => setMilkId(m.id)}
-                      className={`px-2.5 py-1.5 rounded-lg border text-xs font-semibold cursor-pointer transition-colors ${
+                      className={`px-3 py-1.5 rounded-full border text-xs font-bold cursor-pointer transition-colors ${
                         active
-                          ? "bg-[#181416] text-white border-[#181416]"
-                          : "bg-[#F7F5F4] text-stone-700 border-stone-200 hover:border-stone-300"
+                          ? "bg-[#231815] text-white border-[#231815]"
+                          : "bg-[#FFF6EC] text-stone-700 border-orange-200/70 hover:border-orange-300"
                       }`}
                     >
                       {t(m.label)}
@@ -540,7 +540,7 @@ export function DrinkBuilderModal({
 
             {/* Syrup */}
             <div>
-              <p className="text-xs font-semibold text-stone-600 mb-1.5">
+              <p className="text-xs font-bold text-stone-600 mb-1.5">
                 {t("3. Сироп")}
               </p>
               <div className="flex flex-wrap gap-1.5">
@@ -551,15 +551,15 @@ export function DrinkBuilderModal({
                       key={s.id}
                       type="button"
                       onClick={() => setSyrupId(s.id)}
-                      className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border text-xs font-semibold cursor-pointer transition-colors ${
+                      className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full border text-xs font-bold cursor-pointer transition-colors ${
                         active
-                          ? "bg-[#6B1D2F] text-white border-[#6B1D2F]"
-                          : "bg-[#F7F5F4] text-stone-700 border-stone-200 hover:border-stone-300"
+                          ? "bg-[#F05A28] text-white border-[#F05A28]"
+                          : "bg-[#FFF6EC] text-stone-700 border-orange-200/70 hover:border-orange-300"
                       }`}
                     >
                       {s.id !== "none" && (
                         <span
-                          className="w-2.5 h-2.5 rounded-full border border-white/50 shrink-0"
+                          className="w-2.5 h-2.5 rounded-full border border-white/60 shrink-0"
                           style={{ backgroundColor: s.color }}
                         />
                       )}
@@ -575,7 +575,7 @@ export function DrinkBuilderModal({
 
             {/* Toppings */}
             <div>
-              <p className="text-xs font-semibold text-stone-600 mb-1.5">
+              <p className="text-xs font-bold text-stone-600 mb-1.5">
                 {t("4. Топпингтер (3-ке дейін)")}
               </p>
               <div className="flex flex-wrap gap-1.5">
@@ -587,10 +587,10 @@ export function DrinkBuilderModal({
                       type="button"
                       aria-pressed={active}
                       onClick={() => toggleTopping(top.id)}
-                      className={`px-2.5 py-1.5 rounded-lg border text-xs font-semibold cursor-pointer transition-colors ${
+                      className={`px-3 py-1.5 rounded-full border text-xs font-bold cursor-pointer transition-colors ${
                         active
-                          ? "bg-[#6B1D2F]/10 text-[#6B1D2F] border-[#6B1D2F]"
-                          : "bg-[#F7F5F4] text-stone-700 border-stone-200 hover:border-stone-300"
+                          ? "bg-pink-50 text-[#E11D74] border-pink-300"
+                          : "bg-[#FFF6EC] text-stone-700 border-orange-200/70 hover:border-orange-300"
                       }`}
                     >
                       {t(top.label)} +{top.extraPrice} ₸
@@ -603,7 +603,7 @@ export function DrinkBuilderModal({
             {/* Ice & Sweetness */}
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
-                <p className="text-xs font-semibold text-stone-600 mb-1.5">
+                <p className="text-xs font-bold text-stone-600 mb-1.5">
                   {t("Мұз / Температура")}
                 </p>
                 <div className="flex flex-wrap gap-1">
@@ -614,10 +614,10 @@ export function DrinkBuilderModal({
                         key={opt.id}
                         type="button"
                         onClick={() => setIceLevel(opt.id)}
-                        className={`px-2.5 py-1 rounded-lg border text-[11px] font-semibold cursor-pointer ${
+                        className={`px-2.5 py-1 rounded-full border text-[11px] font-bold cursor-pointer ${
                           active
-                            ? "bg-[#181416] text-white border-[#181416]"
-                            : "bg-[#F7F5F4] text-stone-700 border-stone-200"
+                            ? "bg-[#231815] text-white border-[#231815]"
+                            : "bg-[#FFF6EC] text-stone-700 border-orange-200/70"
                         }`}
                       >
                         {t(opt.label)}
@@ -627,7 +627,7 @@ export function DrinkBuilderModal({
                 </div>
               </div>
               <div>
-                <p className="text-xs font-semibold text-stone-600 mb-1.5">
+                <p className="text-xs font-bold text-stone-600 mb-1.5">
                   {t("Тәттілік")}
                 </p>
                 <div className="flex gap-1.5">
@@ -638,10 +638,10 @@ export function DrinkBuilderModal({
                         key={lvl}
                         type="button"
                         onClick={() => setSweetness(lvl)}
-                        className={`flex-1 py-1 rounded-lg border text-xs font-mono font-semibold cursor-pointer ${
+                        className={`flex-1 py-1 rounded-full border text-xs font-mono font-bold cursor-pointer ${
                           active
-                            ? "bg-[#181416] text-white border-[#181416]"
-                            : "bg-[#F7F5F4] text-stone-700 border-stone-200"
+                            ? "bg-[#231815] text-white border-[#231815]"
+                            : "bg-[#FFF6EC] text-stone-700 border-orange-200/70"
                         }`}
                       >
                         {lvl}%
@@ -656,7 +656,7 @@ export function DrinkBuilderModal({
             <div>
               <label
                 htmlFor="custom-drink-name"
-                className="block text-xs font-semibold text-stone-600 mb-1"
+                className="block text-xs font-bold text-stone-600 mb-1"
               >
                 {t("Стақандағы атауы (міндетті емес)")}
               </label>
@@ -667,14 +667,14 @@ export function DrinkBuilderModal({
                 value={customName}
                 onChange={(e) => setCustomName(e.target.value)}
                 placeholder={t("Мысалы: Сессия құтқарушы")}
-                className="w-full px-3.5 py-2 text-sm bg-[#F7F5F4] border border-stone-200 rounded-xl focus:outline-none focus:bg-white focus:border-[#6B1D2F]"
+                className="w-full px-3.5 py-2 text-sm bg-[#FFF6EC] border border-orange-200/80 rounded-2xl focus:outline-none focus:bg-white focus:border-[#F05A28]"
               />
             </div>
 
             <button
               type="button"
               onClick={handleAdd}
-              className="w-full py-3 rounded-xl bg-[#6B1D2F] hover:bg-[#521422] text-white text-sm font-semibold transition-colors cursor-pointer"
+              className="btn-juicy w-full py-3 rounded-full text-white text-sm font-bold cursor-pointer"
             >
               {t("Себетке қосу · {price} ₸", {
                 price: totalPrice.toLocaleString("ru-RU"),

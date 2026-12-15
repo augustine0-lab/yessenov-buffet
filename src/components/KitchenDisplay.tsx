@@ -28,6 +28,7 @@ import {
 } from "../lib/staffHelpers";
 import { subscribeLiveEvents } from "../lib/sse";
 import { StaffLoginCard } from "./StaffLoginCard";
+import { getVenueTheme } from "../lib/venueTheme";
 
 const TOKEN_KEY = "silo-admin-token";
 
@@ -411,18 +412,18 @@ export function KitchenDisplay() {
         ? "border-l-red-500"
         : mins > 8
           ? "border-l-amber-500"
-          : "border-l-[#6B1D2F]";
+          : "border-l-[#F05A28]";
     const isBusy = busyId === order.id;
 
     return (
       <article
         key={order.id}
-        className={`bg-white border border-stone-200 border-l-4 ${leftBorder} rounded-xl p-4 shadow-xs space-y-3`}
+        className={`food-card border-l-4 ${leftBorder} rounded-2xl p-4 space-y-3`}
       >
         <div className="flex items-start justify-between gap-2">
           <div>
             <div className="flex flex-wrap items-center gap-2">
-              <span className="font-mono tabular-nums text-base font-bold text-[#181416]">
+              <span className="font-mono tabular-nums text-base font-extrabold text-[#231815]">
                 #{order.id}
               </span>
               <span
@@ -437,12 +438,12 @@ export function KitchenDisplay() {
             </p>
           </div>
           <div className="flex flex-col items-end gap-1 shrink-0">
-            <span className="px-2 py-0.5 rounded-md bg-[#F7F5F4] border border-stone-200 text-[11px] font-semibold text-[#6B1D2F]">
+            <span className="px-2.5 py-0.5 rounded-full bg-[#FFF1E3] border border-orange-200/80 text-[11px] font-bold text-[#D94618]">
               {serviceLabel(order.serviceMode)}
             </span>
             {order.paymentMethod === "online" && (
               <span
-                className={`px-2 py-0.5 rounded-md text-[10px] font-semibold ${
+                className={`px-2 py-0.5 rounded-full text-[10px] font-semibold ${
                   order.paymentStatus === "paid"
                     ? "bg-emerald-100 text-emerald-800"
                     : "bg-amber-100 text-amber-800"
@@ -457,7 +458,7 @@ export function KitchenDisplay() {
         </div>
 
         {order.pickupSlot && (
-          <div className="px-2.5 py-1 rounded-lg bg-[#6B1D2F] text-white text-xs font-semibold inline-flex items-center gap-1.5">
+          <div className="px-2.5 py-1 rounded-full bg-[#F05A28] text-white text-xs font-bold inline-flex items-center gap-1.5">
             <Clock className="w-3.5 h-3.5" />
             <span>{t("Үзіліске: {slot}", { slot: order.pickupSlot })}</span>
           </div>
@@ -465,7 +466,7 @@ export function KitchenDisplay() {
 
         {order.serviceMode === "delivery" && order.classroomDelivery && (
           <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
-            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-[#6B1D2F]/8 text-[#6B1D2F] font-semibold">
+            <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-[#FFF1E3] text-[#D94618] font-bold">
               <Building2 className="w-3 h-3" />
               <span>
                 {t(order.classroomDelivery.buildingName)} ·{" "}
@@ -473,8 +474,8 @@ export function KitchenDisplay() {
                 {order.classroomDelivery.room}
               </span>
             </span>
-            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-stone-100 text-stone-700 font-medium">
-              <ShieldCheck className="w-3 h-3 text-[#6B1D2F]" />
+            <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-[#FFF6EC] border border-orange-200/80 text-[#231815] font-medium">
+              <ShieldCheck className="w-3 h-3 text-[#F05A28]" />
               <span>
                 {t(getDropoffOption(order.classroomDelivery.dropoffMode).label)}
               </span>
@@ -484,9 +485,11 @@ export function KitchenDisplay() {
 
         <p className="text-xs text-stone-500 leading-snug">{order.address}</p>
 
-        <ul className="space-y-1.5 pt-2 border-t border-stone-100">
+        <ul className="space-y-1.5 pt-2 border-t border-orange-100">
           {order.items.map((it, idx) => {
             const itemVenue = venueByDishId.get(it.dishId);
+            const resolvedVenue = itemVenue ?? "CANTEEN";
+            const vTheme = getVenueTheme(resolvedVenue);
             const matchesSelectedVenue =
               venueFilter !== "Барлығы" && itemVenue === venueFilter;
             const checkKey = `${order.id}::${it.dishId}::${it.optionLabel ?? ""}::${idx}`;
@@ -501,12 +504,12 @@ export function KitchenDisplay() {
                     type="button"
                     onClick={() => toggleCheckedItem(checkKey)}
                     aria-pressed={isChecked}
-                    className={`w-full text-left flex items-center justify-between gap-2 text-sm px-2 py-1.5 rounded-lg transition-colors cursor-pointer ${
+                    className={`w-full text-left flex items-center justify-between gap-2 text-sm px-2.5 py-1.5 rounded-xl transition-colors cursor-pointer ${
                       isChecked
                         ? "bg-emerald-50 text-emerald-900/70 line-through"
                         : matchesSelectedVenue
-                          ? "bg-[#6B1D2F]/10 text-[#181416] font-semibold hover:bg-[#6B1D2F]/15"
-                          : "text-stone-800 hover:bg-stone-50"
+                          ? "bg-[#FFF1E3] text-[#231815] font-semibold hover:bg-[#FFE7D4]"
+                          : "text-[#231815] hover:bg-[#FFF6EC]"
                     }`}
                   >
                     <span className="inline-flex items-center gap-2 min-w-0">
@@ -514,55 +517,59 @@ export function KitchenDisplay() {
                         className={`w-4 h-4 rounded border flex items-center justify-center shrink-0 ${
                           isChecked
                             ? "bg-emerald-600 border-emerald-600 text-white"
-                            : "border-stone-300 bg-white"
+                            : "border-orange-300 bg-white"
                         }`}
                       >
                         {isChecked && <Check className="w-3 h-3" />}
                       </span>
                       <span className="min-w-0">
                         <span className="block truncate">
-                          <span className="text-[10px] font-semibold text-[#6B1D2F] mr-1.5">
-                            {itemVenue ?? "CANTEEN"}
+                          <span
+                            className={`inline-block px-1.5 py-0.5 rounded-full text-[9px] font-bold mr-1.5 ${vTheme.pillClass}`}
+                          >
+                            {resolvedVenue}
                           </span>
                           {t(it.name)}
                           {it.optionLabel ? ` (${t(it.optionLabel)})` : ""}
                         </span>
                         {it.customDrink && (
-                          <span className="block text-[11px] font-medium text-[#6B1D2F] truncate">
+                          <span className="block text-[11px] font-medium text-[#E11D74] truncate">
                             {it.customDrink.customName ? `«${it.customDrink.customName}» · ` : ""}
                             {drinkSpec}
                           </span>
                         )}
                       </span>
                     </span>
-                    <span className="font-mono tabular-nums text-xs font-bold bg-stone-100 px-2 py-0.5 rounded shrink-0 no-underline">
+                    <span className="font-mono tabular-nums text-xs font-bold bg-[#FFF1E3] text-[#231815] px-2 py-0.5 rounded-full shrink-0 no-underline">
                       ×{it.quantity}
                     </span>
                   </button>
                 ) : (
                   <div
-                    className={`flex items-center justify-between gap-2 text-sm px-2 py-1 rounded-md ${
+                    className={`flex items-center justify-between gap-2 text-sm px-2.5 py-1 rounded-xl ${
                       matchesSelectedVenue
-                        ? "bg-[#6B1D2F]/10 text-[#181416] font-semibold"
-                        : "text-stone-800"
+                        ? "bg-[#FFF1E3] text-[#231815] font-semibold"
+                        : "text-[#231815]"
                     }`}
                   >
                     <span className="min-w-0">
                       <span className="block">
-                        <span className="text-[10px] font-semibold text-[#6B1D2F] mr-1.5">
-                          {itemVenue ?? "CANTEEN"}
+                        <span
+                          className={`inline-block px-1.5 py-0.5 rounded-full text-[9px] font-bold mr-1.5 ${vTheme.pillClass}`}
+                        >
+                          {resolvedVenue}
                         </span>
                         {t(it.name)}
                         {it.optionLabel ? ` (${t(it.optionLabel)})` : ""}
                       </span>
                       {it.customDrink && (
-                        <span className="block text-[11px] font-medium text-[#6B1D2F]">
+                        <span className="block text-[11px] font-medium text-[#E11D74]">
                           {it.customDrink.customName ? `«${it.customDrink.customName}» · ` : ""}
                           {drinkSpec}
                         </span>
                       )}
                     </span>
-                    <span className="font-mono tabular-nums text-xs font-bold bg-stone-100 px-2 py-0.5 rounded shrink-0">
+                    <span className="font-mono tabular-nums text-xs font-bold bg-[#FFF1E3] text-[#231815] px-2 py-0.5 rounded-full shrink-0">
                       ×{it.quantity}
                     </span>
                   </div>
@@ -573,18 +580,18 @@ export function KitchenDisplay() {
         </ul>
 
         {order.comment && (
-          <div className="text-xs bg-amber-50 border border-amber-200 text-amber-900 rounded-lg px-3 py-2">
+          <div className="text-xs bg-amber-50 border border-amber-200 text-amber-900 rounded-2xl px-3 py-2">
             «{order.comment}»
           </div>
         )}
 
-        <div className="pt-2 border-t border-stone-100 flex flex-wrap gap-2">
+        <div className="pt-2 border-t border-orange-100 flex flex-wrap gap-2">
           {order.status === "received" && (
             <button
               type="button"
               disabled={isBusy}
               onClick={() => void advanceTo(order.id, "preparing")}
-              className="w-full py-2 px-3 rounded-lg bg-[#181416] hover:bg-stone-800 disabled:opacity-50 text-white text-xs font-semibold cursor-pointer"
+              className="w-full py-2 px-3 rounded-full bg-[#231815] hover:bg-stone-800 disabled:opacity-50 text-white text-xs font-bold cursor-pointer transition-colors"
             >
               {t("Әзірлеуді бастау")}
             </button>
@@ -594,7 +601,7 @@ export function KitchenDisplay() {
               type="button"
               disabled={isBusy}
               onClick={() => void advanceTo(order.id, "packing")}
-              className="w-full py-2 px-3 rounded-lg bg-[#6B1D2F] hover:bg-[#521422] disabled:opacity-50 text-white text-xs font-semibold cursor-pointer"
+              className="w-full py-2 px-3 rounded-full btn-juicy disabled:opacity-50 text-white text-xs font-extrabold cursor-pointer"
             >
               {t("Сөреге қою (Дайын)")}
             </button>
@@ -607,7 +614,7 @@ export function KitchenDisplay() {
                   type="button"
                   disabled={isBusy}
                   onClick={() => void advanceTo(order.id, "delivering")}
-                  className="flex-1 inline-flex items-center justify-center gap-1 py-2 px-3 rounded-lg bg-amber-600 hover:bg-amber-700 disabled:opacity-50 text-white text-xs font-semibold cursor-pointer"
+                  className="flex-1 inline-flex items-center justify-center gap-1 py-2 px-3 rounded-full bg-amber-500 hover:bg-amber-600 disabled:opacity-50 text-white text-xs font-bold cursor-pointer transition-colors"
                 >
                   <Truck className="w-3.5 h-3.5" />
                   <span>{t("Жолға шығару")}</span>
@@ -617,7 +624,7 @@ export function KitchenDisplay() {
                 type="button"
                 disabled={isBusy}
                 onClick={() => void advanceTo(order.id, "delivered")}
-                className="flex-1 inline-flex items-center justify-center gap-1 py-2 px-3 rounded-lg bg-emerald-700 hover:bg-emerald-800 disabled:opacity-50 text-white text-xs font-semibold cursor-pointer"
+                className="flex-1 inline-flex items-center justify-center gap-1 py-2 px-3 rounded-full bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-white text-xs font-bold cursor-pointer transition-colors"
               >
                 <CheckCircle2 className="w-3.5 h-3.5" />
                 <span>{t("Берілді")}</span>
@@ -629,7 +636,7 @@ export function KitchenDisplay() {
               type="button"
               disabled={isBusy}
               onClick={() => void advanceTo(order.id, "delivered")}
-              className="w-full inline-flex items-center justify-center gap-1.5 py-2 px-3 rounded-lg bg-emerald-700 hover:bg-emerald-800 disabled:opacity-50 text-white text-xs font-semibold cursor-pointer"
+              className="w-full inline-flex items-center justify-center gap-1.5 py-2 px-3 rounded-full bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-white text-xs font-bold cursor-pointer transition-colors"
             >
               <CheckCircle2 className="w-3.5 h-3.5" />
               <span>{t("Берілді")}</span>
@@ -641,8 +648,8 @@ export function KitchenDisplay() {
   }
 
   return (
-    <div className="min-h-screen bg-[#F7F5F4] text-[#181416] flex flex-col">
-      <header className="bg-white/95 backdrop-blur-md border-b border-stone-200 sticky top-0 z-30">
+    <div className="min-h-screen bg-[#FFFBF5] text-[#231815] flex flex-col">
+      <header className="bg-[#FFFBF5]/95 backdrop-blur-md border-b border-orange-200/70 sticky top-0 z-30">
         <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 min-h-16 py-2.5 flex flex-wrap items-center justify-between gap-2.5">
           <div className="flex items-center gap-2.5 min-w-0">
             <img
@@ -651,12 +658,12 @@ export function KitchenDisplay() {
               className="h-7 w-auto object-contain shrink-0"
             />
             <div className="min-w-0">
-              <h1 className="font-display text-sm sm:text-lg font-bold tracking-tight truncate">
+              <h1 className="font-display text-sm sm:text-lg font-extrabold tracking-tight truncate">
                 {t("Ас үй & Бариста экраны (KDS)")}
               </h1>
             </div>
             <span
-              className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[11px] font-semibold border shrink-0 ${
+              className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-semibold border shrink-0 ${
                 sseLive
                   ? "bg-emerald-50 text-emerald-800 border-emerald-200"
                   : "bg-amber-50 text-amber-800 border-amber-200"
@@ -682,10 +689,10 @@ export function KitchenDisplay() {
                 if (next) playNewTicketBeep();
               }}
               aria-label={soundEnabled ? t("Дыбыс қосулы") : t("Дыбысты қосу")}
-              className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-semibold border cursor-pointer transition-colors ${
+              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-bold border cursor-pointer transition-colors ${
                 soundEnabled
-                  ? "bg-[#6B1D2F] text-white border-[#6B1D2F]"
-                  : "bg-white text-stone-700 border-stone-200 hover:border-stone-300"
+                  ? "bg-[#F05A28] text-white border-[#F05A28]"
+                  : "bg-[#FFF6EC] text-[#231815] border-orange-200/80 hover:border-[#F05A28] hover:text-[#F05A28]"
               }`}
             >
               {soundEnabled ? (
@@ -700,7 +707,7 @@ export function KitchenDisplay() {
 
             <a
               href="#/board"
-              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-white border border-stone-200 text-stone-700 hover:border-[#6B1D2F] hover:text-[#6B1D2F]"
+              className="inline-flex items-center gap-1 px-3 py-1.5 rounded-full text-xs font-bold bg-[#FFF6EC] border border-orange-200/80 text-[#231815] hover:border-[#F05A28] hover:text-[#F05A28] transition-colors"
             >
               <Monitor className="w-3.5 h-3.5" />
               <span className="hidden sm:inline">{t("Беру таблосы")}</span>
@@ -708,7 +715,7 @@ export function KitchenDisplay() {
 
             <a
               href="#/admin"
-              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-white border border-stone-200 text-stone-700 hover:border-[#6B1D2F] hover:text-[#6B1D2F]"
+              className="inline-flex items-center gap-1 px-3 py-1.5 rounded-full text-xs font-bold bg-[#FFF6EC] border border-orange-200/80 text-[#231815] hover:border-[#F05A28] hover:text-[#F05A28] transition-colors"
             >
               <Settings className="w-3.5 h-3.5" />
               <span className="hidden sm:inline">{t("Басқару панелі")}</span>
@@ -716,22 +723,22 @@ export function KitchenDisplay() {
 
             <a
               href="#/courier"
-              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-white border border-stone-200 text-stone-700 hover:border-[#6B1D2F] hover:text-[#6B1D2F]"
+              className="inline-flex items-center gap-1 px-3 py-1.5 rounded-full text-xs font-bold bg-[#FFF6EC] border border-orange-200/80 text-[#231815] hover:border-[#F05A28] hover:text-[#F05A28] transition-colors"
             >
               <Truck className="w-3.5 h-3.5" />
               <span className="hidden sm:inline">{t("Курьер панелі")}</span>
             </a>
 
-            <div className="inline-flex rounded-lg border border-stone-200 overflow-hidden text-xs font-semibold">
+            <div className="inline-flex rounded-full bg-[#FFF1E3] border border-orange-200/80 p-0.5 text-xs font-bold">
               {(["kk", "ru"] as const).map((l) => (
                 <button
                   key={l}
                   type="button"
                   onClick={() => setLang(l)}
-                  className={`px-2 sm:px-2.5 py-1.5 cursor-pointer ${
+                  className={`px-2.5 py-1 rounded-full cursor-pointer transition-colors ${
                     lang === l
-                      ? "bg-[#6B1D2F] text-white"
-                      : "bg-white text-stone-600"
+                      ? "bg-[#F05A28] text-white"
+                      : "text-stone-600 hover:text-[#231815]"
                   }`}
                 >
                   {l === "kk" ? "ҚАЗ" : "РУС"}
@@ -745,7 +752,7 @@ export function KitchenDisplay() {
                 window.location.hash = "";
               }}
               aria-label={t("Сайтқа оралу")}
-              className="text-xs text-stone-600 hover:text-[#6B1D2F] inline-flex items-center gap-1 px-2 py-1.5 rounded-lg hover:bg-stone-100"
+              className="text-xs font-semibold text-stone-600 hover:text-[#F05A28] inline-flex items-center gap-1 px-2.5 py-1.5 rounded-full hover:bg-[#FFF1E3]"
             >
               <ArrowLeft className="w-3.5 h-3.5" />
               <span className="hidden sm:inline">{t("Сайтқа оралу")}</span>
@@ -755,7 +762,7 @@ export function KitchenDisplay() {
               type="button"
               onClick={() => void handleLogout()}
               aria-label={t("Шығу")}
-              className="text-xs text-stone-600 hover:text-[#6B1D2F] inline-flex items-center gap-1 px-2 py-1.5 rounded-lg hover:bg-stone-100 cursor-pointer"
+              className="text-xs font-semibold text-stone-600 hover:text-red-700 inline-flex items-center gap-1 px-2.5 py-1.5 rounded-full hover:bg-red-50 cursor-pointer"
             >
               <LogOut className="w-3.5 h-3.5" />
               <span className="hidden sm:inline">{t("Шығу")}</span>
@@ -773,18 +780,18 @@ export function KitchenDisplay() {
                 key={v}
                 type="button"
                 onClick={() => setVenueFilter(v)}
-                className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold border whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
+                className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-bold border whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
                   active
-                    ? "bg-[#6B1D2F] text-white border-[#6B1D2F]"
-                    : "bg-[#F7F5F4] text-stone-700 border-stone-200 hover:border-stone-300"
+                    ? "bg-[#F05A28] text-white border-[#F05A28]"
+                    : "bg-[#FFF6EC] text-[#231815] border-orange-200/80 hover:border-[#F05A28] hover:text-[#F05A28]"
                 }`}
               >
                 <span>{v === "Барлығы" ? t("Барлығы") : v}</span>
                 <span
-                  className={`px-1.5 py-0.5 rounded text-[10px] font-mono tabular-nums ${
+                  className={`px-1.5 py-0.5 rounded-full text-[10px] font-mono tabular-nums ${
                     active
                       ? "bg-white/20 text-white"
-                      : "bg-white text-stone-600"
+                      : "bg-white text-stone-700"
                   }`}
                 >
                   {count}
@@ -798,10 +805,10 @@ export function KitchenDisplay() {
               type="button"
               aria-pressed={onlyBreakSlots}
               onClick={() => setOnlyBreakSlots((v) => !v)}
-              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold border whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
+              className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-bold border whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
                 onlyBreakSlots
-                  ? "bg-[#181416] text-white border-[#181416]"
-                  : "bg-white text-stone-700 border-stone-200 hover:border-stone-300"
+                  ? "bg-[#231815] text-white border-[#231815]"
+                  : "bg-[#FFF6EC] text-[#231815] border-orange-200/80 hover:border-[#F05A28] hover:text-[#F05A28]"
               }`}
             >
               <Clock className="w-3.5 h-3.5" />
@@ -814,7 +821,7 @@ export function KitchenDisplay() {
       {notice && (
         <div
           role="status"
-          className="fixed bottom-5 left-1/2 -translate-x-1/2 z-50 px-4 py-2.5 text-sm bg-[#181416] text-white rounded-lg shadow-lg"
+          className="fixed bottom-5 left-1/2 -translate-x-1/2 z-50 px-5 py-2.5 text-sm bg-[#231815] text-white rounded-full shadow-lg"
         >
           {notice}
         </div>
@@ -824,18 +831,18 @@ export function KitchenDisplay() {
       <main className="flex-1 max-w-7xl w-full mx-auto px-3 sm:px-6 lg:px-8 py-5 space-y-4">
         {/* Live Prep Queue & Aggregated Dish Summary Bar */}
         {activeOrders.length > 0 && (
-          <div className="bg-white border border-stone-200 rounded-2xl p-3.5 sm:p-4 space-y-2.5">
+          <div className="food-card rounded-3xl p-3.5 sm:p-4 space-y-2.5">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex flex-wrap items-center gap-2 text-xs">
-                <span className="inline-flex items-center gap-1.5 font-semibold text-[#181416]">
-                  <Layers className="w-3.5 h-3.5 text-[#6B1D2F]" />
+                <span className="inline-flex items-center gap-1.5 font-bold text-[#231815]">
+                  <Layers className="w-3.5 h-3.5 text-[#F05A28]" />
                   <span>{t("Жиынтық тізім")}</span>
                 </span>
-                <span className="px-2 py-0.5 rounded-full bg-stone-100 font-mono font-semibold text-stone-700 tabular-nums">
+                <span className="px-2.5 py-0.5 rounded-full bg-[#FFF6EC] border border-orange-200/70 font-mono font-bold text-[#231815] tabular-nums">
                   {t("Белсенді: {n}", { n: activeOrders.length })}
                 </span>
                 {overdueCount > 0 && (
-                  <span className="px-2 py-0.5 rounded-full bg-red-100 border border-red-200 font-mono font-semibold text-red-800 tabular-nums">
+                  <span className="px-2.5 py-0.5 rounded-full bg-red-100 border border-red-200 font-mono font-semibold text-red-800 tabular-nums">
                     {t("> 10 мин: {n}", { n: overdueCount })}
                   </span>
                 )}
@@ -854,16 +861,18 @@ export function KitchenDisplay() {
                 {prepSummary.map((item) => (
                   <div
                     key={item.key}
-                    className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-[#F7F5F4] border border-stone-200 text-xs shrink-0"
+                    className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-2xl bg-[#FFF9F2] border border-orange-200/70 text-xs shrink-0"
                   >
-                    <span className="text-[10px] font-semibold text-[#6B1D2F]">
+                    <span
+                      className={`px-1.5 py-0.5 rounded-full text-[9px] font-bold ${getVenueTheme(item.venue).pillClass}`}
+                    >
                       {item.venue}
                     </span>
-                    <span className="font-medium text-[#181416]">
+                    <span className="font-semibold text-[#231815]">
                       {t(item.name)}
                       {item.optionLabel ? ` (${t(item.optionLabel)})` : ""}
                     </span>
-                    <span className="font-mono font-bold text-white bg-[#6B1D2F] px-1.5 py-0.5 rounded-md tabular-nums">
+                    <span className="font-mono font-bold text-white bg-[#F05A28] px-2 py-0.5 rounded-full tabular-nums">
                       ×{item.totalQty}
                     </span>
                   </div>
@@ -877,7 +886,7 @@ export function KitchenDisplay() {
         <div
           role="group"
           aria-label={t("Баған сүзгісі")}
-          className="lg:hidden grid grid-cols-4 gap-1.5 p-1 bg-stone-200/70 rounded-xl"
+          className="lg:hidden grid grid-cols-4 gap-1.5 p-1 bg-[#FFF1E3] border border-orange-200/70 rounded-full"
         >
           {(
             [
@@ -902,9 +911,9 @@ export function KitchenDisplay() {
                 type="button"
                 aria-pressed={active}
                 onClick={() => setMobileColumn(btn.id)}
-                className={`px-1.5 py-1.5 rounded-lg text-[11px] font-semibold truncate cursor-pointer transition-colors ${
+                className={`px-1.5 py-1.5 rounded-full text-[11px] font-bold truncate cursor-pointer transition-colors ${
                   active
-                    ? "bg-white text-[#181416] shadow-xs"
+                    ? "bg-white text-[#F05A28] shadow-sm"
                     : "text-stone-600"
                 }`}
               >
@@ -917,18 +926,18 @@ export function KitchenDisplay() {
         {/* 3-Column Kanban Board */}
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-5 items-start">
           <section
-            className={`bg-stone-200/60 border border-stone-200 rounded-2xl p-4 space-y-3 ${
+            className={`bg-[#FFF3E6]/90 border border-orange-200/80 rounded-3xl p-4 space-y-3 ${
               mobileColumn !== "all" && mobileColumn !== "new"
                 ? "hidden lg:block"
                 : ""
             }`}
           >
             <div className="flex items-center justify-between">
-              <h2 className="font-display text-sm font-bold text-[#181416] inline-flex items-center gap-2">
-                <Bell className="w-4 h-4 text-[#6B1D2F]" />
+              <h2 className="font-display text-sm font-extrabold text-[#231815] inline-flex items-center gap-2">
+                <Bell className="w-4 h-4 text-[#F05A28]" />
                 <span>{t("Жаңа")}</span>
               </h2>
-              <span className="font-mono text-xs font-bold px-2 py-0.5 rounded-full bg-white text-[#181416]">
+              <span className="font-mono text-xs font-bold px-2.5 py-0.5 rounded-full bg-white text-[#231815]">
                 {colNew.length}
               </span>
             </div>
@@ -942,18 +951,18 @@ export function KitchenDisplay() {
           </section>
 
           <section
-            className={`bg-amber-50/70 border border-amber-200 rounded-2xl p-4 space-y-3 ${
+            className={`bg-amber-50/85 border border-amber-200 rounded-3xl p-4 space-y-3 ${
               mobileColumn !== "all" && mobileColumn !== "preparing"
                 ? "hidden lg:block"
                 : ""
             }`}
           >
             <div className="flex items-center justify-between">
-              <h2 className="font-display text-sm font-bold text-[#181416] inline-flex items-center gap-2">
+              <h2 className="font-display text-sm font-extrabold text-[#231815] inline-flex items-center gap-2">
                 <ChefHat className="w-4 h-4 text-amber-700" />
                 <span>{t("Әзірленуде")}</span>
               </h2>
-              <span className="font-mono text-xs font-bold px-2 py-0.5 rounded-full bg-white text-amber-800">
+              <span className="font-mono text-xs font-bold px-2.5 py-0.5 rounded-full bg-white text-amber-800">
                 {colPreparing.length}
               </span>
             </div>
@@ -967,18 +976,18 @@ export function KitchenDisplay() {
           </section>
 
           <section
-            className={`bg-emerald-50/70 border border-emerald-200 rounded-2xl p-4 space-y-3 ${
+            className={`bg-emerald-50/85 border border-emerald-200 rounded-3xl p-4 space-y-3 ${
               mobileColumn !== "all" && mobileColumn !== "ready"
                 ? "hidden lg:block"
                 : ""
             }`}
           >
             <div className="flex items-center justify-between">
-              <h2 className="font-display text-sm font-bold text-[#181416] inline-flex items-center gap-2">
+              <h2 className="font-display text-sm font-extrabold text-[#231815] inline-flex items-center gap-2">
                 <CheckCircle2 className="w-4 h-4 text-emerald-700" />
                 <span>{t("Сөреде дайын / Жеткізуде")}</span>
               </h2>
-              <span className="font-mono text-xs font-bold px-2 py-0.5 rounded-full bg-white text-emerald-800">
+              <span className="font-mono text-xs font-bold px-2.5 py-0.5 rounded-full bg-white text-emerald-800">
                 {colReady.length}
               </span>
             </div>

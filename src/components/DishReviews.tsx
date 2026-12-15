@@ -98,8 +98,8 @@ export function DishReviews({
   }
 
   return (
-    <div className="mt-6 pt-5 border-t border-stone-200">
-      <h3 className="text-xs font-semibold text-[#181416] mb-3">
+    <div className="mt-6 pt-5 border-t border-orange-100">
+      <h3 className="text-xs font-bold text-[#231815] mb-3">
         {t("Пікірлер")} ({reviews.length})
       </h3>
 
@@ -110,7 +110,7 @@ export function DishReviews({
           {reviews.map((r) => (
             <li key={r.id} className="text-sm">
               <div className="flex items-center gap-2">
-                <span className="font-semibold text-[#181416]">{r.author}</span>
+                <span className="font-bold text-[#231815]">{r.author}</span>
                 <Stars value={r.rating} />
                 <span className="text-xs text-stone-400">
                   {new Date(r.createdAt).toLocaleDateString("ru-RU")}
@@ -148,7 +148,7 @@ export function DishReviews({
           placeholder={t("Атыңыз")}
           required
           maxLength={40}
-          className="w-full px-3 py-2 text-sm bg-[#F7F5F4] border border-stone-200 rounded-lg focus:outline-none focus:border-[#6B1D2F]"
+          className="w-full px-3.5 py-2 text-sm bg-[#FFF6EC] border border-orange-200/80 rounded-2xl focus:outline-none focus:bg-white focus:border-[#F05A28]"
         />
         <textarea
           value={text}
@@ -156,13 +156,13 @@ export function DishReviews({
           placeholder={t("Пікіріңіз (міндетті емес)")}
           maxLength={300}
           rows={2}
-          className="w-full px-3 py-2 text-sm bg-[#F7F5F4] border border-stone-200 rounded-lg focus:outline-none focus:border-[#6B1D2F]"
+          className="w-full px-3.5 py-2 text-sm bg-[#FFF6EC] border border-orange-200/80 rounded-2xl focus:outline-none focus:bg-white focus:border-[#F05A28]"
         />
         {error && <p className="text-xs text-red-700">{error}</p>}
         <button
           type="submit"
           disabled={busy}
-          className="px-4 py-2 text-sm font-semibold text-[#6B1D2F] border border-[#6B1D2F]/30 rounded-lg hover:bg-[#6B1D2F] hover:text-white disabled:opacity-50 cursor-pointer transition-colors"
+          className="px-5 py-2 text-sm font-bold text-[#F05A28] border border-[#F05A28]/35 rounded-full hover:bg-[#F05A28] hover:text-white disabled:opacity-50 cursor-pointer transition-colors"
         >
           {t("Пікір қалдыру")}
         </button>

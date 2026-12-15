@@ -18,6 +18,7 @@ import {
   User,
 } from "lucide-react";
 import { t } from "../i18n";
+import { getVenueTheme } from "../lib/venueTheme";
 import {
   ALLERGEN_FILTER_RULES,
   DELIVERY_STEPS,
@@ -175,31 +176,31 @@ export function StudentProfileSection({
   return (
     <section
       id="profile"
-      className="py-6 sm:py-8 bg-[#F7F5F4] animate-fade-in"
+      className="py-6 sm:py-8 bg-[#FFFBF5] animate-fade-in"
     >
       <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 space-y-6">
         {/* Digital Yessenov Student Card & Bonus Wallet */}
-        <div className="bg-gradient-to-br from-[#6B1D2F] via-[#5A1626] to-[#2B1218] text-white rounded-2xl p-5 sm:p-6 shadow-lg">
+        <div className="bg-gradient-to-br from-[#F05A28] via-[#E84545] to-[#D92D6B] text-white rounded-3xl p-5 sm:p-6 shadow-xl shadow-orange-500/20">
           <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-6">
             <div className="flex items-start sm:items-center gap-4 min-w-0">
-              <div className="w-14 h-14 sm:w-16 sm:h-16 rounded-2xl bg-white/15 border border-white/20 flex items-center justify-center shrink-0 font-display text-xl sm:text-2xl font-bold">
+              <div className="w-14 h-14 sm:w-16 sm:h-16 rounded-2xl bg-white/20 border border-white/30 backdrop-blur-xs flex items-center justify-center shrink-0 font-display text-xl sm:text-2xl font-extrabold">
                 {initials || <User className="w-7 h-7 text-white" />}
               </div>
               <div className="min-w-0 space-y-1.5">
                 <div className="flex flex-wrap items-center gap-2">
-                  <span className="text-[11px] font-semibold uppercase tracking-wider text-white/75">
+                  <span className="text-[11px] font-bold uppercase tracking-wider text-white/85">
                     Yessenov Buffet ID
                   </span>
                   {profile.group && (
-                    <span className="px-2 py-0.5 rounded-full bg-white/15 text-[11px] font-mono font-semibold text-white">
+                    <span className="px-2.5 py-0.5 rounded-full bg-white/20 text-[11px] font-mono font-bold text-white">
                       {profile.group}
                     </span>
                   )}
                 </div>
-                <h1 className="font-display text-xl sm:text-2xl font-bold tracking-tight truncate">
+                <h1 className="font-display text-xl sm:text-2xl font-extrabold tracking-tight truncate">
                   {profile.name || t("Yessenov студенті")}
                 </h1>
-                <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-white/80">
+                <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-white/85">
                   {profile.phone && (
                     <span className="font-mono tabular-nums">{profile.phone}</span>
                   )}
@@ -227,7 +228,7 @@ export function StudentProfileSection({
                   <button
                     type="button"
                     onClick={onGoToSeats}
-                    className="mt-1 inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-500/20 border border-emerald-300/40 text-emerald-100 hover:bg-emerald-500/30 text-xs font-semibold transition-colors cursor-pointer"
+                    className="mt-1 inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/20 border border-white/30 text-white hover:bg-white/30 text-xs font-bold transition-colors cursor-pointer"
                   >
                     <Armchair className="w-3.5 h-3.5" />
                     <span>
@@ -241,10 +242,10 @@ export function StudentProfileSection({
             </div>
 
             {/* Translucent Bonus Wallet */}
-            <div className="bg-white/10 border border-white/15 rounded-2xl p-4 sm:min-w-[260px] shrink-0">
+            <div className="bg-white/15 backdrop-blur-xs border border-white/25 rounded-2xl p-4 sm:min-w-[260px] shrink-0">
               <div className="flex items-center justify-between gap-3">
-                <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-white/85">
-                  <Coins className="w-4 h-4 text-amber-300" />
+                <span className="inline-flex items-center gap-1.5 text-xs font-bold text-white">
+                  <Coins className="w-4 h-4 text-amber-200" />
                   <span>{t("Бонус әмияны")}</span>
                 </span>
                 {hasValidPhone && (
@@ -253,7 +254,7 @@ export function StudentProfileSection({
                     onClick={onRefreshLoyalty}
                     disabled={loyaltyLoading}
                     aria-label={t("Бонус балансын жаңарту")}
-                    className="p-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-white transition-colors cursor-pointer disabled:opacity-50"
+                    className="p-1.5 rounded-full bg-white/15 hover:bg-white/25 text-white transition-colors cursor-pointer disabled:opacity-50"
                   >
                     <RefreshCw
                       className={`w-3.5 h-3.5 ${loyaltyLoading ? "animate-spin" : ""}`}
@@ -265,14 +266,14 @@ export function StudentProfileSection({
                 <span className="font-mono tabular-nums text-2xl sm:text-3xl font-extrabold text-white">
                   {loyaltyPoints.toLocaleString("ru-RU")}
                 </span>
-                <span className="text-sm font-semibold text-white/90">
+                <span className="text-sm font-bold text-white/95">
                   {t("балл")}
                 </span>
-                <span className="ml-auto text-[11px] font-mono text-white/75">
+                <span className="ml-auto text-[11px] font-mono text-white/85">
                   {t("1 балл = 1 ₸")}
                 </span>
               </div>
-              <p className="mt-1.5 text-[11px] text-white/80 leading-relaxed">
+              <p className="mt-1.5 text-[11px] text-white/85 leading-relaxed">
                 {hasValidPhone
                   ? t("5% кэшбэк · тапсырыстың 30% дейін төлеу")
                   : t("Баллды көру үшін телефон нөміріңізді сақтаңыз")}
@@ -288,11 +289,11 @@ export function StudentProfileSection({
             {/* Personal Details & Preferences Form */}
             <form
               onSubmit={handleSubmit}
-              className="bg-white border border-stone-200 rounded-2xl p-5 sm:p-6 space-y-5"
+              className="food-card rounded-3xl p-5 sm:p-6 space-y-5"
             >
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div>
-                  <h2 className="font-display text-lg font-bold text-[#181416]">
+                  <h2 className="font-display text-lg font-extrabold text-[#231815]">
                     {t("Жеке деректер және автотолтыру")}
                   </h2>
                   <p className="text-xs text-stone-500 mt-0.5">
@@ -323,7 +324,7 @@ export function StudentProfileSection({
                       setDraft((prev) => ({ ...prev, name: e.target.value }))
                     }
                     placeholder={t("Мысалы: Арман Серікұлы")}
-                    className="w-full px-3.5 py-2.5 text-sm bg-[#F7F5F4] border border-stone-200 rounded-xl focus:outline-none focus:bg-white focus:border-[#6B1D2F]"
+                    className="w-full px-3.5 py-2.5 text-sm bg-[#FFF6EC] border border-orange-200/80 rounded-2xl focus:outline-none focus:bg-white focus:border-[#F05A28]"
                   />
                 </div>
 
@@ -342,7 +343,7 @@ export function StudentProfileSection({
                       setDraft((prev) => ({ ...prev, phone: e.target.value }))
                     }
                     placeholder="+7 707 000 00 00"
-                    className="w-full px-3.5 py-2.5 text-sm bg-[#F7F5F4] border border-stone-200 rounded-xl focus:outline-none focus:bg-white focus:border-[#6B1D2F]"
+                    className="w-full px-3.5 py-2.5 text-sm bg-[#FFF6EC] border border-orange-200/80 rounded-2xl focus:outline-none focus:bg-white focus:border-[#F05A28]"
                   />
                 </div>
 
@@ -361,7 +362,7 @@ export function StudentProfileSection({
                       setDraft((prev) => ({ ...prev, group: e.target.value }))
                     }
                     placeholder={t("Мысалы: ИС-23-1")}
-                    className="w-full px-3.5 py-2.5 text-sm bg-[#F7F5F4] border border-stone-200 rounded-xl focus:outline-none focus:bg-white focus:border-[#6B1D2F]"
+                    className="w-full px-3.5 py-2.5 text-sm bg-[#FFF6EC] border border-orange-200/80 rounded-2xl focus:outline-none focus:bg-white focus:border-[#F05A28]"
                   />
                 </div>
 
@@ -383,7 +384,7 @@ export function StudentProfileSection({
                       }))
                     }
                     placeholder={t("Мысалы: Бас корпус, 314-аудитория")}
-                    className="w-full px-3.5 py-2.5 text-sm bg-[#F7F5F4] border border-stone-200 rounded-xl focus:outline-none focus:bg-white focus:border-[#6B1D2F]"
+                    className="w-full px-3.5 py-2.5 text-sm bg-[#FFF6EC] border border-orange-200/80 rounded-2xl focus:outline-none focus:bg-white focus:border-[#F05A28]"
                   />
                   <div className="mt-1.5 flex flex-wrap gap-1.5">
                     {[
@@ -400,7 +401,7 @@ export function StudentProfileSection({
                             defaultAddress: preset,
                           }))
                         }
-                        className="px-2 py-0.5 rounded-md bg-[#F7F5F4] hover:bg-[#6B1D2F]/10 border border-stone-200 text-[11px] font-medium text-stone-600 hover:text-[#6B1D2F] transition-colors cursor-pointer"
+                        className="px-2.5 py-1 rounded-full bg-[#FFF6EC] hover:bg-[#FFF1E3] border border-orange-200/70 text-[11px] font-medium text-stone-700 hover:text-[#F05A28] transition-colors cursor-pointer"
                       >
                         {t(preset)}
                       </button>
@@ -428,7 +429,7 @@ export function StudentProfileSection({
                       }))
                     }
                     placeholder={t("Мысалы: @student_yu")}
-                    className="w-full px-3.5 py-2.5 text-sm bg-[#F7F5F4] border border-stone-200 rounded-xl focus:outline-none focus:bg-white focus:border-[#6B1D2F]"
+                    className="w-full px-3.5 py-2.5 text-sm bg-[#FFF6EC] border border-orange-200/80 rounded-2xl focus:outline-none focus:bg-white focus:border-[#F05A28]"
                   />
                 </div>
 
@@ -453,10 +454,10 @@ export function StudentProfileSection({
                             defaultServiceMode: mode.id,
                           }))
                         }
-                        className={`px-2 py-2 text-[11px] sm:text-xs font-semibold rounded-xl border transition-colors cursor-pointer truncate ${
+                        className={`px-2 py-2 text-[11px] sm:text-xs font-semibold rounded-2xl border transition-colors cursor-pointer truncate ${
                           draft.defaultServiceMode === mode.id
-                            ? "border-[#6B1D2F] bg-[#6B1D2F] text-white"
-                            : "border-stone-200 bg-[#F7F5F4] text-stone-700 hover:border-stone-300"
+                            ? "border-[#F05A28] bg-[#F05A28] text-white shadow-sm"
+                            : "border-orange-200/70 bg-[#FFF6EC] text-[#231815] hover:border-orange-300"
                         }`}
                       >
                         {mode.label}
@@ -467,9 +468,9 @@ export function StudentProfileSection({
               </div>
 
               {/* Allergens & Dietary Preferences */}
-              <div className="pt-4 border-t border-stone-100 space-y-3">
-                <div className="flex items-center gap-2 text-xs font-semibold text-[#181416]">
-                  <ShieldAlert className="w-4 h-4 text-[#6B1D2F]" />
+              <div className="pt-4 border-t border-orange-100 space-y-3">
+                <div className="flex items-center gap-2 text-xs font-bold text-[#231815]">
+                  <ShieldAlert className="w-4 h-4 text-[#F05A28]" />
                   <span>{t("Аллергендер мен талғамдар")}</span>
                 </div>
                 <div className="flex flex-wrap gap-2">
@@ -483,8 +484,8 @@ export function StudentProfileSection({
                         onClick={() => toggleAllergen(rule.key)}
                         className={`px-3 py-1.5 text-xs font-semibold rounded-full border transition-colors cursor-pointer ${
                           active
-                            ? "bg-[#181416] text-white border-[#181416]"
-                            : "bg-[#F7F5F4] text-stone-700 border-stone-200 hover:border-stone-300"
+                            ? "bg-[#231815] text-white border-[#231815]"
+                            : "bg-[#FFF6EC] text-[#231815] border-orange-200/70 hover:border-orange-300"
                         }`}
                       >
                         {t(rule.label)}
@@ -502,7 +503,7 @@ export function StudentProfileSection({
                         autoApplyAllergens: e.target.checked,
                       }))
                     }
-                    className="accent-[#6B1D2F]"
+                    className="accent-[#F05A28]"
                   />
                   <span>
                     {t("Мәзірде аллергендерді автоматты түрде жасыру")}
@@ -513,7 +514,7 @@ export function StudentProfileSection({
               <div className="flex flex-wrap items-center justify-between gap-3 pt-2">
                 <button
                   type="submit"
-                  className="inline-flex items-center justify-center gap-2 px-5 py-2.5 text-sm font-semibold text-white bg-[#6B1D2F] hover:bg-[#521422] rounded-xl transition-colors cursor-pointer"
+                  className="inline-flex items-center justify-center gap-2 px-5 py-2.5 text-sm font-extrabold text-white btn-juicy rounded-full cursor-pointer"
                 >
                   <Check className="w-4 h-4" />
                   <span>{t("Профильді сақтау")}</span>
@@ -533,11 +534,11 @@ export function StudentProfileSection({
             </form>
 
             {/* My Order History */}
-            <div className="bg-white border border-stone-200 rounded-2xl p-5 sm:p-6 space-y-4">
+            <div className="food-card rounded-3xl p-5 sm:p-6 space-y-4">
               <div className="flex items-center justify-between gap-2">
                 <div className="flex items-center gap-2">
-                  <ReceiptText className="w-4 h-4 text-[#6B1D2F]" />
-                  <h2 className="font-display text-lg font-bold text-[#181416]">
+                  <ReceiptText className="w-4 h-4 text-[#F05A28]" />
+                  <h2 className="font-display text-lg font-extrabold text-[#231815]">
                     {t("Менің тапсырыстарым")}
                   </h2>
                 </div>
@@ -547,8 +548,8 @@ export function StudentProfileSection({
               </div>
 
               {myOrders.length === 0 ? (
-                <div className="bg-[#F7F5F4] border border-stone-200/80 rounded-xl py-8 px-5 text-center space-y-3">
-                  <p className="text-sm font-semibold text-[#181416]">
+                <div className="bg-[#FFF6EC] border border-orange-200/80 rounded-2xl py-8 px-5 text-center space-y-3">
+                  <p className="text-sm font-bold text-[#231815]">
                     {t("Тапсырыс тарихы әзірге бос")}
                   </p>
                   <p className="text-xs text-stone-500">
@@ -557,7 +558,7 @@ export function StudentProfileSection({
                   <button
                     type="button"
                     onClick={onGoToMenu}
-                    className="px-4 py-2 text-xs font-semibold text-white bg-[#6B1D2F] hover:bg-[#521422] rounded-xl transition-colors cursor-pointer"
+                    className="px-5 py-2 text-xs font-extrabold text-white btn-juicy rounded-full cursor-pointer"
                   >
                     {t("Мәзірге өту")}
                   </button>
@@ -572,18 +573,18 @@ export function StudentProfileSection({
                     return (
                       <div
                         key={order.id}
-                        className="bg-[#F7F5F4] border border-stone-200 rounded-xl p-4 space-y-3"
+                        className="bg-[#FFF9F2] border border-orange-200/70 rounded-2xl p-4 space-y-3"
                       >
                         <div className="flex flex-wrap items-center justify-between gap-2">
                           <div className="flex items-center gap-2">
-                            <span className="font-mono tabular-nums text-sm font-bold text-[#181416]">
+                            <span className="font-mono tabular-nums text-sm font-bold text-[#231815]">
                               #{order.id}
                             </span>
                             <span
-                              className={`px-2 py-0.5 rounded-full text-[11px] font-semibold ${
+                              className={`px-2.5 py-0.5 rounded-full text-[11px] font-semibold ${
                                 delivered
                                   ? "bg-emerald-100 text-emerald-800"
-                                  : "bg-[#6B1D2F]/12 text-[#6B1D2F]"
+                                  : "bg-[#FFF1E3] text-[#F05A28]"
                               }`}
                             >
                               {t(stepMeta?.title ?? "")}
@@ -609,21 +610,21 @@ export function StudentProfileSection({
                         </p>
 
                         <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
-                          <span className="font-mono tabular-nums text-sm font-bold text-[#181416]">
+                          <span className="font-mono tabular-nums text-sm font-bold text-[#231815]">
                             {order.total.toLocaleString("ru-RU")} ₸
                           </span>
                           <div className="flex items-center gap-2">
                             <button
                               type="button"
                               onClick={() => onInspectOrder(order.id)}
-                              className="px-3 py-1.5 text-xs font-semibold text-stone-700 bg-white border border-stone-200 hover:border-stone-300 rounded-lg transition-colors cursor-pointer"
+                              className="px-3.5 py-1.5 text-xs font-semibold text-[#231815] bg-white border border-orange-200/80 hover:border-orange-300 rounded-full transition-colors cursor-pointer"
                             >
                               {t("Бақылау")}
                             </button>
                             <button
                               type="button"
                               onClick={() => onReorder(order)}
-                              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-white bg-[#6B1D2F] hover:bg-[#521422] rounded-lg transition-colors cursor-pointer"
+                              className="inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-bold text-white btn-juicy rounded-full cursor-pointer"
                             >
                               <RotateCcw className="w-3.5 h-3.5" />
                               <span>{t("Қайталау")}</span>
@@ -646,10 +647,10 @@ export function StudentProfileSection({
             />
 
             {/* Active Promo Codes */}
-            <div className="bg-white border border-stone-200 rounded-2xl p-5 sm:p-6 space-y-4">
+            <div className="food-card rounded-3xl p-5 sm:p-6 space-y-4">
               <div className="flex items-center gap-2">
-                <Tag className="w-4 h-4 text-[#6B1D2F]" />
-                <h2 className="font-display text-lg font-bold text-[#181416]">
+                <Tag className="w-4 h-4 text-[#F05A28]" />
+                <h2 className="font-display text-lg font-extrabold text-[#231815]">
                   {t("Белсенді промокодтар")}
                 </h2>
               </div>
@@ -659,13 +660,13 @@ export function StudentProfileSection({
                   return (
                     <div
                       key={promo.code}
-                      className="bg-[#F7F5F4] border border-stone-200 rounded-xl p-3.5 space-y-2.5"
+                      className="bg-[#FFF9F2] border border-orange-200/70 rounded-2xl p-3.5 space-y-2.5"
                     >
                       <div className="flex items-center justify-between gap-2">
-                        <span className="font-mono text-sm font-bold text-[#181416] bg-white border border-stone-200 px-2.5 py-1 rounded-lg">
+                        <span className="font-mono text-sm font-bold text-[#231815] bg-white border border-orange-200/80 px-2.5 py-1 rounded-xl">
                           {promo.code}
                         </span>
-                        <span className="px-2.5 py-0.5 rounded-full bg-[#6B1D2F]/10 text-[#6B1D2F] font-mono text-xs font-bold">
+                        <span className="px-2.5 py-0.5 rounded-full bg-[#FFF1E3] text-[#F05A28] font-mono text-xs font-bold">
                           {promo.badge}
                         </span>
                       </div>
@@ -675,10 +676,10 @@ export function StudentProfileSection({
                       <button
                         type="button"
                         onClick={() => onApplyPromoCode(promo.code)}
-                        className={`w-full py-2 px-3 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
+                        className={`w-full py-2 px-3 rounded-full text-xs font-bold transition-colors cursor-pointer ${
                           isSaved
-                            ? "bg-emerald-700 text-white"
-                            : "bg-white border border-[#6B1D2F]/30 text-[#6B1D2F] hover:bg-[#6B1D2F] hover:text-white"
+                            ? "bg-emerald-600 text-white"
+                            : "bg-white border border-[#F05A28]/35 text-[#F05A28] hover:bg-[#F05A28] hover:text-white"
                         }`}
                       >
                         {isSaved
@@ -694,11 +695,11 @@ export function StudentProfileSection({
             </div>
 
             {/* Saved Favorites */}
-            <div className="bg-white border border-stone-200 rounded-2xl p-5 sm:p-6 space-y-4">
+            <div className="food-card rounded-3xl p-5 sm:p-6 space-y-4">
               <div className="flex items-center justify-between gap-2">
                 <div className="flex items-center gap-2">
-                  <Heart className="w-4 h-4 text-[#6B1D2F] fill-[#6B1D2F]" />
-                  <h2 className="font-display text-lg font-bold text-[#181416]">
+                  <Heart className="w-4 h-4 text-[#E11D74] fill-[#E11D74]" />
+                  <h2 className="font-display text-lg font-extrabold text-[#231815]">
                     {t("Таңдаулы өнімдер")}
                   </h2>
                 </div>
@@ -708,8 +709,8 @@ export function StudentProfileSection({
               </div>
 
               {favoriteItems.length === 0 ? (
-                <div className="bg-[#F7F5F4] border border-stone-200/80 rounded-xl py-7 px-4 text-center space-y-2.5">
-                  <p className="text-sm font-semibold text-[#181416]">
+                <div className="bg-[#FFF6EC] border border-orange-200/80 rounded-2xl py-7 px-4 text-center space-y-2.5">
+                  <p className="text-sm font-bold text-[#231815]">
                     {t("Таңдаулы өнімдер жоқ")}
                   </p>
                   <p className="text-xs text-stone-500">
@@ -718,7 +719,7 @@ export function StudentProfileSection({
                   <button
                     type="button"
                     onClick={onGoToMenu}
-                    className="px-4 py-2 text-xs font-semibold text-white bg-[#6B1D2F] hover:bg-[#521422] rounded-xl transition-colors cursor-pointer"
+                    className="px-5 py-2 text-xs font-extrabold text-white btn-juicy rounded-full cursor-pointer"
                   >
                     {t("Мәзірге өту")}
                   </button>
@@ -727,27 +728,30 @@ export function StudentProfileSection({
                 <div className="space-y-2.5">
                   {favoriteItems.map((dish) => {
                     const pricing = getEffectiveDishPrice(dish, nowMs);
+                    const vTheme = getVenueTheme(dish.venue);
                     const hasMultipleOptions =
                       Boolean(dish.options && dish.options.length > 1);
                     return (
                       <div
                         key={dish.id}
-                        className="bg-[#F7F5F4] border border-stone-200 rounded-xl p-2.5 flex items-center gap-3"
+                        className="bg-[#FFF9F2] border border-orange-200/70 rounded-2xl p-2.5 flex items-center gap-3"
                       >
                         <SafeImage
                           src={dish.image}
                           alt={t(dish.name)}
                           fallbackTitle={t(dish.name)}
-                          className="w-12 h-12 rounded-lg object-cover shrink-0"
+                          className="w-12 h-12 rounded-xl object-cover shrink-0"
                         />
                         <div className="flex-1 min-w-0">
-                          <p className="text-[11px] font-semibold text-[#6B1D2F] truncate">
+                          <span
+                            className={`inline-block px-2 py-0.5 rounded-full text-[10px] font-bold mb-0.5 ${vTheme.pillClass}`}
+                          >
                             {dish.venue}
-                          </p>
+                          </span>
                           <button
                             type="button"
                             onClick={() => onSelectDish(dish)}
-                            className="text-left text-xs sm:text-sm font-semibold text-[#181416] hover:text-[#6B1D2F] truncate block w-full cursor-pointer"
+                            className="text-left text-xs sm:text-sm font-semibold text-[#231815] hover:text-[#F05A28] truncate block w-full cursor-pointer"
                           >
                             {t(dish.name)}
                           </button>
@@ -760,9 +764,9 @@ export function StudentProfileSection({
                             type="button"
                             onClick={() => onToggleFavorite(dish.id)}
                             aria-label={t("Таңдаулыдан алу")}
-                            className="p-2 rounded-lg text-[#6B1D2F] hover:bg-white cursor-pointer"
+                            className="p-2 rounded-full text-[#E11D74] hover:bg-white cursor-pointer"
                           >
-                            <Heart className="w-4 h-4 fill-[#6B1D2F]" />
+                            <Heart className="w-4 h-4 fill-[#E11D74]" />
                           </button>
                           <button
                             type="button"
@@ -774,7 +778,7 @@ export function StudentProfileSection({
                             aria-label={t("{name} себетке қосу", {
                               name: t(dish.name),
                             })}
-                            className="w-8 h-8 rounded-lg bg-[#6B1D2F] hover:bg-[#521422] text-white flex items-center justify-center cursor-pointer"
+                            className="w-8 h-8 rounded-full btn-juicy text-white flex items-center justify-center cursor-pointer"
                           >
                             <Plus className="w-4 h-4" />
                           </button>
@@ -787,7 +791,7 @@ export function StudentProfileSection({
             </div>
 
             {/* Notifications & Quick Access */}
-            <div className="bg-white border border-stone-200 rounded-2xl p-5 space-y-3">
+            <div className="food-card rounded-3xl p-5 space-y-3">
               <h3 className="text-xs font-semibold text-stone-500 uppercase tracking-wide">
                 {t("Хабарламалар және жылдам сілтемелер")}
               </h3>
@@ -795,10 +799,10 @@ export function StudentProfileSection({
                 type="button"
                 onClick={onToggleNotifications}
                 aria-pressed={notificationsEnabled}
-                className={`w-full flex items-center justify-between gap-3 px-4 py-3 rounded-xl border text-xs sm:text-sm font-semibold transition-colors cursor-pointer ${
+                className={`w-full flex items-center justify-between gap-3 px-4 py-3 rounded-2xl border text-xs sm:text-sm font-semibold transition-colors cursor-pointer ${
                   notificationsEnabled
-                    ? "bg-[#6B1D2F]/8 border-[#6B1D2F]/30 text-[#6B1D2F]"
-                    : "bg-[#F7F5F4] border-stone-200 text-stone-700 hover:border-stone-300"
+                    ? "bg-[#FFF1E3] border-[#F05A28]/40 text-[#D94618]"
+                    : "bg-[#FFF9F2] border-orange-200/70 text-[#231815] hover:border-orange-300"
                 }`}
               >
                 <span className="inline-flex items-center gap-2">
@@ -820,10 +824,10 @@ export function StudentProfileSection({
 
               <a
                 href="#/board"
-                className="w-full flex items-center justify-between gap-3 px-4 py-3 rounded-xl bg-[#F7F5F4] border border-stone-200 hover:border-[#6B1D2F]/40 text-xs sm:text-sm font-semibold text-[#181416] transition-colors"
+                className="w-full flex items-center justify-between gap-3 px-4 py-3 rounded-2xl bg-[#FFF9F2] border border-orange-200/70 hover:border-[#F05A28]/50 text-xs sm:text-sm font-semibold text-[#231815] transition-colors"
               >
                 <span className="inline-flex items-center gap-2">
-                  <Monitor className="w-4 h-4 text-[#6B1D2F]" />
+                  <Monitor className="w-4 h-4 text-[#F05A28]" />
                   <span>{t("Тапсырыс таблосын ашу")}</span>
                 </span>
                 <span className="text-stone-400">→</span>
@@ -831,10 +835,10 @@ export function StudentProfileSection({
 
               <a
                 href="#/courier"
-                className="w-full flex items-center justify-between gap-3 px-4 py-3 rounded-xl bg-[#F7F5F4] border border-stone-200 hover:border-[#6B1D2F]/40 text-xs sm:text-sm font-semibold text-[#181416] transition-colors"
+                className="w-full flex items-center justify-between gap-3 px-4 py-3 rounded-2xl bg-[#FFF9F2] border border-orange-200/70 hover:border-[#F05A28]/50 text-xs sm:text-sm font-semibold text-[#231815] transition-colors"
               >
                 <span className="inline-flex items-center gap-2">
-                  <Truck className="w-4 h-4 text-[#6B1D2F]" />
+                  <Truck className="w-4 h-4 text-[#F05A28]" />
                   <span>{t("Курьер панелін ашу")}</span>
                 </span>
                 <span className="text-stone-400">→</span>

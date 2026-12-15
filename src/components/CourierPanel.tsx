@@ -462,8 +462,8 @@ export function CourierPanel() {
   }
 
   return (
-    <div className="min-h-screen bg-[#F7F5F4] text-[#181416] flex flex-col">
-      <header className="bg-white/95 backdrop-blur-md border-b border-stone-200 sticky top-0 z-30">
+    <div className="min-h-screen bg-[#FFFBF5] text-[#231815] flex flex-col">
+      <header className="bg-[#FFFBF5]/95 backdrop-blur-md border-b border-orange-200/70 sticky top-0 z-30">
         <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 min-h-16 py-2.5 flex flex-wrap items-center justify-between gap-2.5">
           <div className="flex items-center gap-2.5 min-w-0">
             <img
@@ -471,11 +471,11 @@ export function CourierPanel() {
               alt="Yessenov University"
               className="h-7 w-auto object-contain shrink-0"
             />
-            <h1 className="font-display text-sm sm:text-lg font-bold tracking-tight truncate">
+            <h1 className="font-display text-sm sm:text-lg font-extrabold tracking-tight truncate">
               {t("Кампус курьері")}
             </h1>
             <span
-              className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[11px] font-semibold border shrink-0 ${
+              className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-semibold border shrink-0 ${
                 sseLive
                   ? "bg-emerald-50 text-emerald-800 border-emerald-200"
                   : "bg-amber-50 text-amber-800 border-amber-200"
@@ -495,33 +495,33 @@ export function CourierPanel() {
           <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
             <a
               href="#/kitchen"
-              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-[#F7F5F4] border border-stone-200 text-stone-700 hover:border-[#6B1D2F] hover:text-[#6B1D2F]"
+              className="inline-flex items-center gap-1 px-3 py-1.5 rounded-full text-xs font-bold bg-[#FFF6EC] border border-orange-200/80 text-[#231815] hover:border-[#F05A28] hover:text-[#F05A28] transition-colors"
             >
               <ChefHat className="w-3.5 h-3.5" />
               <span className="hidden sm:inline">{t("Ас үй / Бариста")}</span>
             </a>
             <a
               href="#/board"
-              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-[#F7F5F4] border border-stone-200 text-stone-700 hover:border-[#6B1D2F] hover:text-[#6B1D2F]"
+              className="inline-flex items-center gap-1 px-3 py-1.5 rounded-full text-xs font-bold bg-[#FFF6EC] border border-orange-200/80 text-[#231815] hover:border-[#F05A28] hover:text-[#F05A28] transition-colors"
             >
               <Monitor className="w-3.5 h-3.5" />
               <span className="hidden sm:inline">{t("Беру таблосы")}</span>
             </a>
             <a
               href="#/admin"
-              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-[#F7F5F4] border border-stone-200 text-stone-700 hover:border-[#6B1D2F] hover:text-[#6B1D2F]"
+              className="inline-flex items-center gap-1 px-3 py-1.5 rounded-full text-xs font-bold bg-[#FFF6EC] border border-orange-200/80 text-[#231815] hover:border-[#F05A28] hover:text-[#F05A28] transition-colors"
             >
               <Settings className="w-3.5 h-3.5" />
               <span className="hidden sm:inline">{t("Басқару панелі")}</span>
             </a>
-            <div className="inline-flex rounded-lg border border-stone-200 overflow-hidden text-xs font-semibold">
+            <div className="inline-flex rounded-full bg-[#FFF1E3] border border-orange-200/80 p-0.5 text-xs font-bold">
               {(["kk", "ru"] as const).map((l) => (
                 <button
                   key={l}
                   type="button"
                   onClick={() => setLang(l)}
-                  className={`px-2 sm:px-2.5 py-1.5 cursor-pointer ${
-                    lang === l ? "bg-[#6B1D2F] text-white" : "bg-white text-stone-600"
+                  className={`px-2.5 py-1 rounded-full cursor-pointer transition-colors ${
+                    lang === l ? "bg-[#F05A28] text-white" : "text-stone-600 hover:text-[#231815]"
                   }`}
                 >
                   {l === "kk" ? "ҚАЗ" : "РУС"}
@@ -534,7 +534,7 @@ export function CourierPanel() {
                 window.location.hash = "";
               }}
               aria-label={t("Сайтқа оралу")}
-              className="text-xs text-stone-600 hover:text-[#6B1D2F] inline-flex items-center gap-1 px-2 py-1.5 rounded-lg hover:bg-stone-100"
+              className="text-xs font-semibold text-stone-600 hover:text-[#F05A28] inline-flex items-center gap-1 px-2.5 py-1.5 rounded-full hover:bg-[#FFF1E3]"
             >
               <ArrowLeft className="w-3.5 h-3.5" />
               <span className="hidden sm:inline">{t("Сайтқа оралу")}</span>
@@ -543,7 +543,7 @@ export function CourierPanel() {
               type="button"
               onClick={() => void handleLogout()}
               aria-label={t("Шығу")}
-              className="inline-flex items-center gap-1 text-xs font-semibold text-stone-600 hover:text-red-700 px-2.5 py-1.5 rounded-lg hover:bg-red-50 cursor-pointer"
+              className="inline-flex items-center gap-1 text-xs font-semibold text-stone-600 hover:text-red-700 px-2.5 py-1.5 rounded-full hover:bg-red-50 cursor-pointer"
             >
               <LogOut className="w-3.5 h-3.5" />
               <span className="hidden sm:inline">{t("Шығу")}</span>
@@ -554,16 +554,16 @@ export function CourierPanel() {
 
       <main className="max-w-7xl w-full mx-auto px-3 sm:px-6 lg:px-8 py-5 sm:py-6 space-y-5 flex-1">
         {notice && (
-          <div className="bg-emerald-600 text-white text-xs sm:text-sm font-semibold px-4 py-2.5 rounded-xl shadow-xs">
+          <div className="bg-emerald-600 text-white text-xs sm:text-sm font-semibold px-4 py-2.5 rounded-full shadow-xs">
             {notice}
           </div>
         )}
 
         {/* Runner Identity Bar */}
-        <section className="bg-white border border-stone-200 rounded-2xl p-4 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+        <section className="food-card rounded-3xl p-4 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
           <div className="flex flex-wrap items-center gap-2">
-            <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-stone-600 mr-1">
-              <UserCheck className="w-4 h-4 text-[#6B1D2F]" />
+            <span className="inline-flex items-center gap-1.5 text-xs font-bold text-stone-600 mr-1">
+              <UserCheck className="w-4 h-4 text-[#F05A28]" />
               <span>{t("Студент-курьер ауысымы:")}</span>
             </span>
             {CAMPUS_RUNNERS.map((preset) => {
@@ -579,10 +579,10 @@ export function CourierPanel() {
                       runnerPhone: preset.phone,
                     })
                   }
-                  className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border text-xs font-semibold transition-colors cursor-pointer ${
+                  className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full border text-xs font-bold transition-colors cursor-pointer ${
                     active
-                      ? "bg-[#6B1D2F] text-white border-[#6B1D2F]"
-                      : "bg-[#F7F5F4] text-stone-700 border-stone-200 hover:border-stone-300"
+                      ? "bg-[#F05A28] text-white border-[#F05A28] shadow-sm"
+                      : "bg-[#FFF6EC] text-[#231815] border-orange-200/80 hover:border-orange-300"
                   }`}
                 >
                   <span>{preset.name}</span>
@@ -619,11 +619,11 @@ export function CourierPanel() {
               onChange={(e) => setCustomRunnerInput(e.target.value)}
               placeholder={t("Өз атыңыз (мыс: Аслан · CS-23)")}
               aria-label={t("Өз курьер атыңыз")}
-              className="px-3 py-1.5 text-xs bg-[#F7F5F4] border border-stone-200 rounded-xl focus:outline-none focus:bg-white focus:border-[#6B1D2F] w-48 sm:w-56"
+              className="px-3.5 py-1.5 text-xs bg-[#FFF6EC] border border-orange-200/80 rounded-full focus:outline-none focus:bg-white focus:border-[#F05A28] w-48 sm:w-56"
             />
             <button
               type="submit"
-              className="px-3 py-1.5 rounded-xl text-xs font-semibold bg-[#181416] text-white hover:bg-stone-800 cursor-pointer shrink-0"
+              className="px-3.5 py-1.5 rounded-full text-xs font-bold bg-[#231815] text-white hover:bg-stone-800 cursor-pointer shrink-0"
             >
               {t("Таңдау")}
             </button>
@@ -632,36 +632,36 @@ export function CourierPanel() {
 
         {/* 4 Top KPI Cards */}
         <section className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-          <div className="bg-white border border-stone-200 rounded-2xl p-4">
+          <div className="food-card rounded-3xl p-4">
             <p className="text-[11px] font-semibold text-stone-500">
               {t("Жеткізуді күтуде")}
             </p>
-            <p className="font-mono text-2xl font-bold text-[#6B1D2F] tabular-nums mt-1">
+            <p className="font-mono text-2xl font-extrabold text-[#F05A28] tabular-nums mt-1">
               {readyOrdersAll.length}
             </p>
           </div>
-          <div className="bg-white border border-stone-200 rounded-2xl p-4">
+          <div className="food-card rounded-3xl p-4">
             <p className="text-[11px] font-semibold text-stone-500">
               {t("Жолда")}
             </p>
-            <p className="font-mono text-2xl font-bold text-amber-700 tabular-nums mt-1">
+            <p className="font-mono text-2xl font-extrabold text-amber-600 tabular-nums mt-1">
               {activeOrdersAll.length}
             </p>
           </div>
-          <div className="bg-white border border-stone-200 rounded-2xl p-4">
+          <div className="food-card rounded-3xl p-4">
             <p className="text-[11px] font-semibold text-stone-500">
               {t("Бүгін жеткізілді")}
             </p>
-            <p className="font-mono text-2xl font-bold text-emerald-700 tabular-nums mt-1">
+            <p className="font-mono text-2xl font-extrabold text-emerald-600 tabular-nums mt-1">
               {doneOrdersAll.length}
             </p>
           </div>
-          <div className="bg-white border border-stone-200 rounded-2xl p-4">
+          <div className="food-card rounded-3xl p-4">
             <div className="flex items-center justify-between text-[11px] font-semibold text-stone-500">
               <span>{t("Курьер бонусы")}</span>
-              <Coins className="w-3.5 h-3.5 text-[#6B1D2F]" />
+              <Coins className="w-3.5 h-3.5 text-[#F05A28]" />
             </div>
-            <p className="font-mono text-2xl font-bold text-[#181416] tabular-nums mt-1">
+            <p className="font-mono text-2xl font-extrabold text-[#231815] tabular-nums mt-1">
               {courierBonusTotal.toLocaleString("ru-RU")} ₸
             </p>
           </div>
@@ -674,10 +674,10 @@ export function CourierPanel() {
               <button
                 type="button"
                 onClick={() => setBuildingFilter("all")}
-                className={`px-3 py-1.5 rounded-xl border text-xs font-semibold transition-colors cursor-pointer ${
+                className={`px-3.5 py-1.5 rounded-full border text-xs font-bold transition-colors cursor-pointer ${
                   buildingFilter === "all"
-                    ? "bg-[#181416] text-white border-[#181416]"
-                    : "bg-white text-stone-700 border-stone-200 hover:border-stone-300"
+                    ? "bg-[#231815] text-white border-[#231815]"
+                    : "bg-white text-[#231815] border-orange-200/80 hover:border-orange-300"
                 }`}
               >
                 {t("Барлық корпустар")} (
@@ -691,16 +691,16 @@ export function CourierPanel() {
                     key={b.id}
                     type="button"
                     onClick={() => setBuildingFilter(b.id)}
-                    className={`px-3 py-1.5 rounded-xl border text-xs font-semibold transition-colors cursor-pointer ${
+                    className={`px-3.5 py-1.5 rounded-full border text-xs font-bold transition-colors cursor-pointer ${
                       active
-                        ? "bg-[#6B1D2F] text-white border-[#6B1D2F]"
-                        : "bg-white text-stone-700 border-stone-200 hover:border-stone-300"
+                        ? "bg-[#F05A28] text-white border-[#F05A28]"
+                        : "bg-white text-[#231815] border-orange-200/80 hover:border-orange-300"
                     }`}
                   >
                     <span>{t(b.shortName)}</span>
                     <span
                       className={`ml-1.5 font-mono text-[11px] ${
-                        active ? "text-white/80" : "text-stone-400"
+                        active ? "text-white/85" : "text-stone-400"
                       }`}
                     >
                       {count}
@@ -714,7 +714,7 @@ export function CourierPanel() {
               type="button"
               onClick={() => void handleCreateSampleOrder()}
               disabled={creatingDemo}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-[#6B1D2F]/30 bg-white hover:bg-[#6B1D2F]/5 text-xs font-semibold text-[#6B1D2F] cursor-pointer disabled:opacity-50"
+              className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full border border-[#F05A28]/35 bg-[#FFF6EC] hover:bg-[#FFF1E3] text-xs font-bold text-[#F05A28] cursor-pointer disabled:opacity-50"
             >
               <Plus className="w-3.5 h-3.5" />
               <span>{t("Демо-тапсырыс құру (Бас корпус · 314-ауд.)")}</span>
@@ -747,18 +747,18 @@ export function CourierPanel() {
                   key={item.id}
                   type="button"
                   onClick={() => setTab(item.id)}
-                  className={`inline-flex items-center gap-2 px-3 sm:px-4 py-2 rounded-xl border text-xs sm:text-sm font-semibold whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
+                  className={`inline-flex items-center gap-2 px-4 py-2 rounded-full border text-xs sm:text-sm font-bold whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
                     active
-                      ? "bg-[#6B1D2F] text-white border-[#6B1D2F]"
-                      : "bg-white text-stone-700 border-stone-200 hover:border-stone-300"
+                      ? "bg-[#F05A28] text-white border-[#F05A28] shadow-sm"
+                      : "bg-white text-[#231815] border-orange-200/80 hover:border-orange-300"
                   }`}
                 >
                   <span>{item.label}</span>
                   <span
-                    className={`px-1.5 py-0.5 rounded-md font-mono text-[11px] ${
+                    className={`px-2 py-0.5 rounded-full font-mono text-[11px] ${
                       active
                         ? "bg-white/20 text-white"
-                        : "bg-stone-100 text-stone-600"
+                        : "bg-[#FFF6EC] text-stone-700"
                     }`}
                   >
                     {item.count}
@@ -771,9 +771,9 @@ export function CourierPanel() {
 
         {/* Orders Grid */}
         {visibleOrders.length === 0 ? (
-          <div className="bg-white border border-stone-200 rounded-2xl py-12 px-6 text-center space-y-3">
-            <Truck className="w-8 h-8 text-stone-300 mx-auto" />
-            <p className="text-sm font-semibold text-[#181416]">
+          <div className="food-card rounded-3xl py-12 px-6 text-center space-y-3">
+            <Truck className="w-8 h-8 text-orange-300 mx-auto" />
+            <p className="text-sm font-bold text-[#231815]">
               {t("Бұл бөлімде аудиторияға жеткізу тапсырыстары жоқ")}
             </p>
             <p className="text-xs text-stone-500 max-w-md mx-auto">
@@ -785,7 +785,7 @@ export function CourierPanel() {
               type="button"
               onClick={() => void handleCreateSampleOrder()}
               disabled={creatingDemo}
-              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#6B1D2F] hover:bg-[#521422] text-white text-xs font-semibold cursor-pointer disabled:opacity-50"
+              className="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-full btn-juicy text-white text-xs font-extrabold cursor-pointer disabled:opacity-50"
             >
               <Plus className="w-4 h-4" />
               <span>{t("Демо-тапсырыс құру (Бас корпус · 314-ауд.)")}</span>
@@ -808,20 +808,20 @@ export function CourierPanel() {
               return (
                 <article
                   key={order.id}
-                  className="bg-white border border-stone-200 rounded-2xl p-4 sm:p-5 space-y-3.5 shadow-2xs flex flex-col justify-between"
+                  className="food-card rounded-3xl p-4 sm:p-5 space-y-3.5 flex flex-col justify-between"
                 >
                   <div className="space-y-3">
                     <div className="flex flex-wrap items-start justify-between gap-2">
                       <div>
                         <div className="flex flex-wrap items-center gap-2">
-                          <span className="font-mono text-sm font-bold text-[#181416]">
+                          <span className="font-mono text-sm font-bold text-[#231815]">
                             #{order.id}
                           </span>
-                          <span className="px-2 py-0.5 rounded-full bg-[#6B1D2F]/10 text-[#6B1D2F] text-[11px] font-semibold">
+                          <span className="px-2.5 py-0.5 rounded-full bg-[#FFF1E3] text-[#D94618] text-[11px] font-bold">
                             {t(stepMeta?.title ?? order.status)}
                           </span>
                           {order.pickupSlot && (
-                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-[#6B1D2F] text-white text-[11px] font-semibold">
+                            <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-[#F05A28] text-white text-[11px] font-bold">
                               <Clock className="w-3 h-3" />
                               <span>
                                 {t("Үзіліске: {slot}", { slot: order.pickupSlot })}
@@ -829,23 +829,23 @@ export function CourierPanel() {
                             </span>
                           )}
                         </div>
-                        <p className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#6B1D2F] mt-2">
+                        <p className="inline-flex items-center gap-1.5 text-xs font-bold text-[#F05A28] mt-2">
                           <Building2 className="w-3.5 h-3.5 shrink-0" />
                           <span>
                             {t(building.name)} · {t("{n}-қабат", { n: floor })}
                           </span>
                         </p>
-                        <h2 className="font-display text-lg font-bold text-[#181416] leading-snug break-words">
+                        <h2 className="font-display text-lg font-extrabold text-[#231815] leading-snug break-words">
                           {roomTitle}
                         </h2>
                       </div>
 
                       <div className="text-right space-y-1 shrink-0">
-                        <p className="font-mono font-bold text-base tabular-nums">
+                        <p className="font-mono font-extrabold text-base tabular-nums text-[#231815]">
                           {order.total.toLocaleString("ru-RU")} ₸
                         </p>
                         <p className="inline-flex items-center gap-1 text-[11px] font-mono text-stone-500">
-                          <Navigation className="w-3 h-3 text-[#6B1D2F]" />
+                          <Navigation className="w-3 h-3 text-[#F05A28]" />
                           <span>
                             {t("~{min} мин жаяу", {
                               min: cd?.walkMinutes ?? order.estimatedMinutes,
@@ -856,12 +856,12 @@ export function CourierPanel() {
                     </div>
 
                     <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
-                      <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-[#F7F5F4] border border-stone-200 font-semibold text-stone-700">
-                        <ShieldCheck className="w-3.5 h-3.5 text-[#6B1D2F]" />
+                      <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-[#FFF6EC] border border-orange-200/80 font-semibold text-[#231815]">
+                        <ShieldCheck className="w-3.5 h-3.5 text-[#F05A28]" />
                         <span>{t(dropoff.label)}</span>
                       </span>
                       <span
-                        className={`px-2 py-1 rounded-full font-semibold ${
+                        className={`px-2.5 py-1 rounded-full font-semibold ${
                           order.paymentStatus === "paid" ||
                           order.paymentMethod !== "online"
                             ? "bg-emerald-50 text-emerald-800 border border-emerald-200"
@@ -878,14 +878,14 @@ export function CourierPanel() {
                       </span>
                     </div>
 
-                    <div className="bg-[#F7F5F4] rounded-xl p-3 space-y-1.5 text-xs">
-                      <div className="flex flex-wrap items-center justify-between gap-2 text-stone-700">
-                        <span className="font-semibold">
+                    <div className="bg-[#FFF9F2] border border-orange-200/70 rounded-2xl p-3 space-y-1.5 text-xs">
+                      <div className="flex flex-wrap items-center justify-between gap-2 text-[#231815]">
+                        <span className="font-bold">
                           {order.customerName}
                         </span>
                         <a
                           href={`tel:${order.phone}`}
-                          className="inline-flex items-center gap-1 font-mono text-[#6B1D2F] hover:underline"
+                          className="inline-flex items-center gap-1 font-mono text-[#F05A28] hover:underline"
                         >
                           <Phone className="w-3 h-3" />
                           <span>{order.phone}</span>
@@ -893,7 +893,7 @@ export function CourierPanel() {
                       </div>
                       {order.telegramHandle && (
                         <p className="inline-flex items-center gap-1 font-mono text-[11px] text-stone-600">
-                          <Send className="w-3 h-3 text-[#6B1D2F]" />
+                          <Send className="w-3 h-3 text-[#F05A28]" />
                           <span>{order.telegramHandle}</span>
                         </p>
                       )}
@@ -902,7 +902,7 @@ export function CourierPanel() {
                           «{order.comment}»
                         </p>
                       )}
-                      <ul className="pt-1.5 border-t border-stone-200/70 space-y-1 text-stone-700">
+                      <ul className="pt-1.5 border-t border-orange-200/60 space-y-1 text-stone-700">
                         {order.items.map((it, idx) => (
                           <li
                             key={`${it.dishId}-${it.optionLabel ?? ""}-${idx}`}
@@ -914,13 +914,13 @@ export function CourierPanel() {
                                 {it.optionLabel ? ` (${t(it.optionLabel)})` : ""}
                               </p>
                               {it.customDrink && (
-                                <p className="text-[11px] font-medium text-[#6B1D2F] truncate">
+                                <p className="text-[11px] font-medium text-[#E11D74] truncate">
                                   {it.customDrink.customName ? `«${it.customDrink.customName}» · ` : ""}
                                   {getCustomDrinkRecipeText(it.customDrink, t)}
                                 </p>
                               )}
                             </div>
-                            <span className="font-mono font-semibold shrink-0">
+                            <span className="font-mono font-bold shrink-0 text-[#231815]">
                               ×{it.quantity}
                             </span>
                           </li>
@@ -947,12 +947,12 @@ export function CourierPanel() {
                           return (
                             <div
                               key={step.id}
-                              className={`rounded-lg border px-2 py-1.5 text-[10px] ${
+                              className={`rounded-xl border px-2 py-1.5 text-[10px] ${
                                 idx === 2
-                                  ? "bg-[#6B1D2F]/8 border-[#6B1D2F] text-[#181416] font-semibold"
+                                  ? "bg-[#FFF1E3] border-[#F05A28] text-[#231815] font-bold"
                                   : idx < 2
                                     ? "bg-emerald-50/70 border-emerald-200 text-emerald-950"
-                                    : "bg-[#F7F5F4] border-stone-200 text-stone-600"
+                                    : "bg-[#FFF9F2] border-orange-200/70 text-stone-600"
                               }`}
                             >
                               <p className="truncate font-semibold">
@@ -966,13 +966,13 @@ export function CourierPanel() {
                   </div>
 
                   {/* Card Footer Action Area */}
-                  <div className="pt-3 border-t border-stone-100 space-y-2.5">
+                  <div className="pt-3 border-t border-orange-100 space-y-2.5">
                     {tab === "ready" && (
                       <button
                         type="button"
                         disabled={isBusy}
                         onClick={() => void handleClaimOrder(order.id)}
-                        className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-[#6B1D2F] hover:bg-[#521422] text-white text-xs sm:text-sm font-semibold transition-colors cursor-pointer disabled:opacity-50"
+                        className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-full btn-juicy text-white text-xs sm:text-sm font-extrabold cursor-pointer disabled:opacity-50"
                       >
                         <Truck className="w-4 h-4" />
                         <span>{t("Тапсырысты алу (Жолға шығу)")}</span>
@@ -983,14 +983,14 @@ export function CourierPanel() {
                       <div className="space-y-2">
                         <p className="text-[11px] text-stone-500">
                           {t("Курьер")}:{" "}
-                          <span className="font-semibold text-[#181416]">
+                          <span className="font-bold text-[#231815]">
                             {cd?.runnerName || order.courierName}
                           </span>
                         </p>
                         {cd?.handoffCode && (
                           <div className="flex flex-col sm:flex-row gap-2">
                             <div className="relative flex-1">
-                              <KeyRound className="w-3.5 h-3.5 text-stone-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                              <KeyRound className="w-3.5 h-3.5 text-stone-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
                               <input
                                 type="text"
                                 inputMode="numeric"
@@ -1005,7 +1005,7 @@ export function CourierPanel() {
                                 }}
                                 placeholder={t("Студент PIN-коды (4 сан)")}
                                 aria-label={t("Студент PIN-коды")}
-                                className="w-full pl-8 pr-3 py-2 text-xs font-mono tracking-widest bg-[#F7F5F4] border border-stone-200 rounded-xl focus:outline-none focus:bg-white focus:border-[#6B1D2F]"
+                                className="w-full pl-9 pr-3 py-2 text-xs font-mono tracking-widest bg-[#FFF6EC] border border-orange-200/80 rounded-full focus:outline-none focus:bg-white focus:border-[#F05A28]"
                               />
                             </div>
                             <button
@@ -1014,7 +1014,7 @@ export function CourierPanel() {
                               onClick={() =>
                                 void handleDeliverOrder(order.id, false)
                               }
-                              className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold cursor-pointer disabled:opacity-50 shrink-0"
+                              className="inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-full bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold cursor-pointer disabled:opacity-50 shrink-0 transition-colors"
                             >
                               <PackageCheck className="w-4 h-4" />
                               <span>{t("PIN арқылы тапсыру")}</span>
@@ -1024,7 +1024,7 @@ export function CourierPanel() {
                         {pinErr && (
                           <p
                             role="alert"
-                            className="text-xs text-red-700 bg-red-50 border border-red-200 rounded-lg px-3 py-1.5"
+                            className="text-xs text-red-700 bg-red-50 border border-red-200 rounded-2xl px-3 py-1.5"
                           >
                             {pinErr}
                           </p>
@@ -1035,7 +1035,7 @@ export function CourierPanel() {
                           onClick={() =>
                             void handleDeliverOrder(order.id, true)
                           }
-                          className="w-full inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl border border-stone-200 bg-white hover:border-[#6B1D2F] text-xs font-semibold text-stone-700 hover:text-[#6B1D2F] cursor-pointer disabled:opacity-50"
+                          className="w-full inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-full border border-orange-200/80 bg-white hover:border-[#F05A28] text-xs font-bold text-[#231815] hover:text-[#F05A28] cursor-pointer disabled:opacity-50 transition-colors"
                         >
                           <CheckCircle2 className="w-3.5 h-3.5" />
                           <span>
@@ -1057,7 +1057,7 @@ export function CourierPanel() {
                               : t("PIN арқылы расталды")}
                           </span>
                         </span>
-                        <span className="font-mono font-semibold text-[#6B1D2F]">
+                        <span className="font-mono font-bold text-[#F05A28]">
                           +{getCourierBonus(order).toLocaleString("ru-RU")} ₸{" "}
                           {t("бонус")}
                         </span>

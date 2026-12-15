@@ -32,7 +32,7 @@ export function OpenBadge({ onDark = false }: { onDark?: boolean }) {
     <span
       role="status"
       className={`inline-flex items-center gap-2 text-xs font-semibold tabular-nums ${
-        onDark ? "text-white" : "text-[#181416]"
+        onDark ? "text-white" : "text-[#231815]"
       }`}
     >
       <span className={`w-2 h-2 rounded-full ${dot}`} aria-hidden="true" />
@@ -51,14 +51,14 @@ export function HoursTable() {
         <div key={h.day} className="contents">
           <dt
             className={
-              h.day === today ? "font-semibold text-[#6B1D2F]" : "text-stone-500"
+              h.day === today ? "font-bold text-[#F05A28]" : "text-stone-500"
             }
           >
             {t(DAY_NAMES_KK[h.day] ?? "")}
           </dt>
           <dd
             className={`tabular-nums ${
-              h.day === today ? "font-semibold text-[#181416]" : "text-stone-600"
+              h.day === today ? "font-bold text-[#231815]" : "text-stone-600"
             }`}
           >
             {h.open && h.close ? `${h.open} – ${h.close}` : t("Демалыс")}

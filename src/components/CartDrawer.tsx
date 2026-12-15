@@ -48,6 +48,7 @@ import {
 } from "../data/drinkBuilder";
 import type { CustomDrinkOrderData } from "../data/drinkBuilder";
 import { SafeImage } from "./SafeImage";
+import { getVenueTheme } from "../lib/venueTheme";
 import { getBreakSlotsForNow, getOpenStatus } from "../data/hours";
 import {
   AVAILABLE_PROMOS,
@@ -425,20 +426,20 @@ export function CartDrawer({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex justify-end bg-[#181416]/50 backdrop-blur-[2px]"
+      className="fixed inset-0 z-50 flex justify-end bg-[#231815]/55 backdrop-blur-[2px]"
       onClick={onClose}
       role="dialog"
       aria-modal="true"
       aria-label={t("Себет және тапсырысты рәсімдеу")}
     >
       <div
-        className="bg-[#F7F5F4] w-full max-w-lg h-full flex flex-col border-l border-stone-200 shadow-2xl"
+        className="bg-[#FFFBF5] w-full max-w-lg h-full flex flex-col border-l border-orange-200/80 shadow-2xl"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Header */}
-        <div className="px-5 sm:px-6 py-4 bg-white border-b border-stone-200 flex items-center justify-between gap-3">
+        <div className="px-5 sm:px-6 py-4 bg-white border-b border-orange-200/70 flex items-center justify-between gap-3">
           <div className="min-w-0">
-            <h2 className="font-display text-lg font-semibold text-[#181416] truncate">
+            <h2 className="font-display text-lg font-extrabold text-[#231815] truncate">
               {t("Сіздің тапсырысыңыз")}
             </h2>
             <p className="text-xs text-stone-500 mt-0.5 tabular-nums">
@@ -455,7 +456,7 @@ export function CartDrawer({
                   setPromoError(null);
                   onClearCart();
                 }}
-                className="px-2.5 py-1.5 text-xs font-semibold text-stone-500 hover:text-red-600 rounded-lg hover:bg-stone-100 transition-colors cursor-pointer"
+                className="px-3 py-1.5 text-xs font-semibold text-stone-500 hover:text-red-600 rounded-full hover:bg-[#FFF1E3] transition-colors cursor-pointer"
               >
                 {t("Тазарту")}
               </button>
@@ -464,7 +465,7 @@ export function CartDrawer({
               type="button"
               onClick={onClose}
               aria-label={t("Себетті жабу")}
-              className="w-9 h-9 rounded-lg text-stone-500 hover:text-[#181416] hover:bg-stone-100 flex items-center justify-center transition-colors cursor-pointer"
+              className="w-9 h-9 rounded-full text-stone-500 hover:text-[#231815] hover:bg-[#FFF1E3] flex items-center justify-center transition-colors cursor-pointer"
             >
               <X className="w-5 h-5" />
             </button>
@@ -474,8 +475,8 @@ export function CartDrawer({
         {/* Scrollable Body */}
         <div className="flex-1 overflow-y-auto px-4 sm:px-6 py-4 sm:py-5 space-y-5 sm:space-y-6">
           {items.length === 0 ? (
-            <div className="bg-white border border-stone-200 rounded-xl py-14 px-6 text-center">
-              <p className="text-base font-semibold text-[#181416]">
+            <div className="food-card rounded-3xl py-14 px-6 text-center">
+              <p className="text-base font-bold text-[#231815]">
                 {t("Себетіңіз әзірге бос")}
               </p>
               <p className="mt-1.5 text-sm text-stone-500">
@@ -484,7 +485,7 @@ export function CartDrawer({
               <button
                 type="button"
                 onClick={onClose}
-                className="mt-5 px-4 py-2 text-sm font-semibold text-white bg-[#6B1D2F] rounded-lg hover:bg-[#521422] transition-colors cursor-pointer"
+                className="mt-5 px-6 py-2.5 text-sm font-extrabold text-white btn-juicy rounded-full cursor-pointer"
               >
                 {t("Мәзірге өту")}
               </button>
@@ -494,13 +495,13 @@ export function CartDrawer({
               {!getOpenStatus().isOpen && (
                 <p
                   role="note"
-                  className="text-xs text-amber-900 bg-amber-50 border border-amber-200 rounded-lg px-3.5 py-2.5"
+                  className="text-xs text-amber-900 bg-amber-50 border border-amber-200 rounded-2xl px-3.5 py-2.5"
                 >
                   {t("Қазір буфет жабық. Тапсырыс жұмыс уақыты басталғанда дайындалады.")}
                 </p>
               )}
               {serviceMode === "delivery" && (
-                <div className="bg-white border border-stone-200 rounded-lg p-4">
+                <div className="food-card rounded-2xl p-4">
                   <div className="flex items-center justify-between text-xs">
                     <span className="text-stone-600">
                       {remainingForFree === 0
@@ -511,9 +512,9 @@ export function CartDrawer({
                       {FREE_DELIVERY_THRESHOLD.toLocaleString("ru-RU")} ₸
                     </span>
                   </div>
-                  <div className="mt-2 h-1.5 w-full bg-stone-100 rounded-full overflow-hidden">
+                  <div className="mt-2 h-2 w-full bg-[#FFF1E3] rounded-full overflow-hidden">
                     <div
-                      className="h-full bg-[#6B1D2F] transition-all duration-300"
+                      className="h-full bg-gradient-to-r from-[#F05A28] to-[#F59E0B] rounded-full transition-all duration-300"
                       style={{
                         width: `${Math.min(
                           100,
@@ -548,12 +549,13 @@ export function CartDrawer({
                     !entry.dish.isMadeToOrder &&
                     typeof entry.dish.stockCount === "number" &&
                     totalDishInCart >= entry.dish.stockCount;
+                  const vTheme = getVenueTheme(entry.dish.venue);
                   return (
                     <div
                       key={entryKey}
-                      className="bg-white border border-stone-200 rounded-lg p-3.5 flex items-center gap-3.5"
+                      className="food-card rounded-2xl p-3.5 flex items-center gap-3.5"
                     >
-                      <div className="w-16 h-16 rounded-md overflow-hidden bg-stone-100 shrink-0">
+                      <div className="w-16 h-16 rounded-2xl overflow-hidden bg-[#FFF6EC] shrink-0">
                         <SafeImage
                           src={entry.dish.image}
                           alt={t(entry.dish.name)}
@@ -562,22 +564,24 @@ export function CartDrawer({
                         />
                       </div>
                       <div className="flex-1 min-w-0">
-                        <p className="text-[11px] font-semibold text-[#6B1D2F]">
+                        <span
+                          className={`inline-block px-2 py-0.5 rounded-full text-[10px] font-bold mb-0.5 ${vTheme.pillClass}`}
+                        >
                           {entry.dish.venue}
-                        </p>
-                        <h3 className="text-sm font-semibold text-[#181416] truncate">
+                        </span>
+                        <h3 className="text-sm font-bold text-[#231815] truncate">
                           {t(entry.dish.name)}
                           {entry.customDrink?.customName
                             ? ` («${entry.customDrink.customName}»)`
                             : ""}
                         </h3>
                         {entry.option && (
-                          <p className="text-xs font-medium text-[#6B1D2F] mt-0.5 truncate">
+                          <p className="text-xs font-semibold text-[#F05A28] mt-0.5 truncate">
                             {t(entry.option.label)}
                           </p>
                         )}
                         {entry.customDrink && (
-                          <p className="text-[11px] font-medium text-[#6B1D2F] mt-0.5 line-clamp-2">
+                          <p className="text-[11px] font-medium text-[#E11D74] mt-0.5 line-clamp-2">
                             {getCustomDrinkRecipeText(entry.customDrink, t)}
                           </p>
                         )}
@@ -587,7 +591,7 @@ export function CartDrawer({
                             entry.dish.nutrition.calories}{" "}
                           {t("ккал")}
                         </p>
-                        <p className="font-mono tabular-nums text-sm font-semibold text-[#6B1D2F] mt-1">
+                        <p className="font-mono tabular-nums text-sm font-bold text-[#F05A28] mt-1">
                           {(unitPrice * entry.quantity).toLocaleString(
                             "ru-RU"
                           )}{" "}
@@ -613,16 +617,16 @@ export function CartDrawer({
                         >
                           <Trash2 className="w-4 h-4" />
                         </button>
-                        <div className="flex items-center border border-stone-200 rounded-md">
+                        <div className="flex items-center bg-[#FFF6EC] border border-orange-200/80 rounded-full">
                           <button
                             type="button"
                             onClick={() => onUpdateQuantity(entryKey, -1)}
                             aria-label={t("Санын азайту")}
-                            className="w-7 h-7 flex items-center justify-center text-stone-600 hover:text-[#181416] cursor-pointer"
+                            className="w-7 h-7 flex items-center justify-center text-stone-600 hover:text-[#231815] cursor-pointer"
                           >
                             <Minus className="w-3.5 h-3.5" />
                           </button>
-                          <span className="w-7 text-center font-mono tabular-nums text-xs font-semibold">
+                          <span className="w-7 text-center font-mono tabular-nums text-xs font-bold text-[#231815]">
                             {entry.quantity}
                           </span>
                           <button
@@ -630,7 +634,7 @@ export function CartDrawer({
                             disabled={atStockLimit || totalDishInCart >= 20}
                             onClick={() => onUpdateQuantity(entryKey, 1)}
                             aria-label={t("Санын көбейту")}
-                            className="w-7 h-7 flex items-center justify-center text-stone-600 hover:text-[#181416] disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
+                            className="w-7 h-7 flex items-center justify-center text-stone-600 hover:text-[#231815] disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
                           >
                             <Plus className="w-3.5 h-3.5" />
                           </button>
@@ -644,29 +648,32 @@ export function CartDrawer({
               {/* Smart Upsell Strip */}
               {upsellItems.length > 0 && (
                 <div className="space-y-2">
-                  <div className="flex items-center gap-1.5 text-xs font-semibold text-[#181416]">
-                    <Sparkles className="w-3.5 h-3.5 text-[#6B1D2F]" />
+                  <div className="flex items-center gap-1.5 text-xs font-bold text-[#231815]">
+                    <Sparkles className="w-3.5 h-3.5 text-[#F05A28]" />
                     <span>{t("Қосымша алыңыз")}</span>
                   </div>
                   <div className="flex gap-2.5 overflow-x-auto no-scrollbar pb-1">
                     {upsellItems.map((dish) => {
                       const pr = getEffectiveDishPrice(dish);
+                      const vTheme = getVenueTheme(dish.venue);
                       return (
                         <div
                           key={dish.id}
-                          className="shrink-0 w-52 bg-white border border-stone-200 rounded-xl p-2.5 flex items-center gap-2.5"
+                          className="shrink-0 w-52 food-card rounded-2xl p-2.5 flex items-center gap-2.5"
                         >
                           <SafeImage
                             src={dish.image}
                             alt={t(dish.name)}
                             fallbackTitle={t(dish.name)}
-                            className="w-11 h-11 rounded-lg object-cover shrink-0"
+                            className="w-11 h-11 rounded-xl object-cover shrink-0"
                           />
                           <div className="flex-1 min-w-0">
-                            <p className="text-[10px] font-semibold text-[#6B1D2F] truncate">
+                            <span
+                              className={`inline-block px-1.5 py-0.5 rounded-full text-[9px] font-bold mb-0.5 ${vTheme.pillClass}`}
+                            >
                               {dish.venue}
-                            </p>
-                            <p className="text-xs font-semibold text-[#181416] truncate">
+                            </span>
+                            <p className="text-xs font-bold text-[#231815] truncate">
                               {t(dish.name)}
                             </p>
                             <p className="font-mono tabular-nums text-xs font-semibold text-stone-700">
@@ -679,7 +686,7 @@ export function CartDrawer({
                             aria-label={t("{name} себетке қосу", {
                               name: t(dish.name),
                             })}
-                            className="w-8 h-8 rounded-lg bg-[#6B1D2F] hover:bg-[#521422] text-white flex items-center justify-center shrink-0 cursor-pointer transition-colors"
+                            className="w-8 h-8 rounded-full btn-juicy text-white flex items-center justify-center shrink-0 cursor-pointer"
                           >
                             <Plus className="w-4 h-4" />
                           </button>
@@ -694,12 +701,12 @@ export function CartDrawer({
               <form
                 id="checkout-form"
                 onSubmit={handleSubmitOrder}
-                className="bg-white border border-stone-200 rounded-xl p-4 sm:p-5 space-y-4"
+                className="food-card rounded-3xl p-4 sm:p-5 space-y-4"
               >
                 {isProfileFilled(profile) && (
-                  <div className="bg-[#6B1D2F]/[0.06] border border-[#6B1D2F]/20 rounded-xl px-3 py-2 flex items-center justify-between gap-2 text-xs">
-                    <span className="inline-flex items-center gap-1.5 text-[#181416] font-medium min-w-0 truncate">
-                      <UserCheck className="w-3.5 h-3.5 text-[#6B1D2F] shrink-0" />
+                  <div className="bg-[#FFF1E3] border border-orange-200/80 rounded-2xl px-3.5 py-2 flex items-center justify-between gap-2 text-xs">
+                    <span className="inline-flex items-center gap-1.5 text-[#231815] font-medium min-w-0 truncate">
+                      <UserCheck className="w-3.5 h-3.5 text-[#F05A28] shrink-0" />
                       <span className="truncate">
                         {t("Профильден толтырылды: {name}", {
                           name: profile.name || profile.phone,
@@ -712,14 +719,14 @@ export function CartDrawer({
                         onClose();
                         onOpenProfile();
                       }}
-                      className="text-[#6B1D2F] font-semibold hover:underline shrink-0 cursor-pointer"
+                      className="text-[#F05A28] font-bold hover:underline shrink-0 cursor-pointer"
                     >
                       {t("Өзгерту")}
                     </button>
                   </div>
                 )}
 
-                <h3 className="text-sm font-semibold text-[#181416]">
+                <h3 className="text-sm font-bold text-[#231815]">
                   {t("Алу тәсілі және тапсырыс деректері")}
                 </h3>
 
@@ -734,10 +741,10 @@ export function CartDrawer({
                       key={mode.id}
                       type="button"
                       onClick={() => setServiceMode(mode.id as ServiceMode)}
-                      className={`px-1.5 sm:px-2.5 py-2 text-[11px] sm:text-xs font-semibold leading-tight rounded-lg border transition-colors cursor-pointer ${
+                      className={`px-1.5 sm:px-2.5 py-2 text-[11px] sm:text-xs font-bold leading-tight rounded-2xl border transition-colors cursor-pointer ${
                         serviceMode === mode.id
-                          ? "border-[#6B1D2F] bg-[#6B1D2F]/5 text-[#6B1D2F]"
-                          : "border-stone-200 text-stone-600 hover:border-stone-300"
+                          ? "border-[#F05A28] bg-[#FFF1E3] text-[#D94618]"
+                          : "border-orange-200/70 text-stone-600 hover:border-orange-300"
                       }`}
                     >
                       {t(mode.label)}
@@ -757,7 +764,7 @@ export function CartDrawer({
                       id="order-seat-select"
                       value={selectedTableId}
                       onChange={(e) => setSelectedTableId(e.target.value)}
-                      className="w-full px-3.5 py-2.5 text-sm bg-[#F7F5F4] border border-stone-200 rounded-lg focus:outline-none focus:border-[#6B1D2F]"
+                      className="w-full px-3.5 py-2.5 text-sm bg-[#FFF6EC] border border-orange-200/80 rounded-2xl focus:outline-none focus:border-[#F05A28]"
                     >
                       {seats.map((seat) => (
                         <option key={seat.id} value={seat.id}>
@@ -775,19 +782,19 @@ export function CartDrawer({
                 )}
 
                 {serviceMode === "pickup" && (
-                  <div className="text-xs text-stone-600 bg-[#F7F5F4] border border-stone-200 rounded-lg p-3">
+                  <div className="text-xs text-stone-700 bg-[#FFF6EC] border border-orange-200/80 rounded-2xl p-3">
                     {t("Тапсырысыңыз CANTEEN / URBO / YoGood (2-қабат) немесе WeDrink (3-қабат) сөресінде дайын тұрады. Кезексіз алып кете аласыз.")}
                   </div>
                 )}
 
                 {serviceMode === "delivery" && (
-                  <div className="bg-[#F7F5F4] border border-stone-200 rounded-xl p-3.5 space-y-3">
+                  <div className="bg-[#FFF6EC] border border-orange-200/80 rounded-2xl p-3.5 space-y-3">
                     <div className="flex items-center justify-between gap-2">
-                      <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#181416]">
-                        <Building2 className="w-3.5 h-3.5 text-[#6B1D2F]" />
+                      <span className="inline-flex items-center gap-1.5 text-xs font-bold text-[#231815]">
+                        <Building2 className="w-3.5 h-3.5 text-[#F05A28]" />
                         <span>{t("Оқу корпусы")}</span>
                       </span>
-                      <span className="font-mono text-[11px] font-semibold text-[#6B1D2F] tabular-nums">
+                      <span className="font-mono text-[11px] font-bold text-[#F05A28] tabular-nums">
                         {deliveryFee === 0
                           ? t("Тегін")
                           : `${selectedBuilding.deliveryFee.toLocaleString("ru-RU")} ₸`}
@@ -807,16 +814,16 @@ export function CartDrawer({
                                 setFloor(b.floors[0] ?? 1);
                               }
                             }}
-                            className={`px-2.5 py-1.5 rounded-lg border text-[11px] font-semibold transition-colors cursor-pointer ${
+                            className={`px-3 py-1.5 rounded-full border text-[11px] font-bold transition-colors cursor-pointer ${
                               active
-                                ? "bg-[#6B1D2F] text-white border-[#6B1D2F]"
-                                : "bg-white text-stone-700 border-stone-200 hover:border-[#6B1D2F]/50"
+                                ? "bg-[#F05A28] text-white border-[#F05A28]"
+                                : "bg-white text-[#231815] border-orange-200/80 hover:border-[#F05A28]/50"
                             }`}
                           >
                             <span>{t(b.shortName)}</span>
                             <span
                               className={`ml-1 font-mono text-[10px] ${
-                                active ? "text-white/80" : "text-stone-400"
+                                active ? "text-white/85" : "text-stone-400"
                               }`}
                             >
                               {subtotal >= FREE_DELIVERY_THRESHOLD
@@ -840,10 +847,10 @@ export function CartDrawer({
                               key={f}
                               type="button"
                               onClick={() => setFloor(f)}
-                              className={`px-2.5 py-1 rounded-lg border text-[11px] font-mono font-semibold transition-colors cursor-pointer ${
+                              className={`px-3 py-1 rounded-full border text-[11px] font-mono font-bold transition-colors cursor-pointer ${
                                 active
-                                  ? "bg-[#181416] text-white border-[#181416]"
-                                  : "bg-white text-stone-700 border-stone-200 hover:border-stone-300"
+                                  ? "bg-[#231815] text-white border-[#231815]"
+                                  : "bg-white text-[#231815] border-orange-200/80 hover:border-orange-300"
                               }`}
                             >
                               {t("{n}-қабат", { n: f })}
@@ -870,10 +877,10 @@ export function CartDrawer({
                                   key={quickRoom}
                                   type="button"
                                   onClick={() => setRoom(quickRoom)}
-                                  className={`px-2 py-1 rounded-md border text-[11px] font-medium transition-colors cursor-pointer ${
+                                  className={`px-2.5 py-1 rounded-full border text-[11px] font-semibold transition-colors cursor-pointer ${
                                     active
-                                      ? "bg-[#6B1D2F]/10 border-[#6B1D2F] text-[#6B1D2F] font-semibold"
-                                      : "bg-white border-stone-200 text-stone-600 hover:border-stone-300"
+                                      ? "bg-[#FFF1E3] border-[#F05A28] text-[#D94618]"
+                                      : "bg-white border-orange-200/80 text-stone-700 hover:border-orange-300"
                                   }`}
                                 >
                                   {t(quickRoom)}
@@ -890,13 +897,13 @@ export function CartDrawer({
                         value={room}
                         onChange={(e) => setRoom(e.target.value)}
                         placeholder={t("Мысалы: 314 немесе Т-201")}
-                        className="w-full px-3 py-2 text-sm bg-white border border-stone-200 rounded-lg focus:outline-none focus:border-[#6B1D2F]"
+                        className="w-full px-3.5 py-2 text-sm bg-white border border-orange-200/80 rounded-2xl focus:outline-none focus:border-[#F05A28]"
                       />
                     </div>
 
                     <div>
                       <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-stone-600 mb-1.5">
-                        <ShieldCheck className="w-3.5 h-3.5 text-[#6B1D2F]" />
+                        <ShieldCheck className="w-3.5 h-3.5 text-[#F05A28]" />
                         <span>{t("Тапсыру тәсілі")}</span>
                       </span>
                       <div className="grid grid-cols-2 gap-1.5">
@@ -907,15 +914,15 @@ export function CartDrawer({
                               key={opt.id}
                               type="button"
                               onClick={() => setDropoffMode(opt.id)}
-                              className={`text-left px-2.5 py-2 rounded-lg border transition-colors cursor-pointer ${
+                              className={`text-left px-2.5 py-2 rounded-2xl border transition-colors cursor-pointer ${
                                 active
-                                  ? "bg-white border-[#6B1D2F] ring-1 ring-[#6B1D2F]/25"
-                                  : "bg-white/70 border-stone-200 hover:border-stone-300"
+                                  ? "bg-white border-[#F05A28] ring-1 ring-[#F05A28]/25"
+                                  : "bg-white/80 border-orange-200/70 hover:border-orange-300"
                               }`}
                             >
                               <p
-                                className={`text-[11px] font-semibold leading-tight ${
-                                  active ? "text-[#6B1D2F]" : "text-[#181416]"
+                                className={`text-[11px] font-bold leading-tight ${
+                                  active ? "text-[#F05A28]" : "text-[#231815]"
                                 }`}
                               >
                                 {t(opt.label)}
@@ -929,15 +936,15 @@ export function CartDrawer({
                       </div>
                     </div>
 
-                    <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-stone-200/80 text-[11px] text-stone-700">
+                    <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-orange-200/70 text-[11px] text-stone-700">
                       <span className="inline-flex items-center gap-1.5 min-w-0 font-medium">
-                        <MapPin className="w-3.5 h-3.5 text-[#6B1D2F] shrink-0" />
+                        <MapPin className="w-3.5 h-3.5 text-[#F05A28] shrink-0" />
                         <span className="truncate">
                           {t(selectedBuilding.name)}, {t("{n}-қабат", { n: floor })}
                           {room.trim() ? `, ${t(room.trim())}` : ""}
                         </span>
                       </span>
-                      <span className="font-mono font-semibold text-[#6B1D2F] tabular-nums shrink-0">
+                      <span className="font-mono font-bold text-[#F05A28] tabular-nums shrink-0">
                         ~{classroomEta} {t("мин")} ·{" "}
                         {deliveryFee === 0
                           ? t("Тегін")
@@ -961,7 +968,7 @@ export function CartDrawer({
                     value={customerName}
                     onChange={(e) => setCustomerName(e.target.value)}
                     placeholder={t("Мысалы: Арман Серікұлы")}
-                    className="w-full px-3.5 py-2.5 text-sm bg-[#F7F5F4] border border-stone-200 rounded-lg focus:outline-none focus:border-[#6B1D2F]"
+                    className="w-full px-3.5 py-2.5 text-sm bg-[#FFF6EC] border border-orange-200/80 rounded-2xl focus:outline-none focus:bg-white focus:border-[#F05A28]"
                   />
                 </div>
 
@@ -979,7 +986,7 @@ export function CartDrawer({
                     value={phone}
                     onChange={(e) => setPhone(e.target.value)}
                     placeholder="+7 707 000 00 00"
-                    className="w-full px-3.5 py-2.5 text-sm bg-[#F7F5F4] border border-stone-200 rounded-lg focus:outline-none focus:border-[#6B1D2F]"
+                    className="w-full px-3.5 py-2.5 text-sm bg-[#FFF6EC] border border-orange-200/80 rounded-2xl focus:outline-none focus:bg-white focus:border-[#F05A28]"
                   />
                 </div>
 
@@ -1001,10 +1008,10 @@ export function CartDrawer({
                             opt.id as "card_courier" | "online" | "cash"
                           )
                         }
-                        className={`px-1.5 sm:px-2.5 py-2 text-[11px] sm:text-xs font-semibold leading-tight rounded-lg border transition-colors cursor-pointer ${
+                        className={`px-1.5 sm:px-2.5 py-2 text-[11px] sm:text-xs font-bold leading-tight rounded-2xl border transition-colors cursor-pointer ${
                           paymentMethod === opt.id
-                            ? "border-[#6B1D2F] bg-[#6B1D2F]/5 text-[#6B1D2F]"
-                            : "border-stone-200 text-stone-600 hover:border-stone-300"
+                            ? "border-[#F05A28] bg-[#FFF1E3] text-[#D94618]"
+                            : "border-orange-200/70 text-stone-600 hover:border-orange-300"
                         }`}
                       >
                         {t(opt.label)}
@@ -1015,17 +1022,17 @@ export function CartDrawer({
 
                 <div>
                   <span className="flex items-center gap-1.5 text-xs font-semibold text-stone-600 mb-1.5">
-                    <Clock className="w-3.5 h-3.5 text-[#6B1D2F]" />
+                    <Clock className="w-3.5 h-3.5 text-[#F05A28]" />
                     <span>{t("Дайындау уақыты")}</span>
                   </span>
                   <div className="flex flex-wrap gap-1.5">
                     <button
                       type="button"
                       onClick={() => setPickupSlot("asap")}
-                      className={`px-2.5 py-1.5 text-xs font-semibold rounded-lg border transition-colors cursor-pointer ${
+                      className={`px-3 py-1.5 text-xs font-bold rounded-full border transition-colors cursor-pointer ${
                         pickupSlot === "asap"
-                          ? "border-[#6B1D2F] bg-[#6B1D2F] text-white"
-                          : "border-stone-200 bg-white text-stone-700 hover:border-stone-300"
+                          ? "border-[#F05A28] bg-[#F05A28] text-white"
+                          : "border-orange-200/80 bg-white text-[#231815] hover:border-orange-300"
                       }`}
                     >
                       {t("Қазір (~6 мин)")}
@@ -1037,17 +1044,17 @@ export function CartDrawer({
                           key={slot.id}
                           type="button"
                           onClick={() => setPickupSlot(slot.id)}
-                          className={`px-2.5 py-1.5 text-xs font-semibold rounded-lg border transition-colors cursor-pointer ${
+                          className={`px-3 py-1.5 text-xs font-bold rounded-full border transition-colors cursor-pointer ${
                             active
-                              ? "border-[#6B1D2F] bg-[#6B1D2F] text-white"
-                              : "border-stone-200 bg-white text-stone-700 hover:border-stone-300"
+                              ? "border-[#F05A28] bg-[#F05A28] text-white"
+                              : "border-orange-200/80 bg-white text-[#231815] hover:border-orange-300"
                           }`}
                         >
                           <span>{t(slot.label)}</span>
                           {slot.isNext && (
                             <span
                               className={`ml-1 text-[10px] ${
-                                active ? "text-white/90" : "text-[#6B1D2F]"
+                                active ? "text-white/90" : "text-[#F05A28]"
                               }`}
                             >
                               · {slot.isToday ? t("Жақын") : t("Ертең")}
@@ -1072,7 +1079,7 @@ export function CartDrawer({
                     value={comment}
                     onChange={(e) => setComment(e.target.value)}
                     placeholder={t("Мысалы: Самсаны микротолқында жылытып беріңіз")}
-                    className="w-full px-3.5 py-2 text-sm bg-[#F7F5F4] border border-stone-200 rounded-lg focus:outline-none focus:border-[#6B1D2F]"
+                    className="w-full px-3.5 py-2 text-sm bg-[#FFF6EC] border border-orange-200/80 rounded-2xl focus:outline-none focus:bg-white focus:border-[#F05A28]"
                   />
                 </div>
 
@@ -1089,7 +1096,7 @@ export function CartDrawer({
                     value={telegramHandle}
                     onChange={(e) => setTelegramHandle(e.target.value)}
                     placeholder={t("Мысалы: @student_yu")}
-                    className="w-full px-3.5 py-2 text-sm bg-[#F7F5F4] border border-stone-200 rounded-lg focus:outline-none focus:border-[#6B1D2F]"
+                    className="w-full px-3.5 py-2 text-sm bg-[#FFF6EC] border border-orange-200/80 rounded-2xl focus:outline-none focus:bg-white focus:border-[#F05A28]"
                   />
                 </div>
 
@@ -1098,7 +1105,7 @@ export function CartDrawer({
                     type="checkbox"
                     checked={rememberProfile}
                     onChange={(e) => setRememberProfile(e.target.checked)}
-                    className="accent-[#6B1D2F]"
+                    className="accent-[#F05A28]"
                   />
                   <span>
                     {t("Келесі тапсырыстар үшін деректерді сақтау")}
@@ -1106,7 +1113,7 @@ export function CartDrawer({
                 </label>
 
                 {error && (
-                  <div className="flex items-start gap-2 text-xs text-red-800 bg-red-50 border border-red-200 rounded-lg p-3">
+                  <div className="flex items-start gap-2 text-xs text-red-800 bg-red-50 border border-red-200 rounded-2xl p-3">
                     <AlertCircle className="w-4 h-4 shrink-0 mt-0.5 text-red-600" />
                     <span>{error}</span>
                   </div>
@@ -1114,11 +1121,11 @@ export function CartDrawer({
               </form>
 
               {/* Promo Chips, Loyalty Points & Receipt Breakdown Card */}
-              <div className="bg-white border border-stone-200 rounded-xl p-4 sm:p-5 space-y-4">
+              <div className="food-card rounded-3xl p-4 sm:p-5 space-y-4">
                 <div className="space-y-2.5">
                   <div className="flex items-center justify-between gap-2">
-                    <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#181416]">
-                      <Tag className="w-3.5 h-3.5 text-[#6B1D2F]" />
+                    <span className="inline-flex items-center gap-1.5 text-xs font-bold text-[#231815]">
+                      <Tag className="w-3.5 h-3.5 text-[#F05A28]" />
                       <span>{t("Промокод және бонус")}</span>
                     </span>
                     <div className="flex flex-wrap items-center gap-1.5">
@@ -1138,10 +1145,10 @@ export function CartDrawer({
                                 void validatePromo(offer.code);
                               }
                             }}
-                            className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-mono font-semibold border transition-colors cursor-pointer ${
+                            className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-mono font-bold border transition-colors cursor-pointer ${
                               active
-                                ? "bg-[#6B1D2F] text-white border-[#6B1D2F]"
-                                : "bg-[#F7F5F4] text-[#6B1D2F] border-[#6B1D2F]/25 hover:border-[#6B1D2F]"
+                                ? "bg-[#F05A28] text-white border-[#F05A28]"
+                                : "bg-[#FFF6EC] text-[#F05A28] border-[#F05A28]/30 hover:border-[#F05A28]"
                             }`}
                           >
                             <span>{offer.code}</span>
@@ -1159,14 +1166,14 @@ export function CartDrawer({
                       onChange={(e) => setPromoInput(e.target.value.toUpperCase())}
                       placeholder={t("Промокод")}
                       aria-label={t("Промокод")}
-                      className="flex-1 min-w-0 px-3 py-2 text-sm font-mono bg-[#F7F5F4] border border-stone-200 rounded-lg focus:outline-none focus:border-[#6B1D2F]"
+                      className="flex-1 min-w-0 px-3.5 py-2 text-sm font-mono bg-[#FFF6EC] border border-orange-200/80 rounded-2xl focus:outline-none focus:bg-white focus:border-[#F05A28]"
                     />
                     <button
                       type="button"
                       onClick={() =>
                         promoInput.trim() && void validatePromo(promoInput.trim())
                       }
-                      className="px-4 py-2 text-sm font-semibold text-[#6B1D2F] border border-[#6B1D2F]/30 rounded-lg hover:bg-[#6B1D2F] hover:text-white cursor-pointer transition-colors"
+                      className="px-4 py-2 text-sm font-bold text-[#F05A28] border border-[#F05A28]/35 rounded-full hover:bg-[#F05A28] hover:text-white cursor-pointer transition-colors"
                     >
                       {t("Қолдану")}
                     </button>
@@ -1180,7 +1187,7 @@ export function CartDrawer({
                         type="checkbox"
                         checked={usePoints}
                         onChange={(e) => setUsePoints(e.target.checked)}
-                        className="accent-[#6B1D2F]"
+                        className="accent-[#F05A28]"
                       />
                       <span>
                         {t("Баллмен төлеу (бар: {n}, ең көбі тапсырыстың 30%)", {
@@ -1191,7 +1198,7 @@ export function CartDrawer({
                   )}
                 </div>
 
-                <div className="pt-3 border-t border-stone-100 space-y-1.5 text-sm">
+                <div className="pt-3 border-t border-orange-100 space-y-1.5 text-sm">
                   <div className="flex justify-between text-stone-600">
                     <span>{t("Өнімдер құны")}</span>
                     <span className="font-mono tabular-nums">
@@ -1236,7 +1243,7 @@ export function CartDrawer({
                         : `${deliveryFee.toLocaleString("ru-RU")} ₸`}
                     </span>
                   </div>
-                  <div className="flex justify-between text-base font-semibold text-[#181416] pt-2 border-t border-stone-100">
+                  <div className="flex justify-between text-base font-extrabold text-[#231815] pt-2 border-t border-orange-100">
                     <span>{t("Жалпы сомасы")}</span>
                     <span className="font-mono tabular-nums">
                       {total.toLocaleString("ru-RU")} ₸
@@ -1250,21 +1257,21 @@ export function CartDrawer({
 
         {/* Slim Sticky Footer */}
         {items.length > 0 && (
-          <div className="px-5 sm:px-6 py-3.5 bg-white border-t border-stone-200 space-y-2.5">
+          <div className="px-5 sm:px-6 py-3.5 bg-white border-t border-orange-200/70 space-y-2.5">
             <div className="flex items-center justify-between gap-2 text-sm">
               <div className="flex items-center gap-2 min-w-0">
-                <span className="font-semibold text-[#181416]">
+                <span className="font-bold text-[#231815]">
                   {t("Төлемге")}
                 </span>
                 {totalSavings > 0 && (
-                  <span className="px-2 py-0.5 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-800 text-[11px] font-mono font-semibold truncate">
+                  <span className="px-2.5 py-0.5 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-800 text-[11px] font-mono font-bold truncate">
                     {t("Үнем: −{n} ₸", {
                       n: totalSavings.toLocaleString("ru-RU"),
                     })}
                   </span>
                 )}
               </div>
-              <span className="font-mono tabular-nums text-lg font-bold text-[#181416] shrink-0">
+              <span className="font-mono tabular-nums text-lg font-extrabold text-[#231815] shrink-0">
                 {total.toLocaleString("ru-RU")} ₸
               </span>
             </div>
@@ -1273,7 +1280,7 @@ export function CartDrawer({
               type="submit"
               form="checkout-form"
               disabled={submitting}
-              className="w-full inline-flex items-center justify-center gap-2 py-3 px-5 text-sm font-semibold text-white bg-[#6B1D2F] hover:bg-[#521422] disabled:opacity-60 rounded-xl transition-colors cursor-pointer"
+              className="w-full inline-flex items-center justify-center gap-2 py-3 px-5 text-sm font-extrabold text-white btn-juicy disabled:opacity-60 rounded-full cursor-pointer"
             >
               {submitting ? (
                 <>

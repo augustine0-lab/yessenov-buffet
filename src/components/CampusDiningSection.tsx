@@ -91,15 +91,15 @@ export function CampusDiningSection({
   return (
     <section
       id="campus"
-      className="py-6 sm:py-8 bg-[#F7F5F4] animate-fade-in"
+      className="py-6 sm:py-8 bg-[#FFFBF5] animate-fade-in"
     >
       <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8">
         <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-4 mb-6">
           <div className="max-w-2xl">
-            <p className="text-xs font-semibold tracking-wide text-[#6B1D2F] mb-1.5">
+            <p className="text-xs font-bold tracking-wide text-[#F05A28] mb-1.5">
               {t("Yessenov University · Кампус картасы")}
             </p>
-            <h2 className="font-display text-2xl sm:text-3xl font-bold text-[#181416] tracking-tight text-balance">
+            <h2 className="font-display text-2xl sm:text-3xl font-extrabold text-[#231815] tracking-tight text-balance">
               {t("Кампустың барлық 5 тамақтану нүктесі")}
             </h2>
             <p className="mt-2 text-sm sm:text-base text-stone-600 leading-relaxed">
@@ -111,7 +111,7 @@ export function CampusDiningSection({
             href="https://yu.edu.kz/ru/stolovaya/"
             target="_blank"
             rel="noreferrer"
-            className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold text-[#6B1D2F] bg-white border border-stone-200 hover:border-[#6B1D2F] rounded-xl transition-colors whitespace-nowrap shrink-0 self-start lg:self-auto"
+            className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-bold text-[#F05A28] bg-white border border-orange-200/80 hover:border-[#F05A28] hover:bg-[#FFF6EC] rounded-full transition-colors whitespace-nowrap shrink-0 self-start lg:self-auto"
           >
             <span>{t("Университет сайтындағы кесте")}</span>
             <ExternalLink className="w-3.5 h-3.5" />
@@ -135,10 +135,10 @@ export function CampusDiningSection({
                 type="button"
                 onClick={() => setFilter(tab.id)}
                 aria-pressed={active}
-                className={`px-3.5 py-1.5 text-xs font-semibold rounded-full border transition-colors cursor-pointer ${
+                className={`px-4 py-2 text-xs font-bold rounded-full border transition-colors cursor-pointer ${
                   active
-                    ? "bg-[#6B1D2F] text-white border-[#6B1D2F]"
-                    : "bg-white text-stone-700 border-stone-200 hover:border-stone-300"
+                    ? "bg-[#F05A28] text-white border-[#F05A28] shadow-sm"
+                    : "bg-white text-[#231815] border-orange-200/80 hover:border-orange-300"
                 }`}
               >
                 {tab.label}
@@ -173,10 +173,10 @@ export function CampusDiningSection({
             return (
               <article
                 key={loc.id}
-                className={`${spanClass} bg-white rounded-2xl border p-5 sm:p-6 flex flex-col justify-between gap-4 transition-shadow hover:shadow-md ${
+                className={`${spanClass} food-card food-card-hover rounded-3xl p-5 sm:p-6 flex flex-col justify-between gap-4 ${
                   loc.onlineOrder
-                    ? "border-[#6B1D2F]/35 ring-1 ring-[#6B1D2F]/10"
-                    : "border-stone-200"
+                    ? "border-[#F05A28]/40 ring-1 ring-[#F05A28]/15"
+                    : ""
                 }`}
               >
                 <div className="space-y-3">
@@ -200,13 +200,13 @@ export function CampusDiningSection({
 
                     <div className="flex items-center gap-1.5 shrink-0">
                       {loc.halal && (
-                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-semibold bg-emerald-50 text-emerald-700">
+                        <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-50 text-emerald-700">
                           <ShieldCheck className="w-3 h-3" />
                           <span>{t("Халал")}</span>
                         </span>
                       )}
                       {loc.onlineOrder && (
-                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-semibold bg-[#6B1D2F] text-white">
+                        <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-[#F05A28] text-white">
                           <CheckCircle2 className="w-3 h-3" />
                           <span>{t("Онлайн тапсырыс")}</span>
                         </span>
@@ -215,12 +215,12 @@ export function CampusDiningSection({
                   </div>
 
                   <div>
-                    <h3 className="font-display text-lg font-bold text-[#181416] leading-snug">
+                    <h3 className="font-display text-lg font-extrabold text-[#231815] leading-snug">
                       {t(loc.name)}
                     </h3>
                     <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-stone-500">
                       <span className="inline-flex items-center gap-1">
-                        <MapPin className="w-3.5 h-3.5 text-[#6B1D2F]" />
+                        <MapPin className="w-3.5 h-3.5 text-[#F05A28]" />
                         <span>
                           {t(loc.floor)} · {t(loc.building)}
                         </span>
@@ -244,20 +244,20 @@ export function CampusDiningSection({
                     {loc.tags.map((tag) => (
                       <span
                         key={tag}
-                        className="px-2 py-0.5 rounded-md bg-[#F7F5F4] border border-stone-200 text-[11px] font-medium text-stone-700"
+                        className="px-2.5 py-0.5 rounded-full bg-[#FFF6EC] border border-orange-200/70 text-[11px] font-medium text-[#231815]"
                       >
                         {t(tag)}
                       </span>
                     ))}
                   </div>
 
-                  <div className="pt-2 border-t border-stone-100 space-y-1 text-xs text-stone-600">
-                    <p className="inline-flex items-center gap-1.5">
-                      <Clock className="w-3.5 h-3.5 text-[#6B1D2F] shrink-0" />
+                  <div className="pt-2 border-t border-orange-100 space-y-1.5 text-xs text-stone-600">
+                    <p className="flex items-center gap-1.5">
+                      <Clock className="w-3.5 h-3.5 text-[#F05A28] shrink-0" />
                       <span>{t(loc.scheduleSummary)}</span>
                     </p>
-                    <p className="inline-flex items-center gap-1.5">
-                      <UtensilsCrossed className="w-3.5 h-3.5 text-[#6B1D2F] shrink-0" />
+                    <p className="flex items-center gap-1.5 min-w-0">
+                      <UtensilsCrossed className="w-3.5 h-3.5 text-[#F05A28] shrink-0" />
                       <span className="truncate">
                         {loc.highlights.map((h) => t(h)).join(" · ")}
                       </span>
@@ -265,8 +265,8 @@ export function CampusDiningSection({
                   </div>
                 </div>
 
-                <div className="pt-3 border-t border-stone-100 flex flex-wrap items-center justify-between gap-2">
-                  <span className="font-mono tabular-nums text-xs font-semibold text-[#181416]">
+                <div className="pt-3 border-t border-orange-100 flex flex-wrap items-center justify-between gap-2">
+                  <span className="font-mono tabular-nums text-xs font-bold text-[#231815]">
                     {t("Орташа чек:")} {loc.priceRange}
                   </span>
 
@@ -291,7 +291,7 @@ export function CampusDiningSection({
                             loc.id === "wedrink" ? "WeDrink" : "Барлығы"
                           );
                         }}
-                        className="px-3.5 py-1.5 rounded-xl bg-[#6B1D2F] hover:bg-[#521422] text-white text-xs font-semibold transition-colors cursor-pointer"
+                        className="px-4 py-1.5 rounded-full btn-juicy text-white text-xs font-extrabold cursor-pointer"
                       >
                         {t("Мәзірге өту")}
                       </button>

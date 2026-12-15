@@ -1,7 +1,7 @@
 @import "tailwindcss";
 
 @theme {
-  --font-display: "Golos Text", "Manrope", system-ui, sans-serif;
+  --font-display: "Nunito", "Manrope", system-ui, sans-serif;
   --font-sans: "Manrope", system-ui, -apple-system, sans-serif;
   --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
 }
@@ -30,6 +30,14 @@
     .animate-confetti-burst {
       animation: none !important;
     }
+
+    .food-card-hover {
+      transition: none !important;
+    }
+
+    .food-card-hover:hover {
+      transform: none !important;
+    }
   }
 }
 
@@ -44,6 +52,43 @@
 
 .no-scrollbar::-webkit-scrollbar {
   display: none;
+}
+
+.hero-foodcourt {
+  background:
+    radial-gradient(620px circle at 8% -10%, rgba(255, 198, 138, 0.34), transparent 62%),
+    radial-gradient(540px circle at 92% 0%, rgba(255, 152, 184, 0.2), transparent 58%),
+    linear-gradient(180deg, #FFF5E8 0%, #FFFBF5 100%);
+}
+
+.food-card {
+  box-shadow:
+    0 4px 16px -4px rgba(180, 90, 40, 0.09),
+    0 1px 3px rgba(35, 24, 21, 0.04);
+}
+
+.food-card-hover {
+  transition: transform 200ms ease, box-shadow 200ms ease, border-color 200ms ease;
+}
+
+.food-card-hover:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 14px 30px -10px rgba(240, 90, 40, 0.2);
+}
+
+.btn-juicy {
+  background: linear-gradient(135deg, #F05A28 0%, #FF7834 100%);
+  box-shadow: 0 6px 16px -4px rgba(240, 90, 40, 0.36);
+  transition: transform 150ms ease, filter 150ms ease, box-shadow 150ms ease;
+}
+
+.btn-juicy:hover:not(:disabled) {
+  filter: brightness(0.96);
+  box-shadow: 0 10px 22px -6px rgba(240, 90, 40, 0.45);
+}
+
+.btn-juicy:active:not(:disabled) {
+  transform: scale(0.98);
 }
 
 @keyframes fadeInUp {

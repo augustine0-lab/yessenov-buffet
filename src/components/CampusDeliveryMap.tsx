@@ -143,7 +143,7 @@ function interpolatePath(
 }
 
 const CONFETTI_PIECES = [
-  { tx: "-38px", ty: "-44px", rot: "-140deg", color: "#6B1D2F" },
+  { tx: "-38px", ty: "-44px", rot: "-140deg", color: "#F05A28" },
   { tx: "-18px", ty: "-54px", rot: "120deg", color: "#F59E0B" },
   { tx: "0px", ty: "-58px", rot: "200deg", color: "#10B981" },
   { tx: "22px", ty: "-50px", rot: "-170deg", color: "#EC4899" },
@@ -227,18 +227,18 @@ export function CampusDeliveryMap({
   }
 
   return (
-    <div className="mb-6 bg-white border border-stone-200 rounded-xl p-4 space-y-3 overflow-hidden">
+    <div className="mb-6 bg-white border border-orange-200/70 rounded-3xl food-card p-4 space-y-3 overflow-hidden">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2 min-w-0">
-          <Navigation className="w-4 h-4 text-[#6B1D2F] shrink-0" />
-          <p className="text-xs sm:text-sm font-bold text-[#181416] truncate">
+          <Navigation className="w-4 h-4 text-[#F05A28] shrink-0" />
+          <p className="text-xs sm:text-sm font-extrabold text-[#231815] truncate">
             {t("Кампус картасы · Тікелей маршрут")}
           </p>
         </div>
         <button
           type="button"
           onClick={() => setReplayNonce((n) => n + 1)}
-          className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#F7F5F4] border border-stone-200 hover:border-[#6B1D2F]/40 text-[11px] font-semibold text-stone-700 hover:text-[#6B1D2F] cursor-pointer transition-colors shrink-0"
+          className="inline-flex items-center gap-1 px-3 py-1 rounded-full bg-[#FFF3E6] border border-orange-200/80 hover:border-[#F05A28] text-[11px] font-bold text-[#D94618] cursor-pointer transition-colors shrink-0"
         >
           <RotateCcw className="w-3 h-3" />
           <span>{t("Қайта ойнату")}</span>
@@ -247,18 +247,24 @@ export function CampusDeliveryMap({
 
       <div className="grid grid-cols-1 md:grid-cols-12 gap-3 items-stretch">
         {/* Interactive Campus Map SVG */}
-        <div className="md:col-span-9 bg-[#F7F5F4] border border-stone-200/80 rounded-xl p-2 flex items-center">
+        <div className="md:col-span-9 bg-[#FFF9F0] border border-orange-200/70 rounded-2xl p-2 flex items-center">
           <svg
             viewBox="0 0 640 278"
             className="w-full h-auto block"
             role="img"
             aria-label={t("Кампус картасы · Тікелей маршрут")}
           >
+            {/* Soft campus sunlit lawn patches */}
+            <rect x="18" y="128" width="120" height="126" rx="22" fill="#ECFDF5" />
+            <rect x="462" y="114" width="144" height="62" rx="18" fill="#FFF1E3" />
+            <circle cx="190" cy="48" r="24" fill="#DCFCE7" fillOpacity="0.8" />
+            <circle cx="428" cy="48" r="20" fill="#FEF3C7" fillOpacity="0.85" />
+
             {/* Subtle campus pathways grid */}
             <path
               d="M 103 98 L 190 185 L 310 224 L 430 175 L 531 96 M 310 224 L 310 72 M 310 224 L 454 221"
               fill="none"
-              stroke="#E7E3DF"
+              stroke="#F3DFC8"
               strokeWidth="12"
               strokeLinecap="round"
               strokeLinejoin="round"
@@ -277,7 +283,7 @@ export function CampusDeliveryMap({
             <polyline
               points={polylinePoints}
               fill="none"
-              stroke={order.status === "delivered" ? "#059669" : "#6B1D2F"}
+              stroke={order.status === "delivered" ? "#10B981" : "#F05A28"}
               strokeWidth="5"
               strokeLinecap="round"
               strokeLinejoin="round"
@@ -294,30 +300,30 @@ export function CampusDeliveryMap({
                     y={b.y}
                     width={b.w}
                     height={b.h}
-                    rx="11"
+                    rx="12"
                     fill={
                       isTarget
                         ? order.status === "delivered"
                           ? "#ECFDF5"
-                          : "#FDF2F4"
+                          : "#FFF1E6"
                         : "#FFFFFF"
                     }
                     stroke={
                       isTarget
                         ? order.status === "delivered"
                           ? "#059669"
-                          : "#6B1D2F"
-                        : "#D6D3D1"
+                          : "#F05A28"
+                        : "#F0D9C4"
                     }
-                    strokeWidth={isTarget ? 2.5 : 1.25}
+                    strokeWidth={isTarget ? 2.5 : 1.5}
                   />
                   <text
                     x={b.x + b.w / 2}
                     y={b.y + b.h / 2 - 2}
                     textAnchor="middle"
-                    fill={isTarget ? "#181416" : "#57534E"}
+                    fill={isTarget ? "#231815" : "#57534E"}
                     fontSize="12"
-                    fontWeight={isTarget ? "700" : "600"}
+                    fontWeight={isTarget ? "800" : "600"}
                   >
                     {t(b.shortLabel)}
                   </text>
@@ -326,7 +332,7 @@ export function CampusDeliveryMap({
                       x={b.x + b.w / 2}
                       y={b.y + b.h / 2 + 15}
                       textAnchor="middle"
-                      fill={order.status === "delivered" ? "#047857" : "#6B1D2F"}
+                      fill={order.status === "delivered" ? "#047857" : "#D94618"}
                       fontSize="10"
                       fontWeight="700"
                     >
@@ -344,8 +350,8 @@ export function CampusDeliveryMap({
                 y="214"
                 width="160"
                 height="44"
-                rx="12"
-                fill="#181416"
+                rx="14"
+                fill="#231815"
               />
               <text
                 x="310"
@@ -353,7 +359,7 @@ export function CampusDeliveryMap({
                 textAnchor="middle"
                 fill="#FFFFFF"
                 fontSize="11.5"
-                fontWeight="700"
+                fontWeight="800"
               >
                 {t("2-қабат буфет")}
               </text>
@@ -361,7 +367,7 @@ export function CampusDeliveryMap({
                 x="310"
                 y="248"
                 textAnchor="middle"
-                fill="#E7D1D6"
+                fill="#FDBA74"
                 fontSize="9.5"
               >
                 CANTEEN · URBO · YoGood
@@ -373,8 +379,8 @@ export function CampusDeliveryMap({
               cx={targetCoord.doorX}
               cy={targetCoord.doorY}
               r="7"
-              fill={order.status === "delivered" ? "#059669" : "#6B1D2F"}
-              fillOpacity="0.22"
+              fill={order.status === "delivered" ? "#059669" : "#F05A28"}
+              fillOpacity="0.24"
             />
 
             {/* Animated Courier Runner Marker */}
@@ -382,7 +388,7 @@ export function CampusDeliveryMap({
               <g className="animate-runner-bob">
                 <circle
                   r="14"
-                  fill={order.status === "delivered" ? "#059669" : "#6B1D2F"}
+                  fill={order.status === "delivered" ? "#059669" : "#F05A28"}
                   stroke="#FFFFFF"
                   strokeWidth="2.5"
                 />
@@ -401,30 +407,30 @@ export function CampusDeliveryMap({
         </div>
 
         {/* Elevator Floor Indicator Scale */}
-        <div className="md:col-span-3 bg-[#F7F5F4] border border-stone-200/80 rounded-xl p-3 flex flex-col justify-between gap-2">
+        <div className="md:col-span-3 bg-[#FFF6EC] border border-orange-200/70 rounded-2xl p-3 flex flex-col justify-between gap-2">
           <div>
-            <p className="text-[10px] font-semibold uppercase tracking-wide text-stone-500">
+            <p className="text-[10px] font-bold uppercase tracking-wide text-[#D94618]">
               {t("Қабат шкаласы")}
             </p>
-            <p className="text-xs font-bold text-[#181416] truncate mt-0.5">
+            <p className="text-xs font-extrabold text-[#231815] truncate mt-0.5">
               {t(buildingMeta.shortName)}
             </p>
           </div>
-          <div className="grid grid-cols-5 md:flex md:flex-col-reverse gap-1">
+          <div className="flex flex-wrap md:flex-col-reverse gap-1.5 md:gap-1">
             {buildingMeta.floors.map((f) => {
               const active = f === floor;
               return (
                 <div
                   key={f}
-                  className={`px-1 sm:px-2 py-1 rounded-md text-[10px] sm:text-[11px] font-mono font-semibold flex items-center justify-center md:justify-between border min-w-0 ${
+                  className={`px-2.5 py-1 rounded-lg text-[11px] font-mono font-bold flex items-center justify-center md:justify-between border whitespace-nowrap ${
                     active
                       ? order.status === "delivered"
                         ? "bg-emerald-600 text-white border-emerald-600"
-                        : "bg-[#6B1D2F] text-white border-[#6B1D2F]"
-                      : "bg-white text-stone-500 border-stone-200"
+                        : "bg-[#F05A28] text-white border-[#F05A28]"
+                      : "bg-white text-stone-600 border-orange-200/70"
                   }`}
                 >
-                  <span className="truncate">{t("{n}-қабат", { n: f })}</span>
+                  <span>{t("{n}-қабат", { n: f })}</span>
                   {active && <span className="hidden md:inline shrink-0">●</span>}
                 </div>
               );
@@ -436,7 +442,7 @@ export function CampusDeliveryMap({
       {/* Interactive Courier Cheer Bar with Confetti */}
       <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
         <div className="text-xs text-stone-600">
-          <span className="font-semibold text-[#181416]">
+          <span className="font-bold text-[#231815]">
             {cd?.runnerName || order.courierName}
           </span>
           {" · "}
@@ -475,7 +481,7 @@ export function CampusDeliveryMap({
           <button
             type="button"
             onClick={handleCheer}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#6B1D2F]/10 hover:bg-[#6B1D2F] text-[#6B1D2F] hover:text-white border border-[#6B1D2F]/25 text-xs font-semibold transition-colors cursor-pointer"
+            className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-gradient-to-r from-orange-100 to-pink-100 hover:from-[#F05A28] hover:to-[#E11D74] text-[#D94618] hover:text-white border border-orange-200 text-xs font-bold transition-all cursor-pointer"
           >
             <Sparkles className="w-3.5 h-3.5" />
             <span>

@@ -45,6 +45,7 @@ import type {
 } from "../data/menu";
 import { getNextBreakCountdown } from "../data/hours";
 import type { GamificationSummary } from "../lib/gamification";
+import { getVenueTheme } from "../lib/venueTheme";
 import { getCartEntryKey } from "./CartDrawer";
 import type { CartEntry } from "./CartDrawer";
 import { Stars } from "./DishReviews";
@@ -446,19 +447,19 @@ export function MenuSection({
   const remainingCount = Math.max(0, filtered.length - displayedItems.length);
 
   return (
-    <section id="menu" className="bg-[#F7F5F4] animate-fade-in">
-      {/* Compact Storefront Header */}
-      <div className="bg-white border-b border-stone-200/80">
+    <section id="menu" className="bg-[#FFFBF5] animate-fade-in">
+      {/* Warm Sunlit Foodcourt Header */}
+      <div className="hero-foodcourt border-b border-orange-200/70">
         <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 py-5 sm:py-6 space-y-4">
           <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
             <div>
               <div className="flex flex-wrap items-center gap-2 mb-1.5">
                 <OpenBadge />
                 <span
-                  className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold border tabular-nums ${
+                  className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-bold border tabular-nums ${
                     breakCountdown.isNowBreak
-                      ? "bg-emerald-50 text-emerald-800 border-emerald-200"
-                      : "bg-[#FAF5F6] text-[#6B1D2F] border-[#6B1D2F]/20"
+                      ? "bg-emerald-100/80 text-emerald-900 border-emerald-200"
+                      : "bg-orange-100/80 text-[#C2410C] border-orange-200"
                   }`}
                 >
                   <Clock className="w-3.5 h-3.5 shrink-0" />
@@ -486,7 +487,7 @@ export function MenuSection({
                 <button
                   type="button"
                   onClick={onOpenSeats}
-                  className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-emerald-50 text-emerald-800 border border-emerald-200 hover:bg-emerald-100 transition-colors cursor-pointer"
+                  className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-bold bg-emerald-100/80 text-emerald-900 border border-emerald-200 hover:bg-emerald-200/80 transition-colors cursor-pointer"
                 >
                   <Armchair className="w-3.5 h-3.5" />
                   <span className="tabular-nums">
@@ -496,7 +497,7 @@ export function MenuSection({
                 <button
                   type="button"
                   onClick={onOpenPlanner}
-                  className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-[#6B1D2F]/8 text-[#6B1D2F] hover:bg-[#6B1D2F]/15 transition-colors cursor-pointer"
+                  className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-bold bg-amber-100 text-amber-900 border border-amber-200 hover:bg-amber-200/80 transition-colors cursor-pointer"
                 >
                   <Wand2 className="w-3.5 h-3.5" />
                   <span>{t("Ақылды таңдау")}</span>
@@ -506,17 +507,17 @@ export function MenuSection({
                     type="button"
                     aria-pressed={onlyFavs}
                     onClick={() => setOnlyFavs((v) => !v)}
-                    className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold border transition-colors cursor-pointer ${
+                    className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-bold border transition-colors cursor-pointer ${
                       onlyFavs
-                        ? "bg-[#6B1D2F] text-white border-[#6B1D2F]"
-                        : "bg-white text-[#181416] border-stone-200 hover:border-[#6B1D2F]/40"
+                        ? "bg-[#E11D74] text-white border-[#E11D74]"
+                        : "bg-pink-50 text-pink-700 border-pink-200 hover:border-pink-300"
                     }`}
                   >
                     <Heart
                       className={`w-3.5 h-3.5 ${
                         onlyFavs
                           ? "fill-white text-white"
-                          : "text-[#6B1D2F] fill-[#6B1D2F]"
+                          : "text-[#E11D74] fill-[#E11D74]"
                       }`}
                     />
                     <span className="tabular-nums">
@@ -529,18 +530,18 @@ export function MenuSection({
                     <button
                       type="button"
                       onClick={onOpenProfile}
-                      className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-amber-50 text-amber-900 border border-amber-200 hover:bg-amber-100 transition-colors cursor-pointer"
+                      className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-bold bg-white text-[#231815] border border-orange-200 hover:border-[#F05A28] transition-colors cursor-pointer shadow-xs"
                     >
                       {(loyaltyPoints ?? 0) > 0 ? (
                         <>
-                          <Coins className="w-3.5 h-3.5 text-amber-600" />
+                          <Coins className="w-3.5 h-3.5 text-amber-500" />
                           <span className="font-mono tabular-nums">
                             {loyaltyPoints} {t("балл")}
                           </span>
                         </>
                       ) : (
                         <>
-                          <User className="w-3.5 h-3.5 text-[#6B1D2F]" />
+                          <User className="w-3.5 h-3.5 text-[#F05A28]" />
                           <span className="truncate max-w-[120px]">
                             {studentName?.trim().split(/\s+/)[0]}
                           </span>
@@ -549,7 +550,7 @@ export function MenuSection({
                     </button>
                   )}
               </div>
-              <h1 className="font-display text-2xl sm:text-3xl font-bold text-[#181416] tracking-tight">
+              <h1 className="font-display text-2xl sm:text-3xl font-extrabold text-[#231815] tracking-tight">
                 {t("Yessenov Buffet · Мәзір")}
               </h1>
               <p className="mt-1 text-xs sm:text-sm text-stone-600">
@@ -561,8 +562,8 @@ export function MenuSection({
             <div className="flex items-center gap-2 w-full lg:w-auto">
               <div className="relative flex-1 lg:w-72">
                 <Search
-                  className="w-4 h-4 text-stone-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none"
-                  strokeWidth={1.8}
+                  className="w-4 h-4 text-orange-500 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none"
+                  strokeWidth={2}
                 />
                 <input
                   type="search"
@@ -570,7 +571,7 @@ export function MenuSection({
                   onChange={(e) => setQuery(e.target.value)}
                   placeholder={t("Өнім, кофе немесе құрам...")}
                   aria-label={t("Мәзірден іздеу")}
-                  className="w-full pl-10 pr-4 py-2.5 text-sm bg-[#F7F5F4] border border-stone-200 rounded-xl text-[#181416] placeholder:text-stone-400 focus:outline-none focus:bg-white focus:border-[#6B1D2F] transition-colors"
+                  className="w-full pl-10 pr-4 py-2.5 text-sm bg-white border border-orange-200/80 rounded-2xl text-[#231815] placeholder:text-stone-400 focus:outline-none focus:border-[#F05A28] shadow-xs transition-colors"
                 />
               </div>
 
@@ -578,16 +579,16 @@ export function MenuSection({
                 type="button"
                 aria-expanded={showFilters}
                 onClick={() => setShowFilters((v) => !v)}
-                className={`inline-flex items-center gap-1.5 px-3.5 py-2.5 text-xs sm:text-sm font-semibold rounded-xl border transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                className={`inline-flex items-center gap-1.5 px-3.5 py-2.5 text-xs sm:text-sm font-bold rounded-2xl border transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                   showFilters || activeExtraFiltersCount > 0
-                    ? "bg-[#181416] text-white border-[#181416]"
-                    : "bg-white text-[#181416] border-stone-200 hover:border-stone-300"
+                    ? "bg-[#F05A28] text-white border-[#F05A28] shadow-xs"
+                    : "bg-white text-[#231815] border-orange-200/80 hover:border-[#F05A28]"
                 }`}
               >
                 <SlidersHorizontal className="w-4 h-4" />
                 <span className="hidden sm:inline">{t("Сүзгілер")}</span>
                 {activeExtraFiltersCount > 0 && (
-                  <span className="px-1.5 py-0.5 rounded-full text-[11px] font-mono bg-[#6B1D2F] text-white">
+                  <span className="px-1.5 py-0.5 rounded-full text-[11px] font-mono bg-white/25 text-white">
                     {activeExtraFiltersCount}
                   </span>
                 )}
@@ -607,16 +608,16 @@ export function MenuSection({
                     ? t("Жаңа піскенде хабарлау қосулы")
                     : t("Жаңа піскенде хабарландыруды қосу")
                 }
-                className={`p-2.5 rounded-xl border transition-colors shrink-0 cursor-pointer ${
+                className={`p-2.5 rounded-2xl border transition-colors shrink-0 cursor-pointer ${
                   notificationsEnabled
-                    ? "bg-[#6B1D2F] text-white border-[#6B1D2F]"
-                    : "bg-white text-stone-700 border-stone-200 hover:border-stone-300"
+                    ? "bg-[#F05A28] text-white border-[#F05A28]"
+                    : "bg-white text-[#231815] border-orange-200/80 hover:border-[#F05A28]"
                 }`}
               >
                 {notificationsEnabled ? (
                   <BellRing className="w-4 h-4" />
                 ) : (
-                  <Bell className="w-4 h-4 text-[#6B1D2F]" />
+                  <Bell className="w-4 h-4 text-[#F05A28]" />
                 )}
               </button>
             </div>
@@ -624,17 +625,17 @@ export function MenuSection({
 
           {/* Sleek Single-Line Live Fresh-Bake Strip */}
           {latestAlert && dismissedAlertId !== latestAlert.id && (
-            <div className="flex items-center justify-between gap-3 bg-[#6B1D2F]/[0.05] border border-[#6B1D2F]/15 rounded-xl px-3.5 py-2 text-xs">
+            <div className="flex items-center justify-between gap-3 bg-gradient-to-r from-orange-50 via-amber-50/90 to-rose-50/80 border border-orange-200/80 rounded-2xl px-3.5 py-2 text-xs shadow-xs">
               <div className="flex items-center gap-2 min-w-0">
-                <Sparkles className="w-3.5 h-3.5 text-[#6B1D2F] shrink-0" />
-                <p className="text-[#181416] font-medium truncate">
+                <Sparkles className="w-4 h-4 text-[#F05A28] shrink-0" />
+                <p className="text-[#231815] font-semibold truncate">
                   {t("Жаңа піскен өнім: {name} ({qty} дана) — {venue} сөресінде!", {
                     name: t(latestAlert.dishName),
                     qty: latestAlert.quantity,
                     venue: latestAlert.venue,
                   })}
                 </p>
-                <span className="hidden sm:inline font-mono tabular-nums text-stone-500 shrink-0">
+                <span className="hidden sm:inline font-mono tabular-nums text-orange-700/80 shrink-0">
                   · {formatClock(latestAlert.announcedAt)}
                 </span>
               </div>
@@ -642,7 +643,7 @@ export function MenuSection({
                 type="button"
                 onClick={() => setDismissedAlertId(latestAlert.id)}
                 aria-label={t("Хабарламаны жабу")}
-                className="text-stone-400 hover:text-[#181416] p-0.5 cursor-pointer shrink-0"
+                className="text-orange-700/70 hover:text-[#231815] p-0.5 cursor-pointer shrink-0"
               >
                 <X className="w-3.5 h-3.5" />
               </button>
@@ -651,13 +652,13 @@ export function MenuSection({
 
           {/* Active Allergen Filter Indicator Chip */}
           {excludedAllergens.length > 0 && (
-            <div className="flex flex-wrap items-center justify-between gap-2 bg-stone-100 border border-stone-200 rounded-xl px-3.5 py-2 text-xs">
+            <div className="flex flex-wrap items-center justify-between gap-2 bg-[#FFF3E6] border border-orange-200/80 rounded-2xl px-3.5 py-2 text-xs">
               <div className="flex flex-wrap items-center gap-1.5 min-w-0">
-                <ShieldAlert className="w-3.5 h-3.5 text-[#6B1D2F] shrink-0" />
-                <span className="font-medium text-stone-700">
+                <ShieldAlert className="w-3.5 h-3.5 text-[#F05A28] shrink-0" />
+                <span className="font-semibold text-stone-700">
                   {t("Аллергенсіз сүзу белсенді:")}
                 </span>
-                <span className="font-semibold text-[#181416]">
+                <span className="font-bold text-[#231815]">
                   {excludedAllergens
                     .map((key) => {
                       const rule = ALLERGEN_FILTER_RULES.find(
@@ -672,7 +673,7 @@ export function MenuSection({
                 type="button"
                 onClick={() => setExcludedAllergens([])}
                 aria-label={t("Аллерген сүзгісін өшіру")}
-                className="inline-flex items-center gap-1 text-stone-500 hover:text-[#6B1D2F] font-semibold cursor-pointer shrink-0"
+                className="inline-flex items-center gap-1 text-[#D94618] hover:underline font-bold cursor-pointer shrink-0"
               >
                 <span>{t("Өшіру")}</span>
                 <X className="w-3.5 h-3.5" />
@@ -682,14 +683,14 @@ export function MenuSection({
 
           {/* Collapsible Filter Drawer */}
           {showFilters && (
-            <div className="bg-[#F7F5F4] border border-stone-200 rounded-2xl p-4 space-y-3.5 text-xs animate-fade-in">
+            <div className="bg-white/95 border border-orange-200/80 rounded-3xl food-card p-4 space-y-3.5 text-xs animate-fade-in">
               <div className="flex flex-wrap items-center gap-x-5 gap-y-3">
-                <label className="inline-flex items-center gap-2 text-stone-700 font-medium">
+                <label className="inline-flex items-center gap-2 text-stone-700 font-semibold">
                   <span>{t("Сұрыптау")}</span>
                   <select
                     value={sortBy}
                     onChange={(e) => setSortBy(e.target.value as typeof sortBy)}
-                    className="px-2.5 py-1.5 bg-white border border-stone-200 rounded-lg text-xs focus:outline-none focus:border-[#6B1D2F]"
+                    className="px-3 py-1.5 bg-[#FFF6EC] border border-orange-200/80 rounded-xl text-xs font-semibold text-[#231815] focus:outline-none focus:border-[#F05A28]"
                   >
                     <option value="default">{t("Әдепкі")}</option>
                     <option value="price_asc">{t("Баға: арзаннан қымбатқа")}</option>
@@ -698,7 +699,7 @@ export function MenuSection({
                   </select>
                 </label>
 
-                <label className="inline-flex items-center gap-2.5 text-stone-700 font-medium">
+                <label className="inline-flex items-center gap-2.5 text-stone-700 font-semibold">
                   <span>
                     {maxPrice === null
                       ? t("Бағасы: кез келген")
@@ -717,7 +718,7 @@ export function MenuSection({
                       setMaxPrice(v >= priceCeiling ? null : v);
                     }}
                     aria-label={t("Максималды баға")}
-                    className="accent-[#6B1D2F] w-32 sm:w-40"
+                    className="accent-[#F05A28] w-32 sm:w-40"
                   />
                 </label>
 
@@ -744,10 +745,10 @@ export function MenuSection({
                       type="button"
                       aria-pressed={chip.on}
                       onClick={() => chip.set(!chip.on)}
-                      className={`px-3 py-1.5 font-semibold rounded-full border transition-colors cursor-pointer ${
+                      className={`px-3 py-1.5 font-bold rounded-full border transition-colors cursor-pointer ${
                         chip.on
-                          ? "bg-[#6B1D2F] text-white border-[#6B1D2F]"
-                          : "bg-white text-stone-700 border-stone-200 hover:border-stone-300"
+                          ? "bg-[#F05A28] text-white border-[#F05A28]"
+                          : "bg-[#FFF6EC] text-stone-700 border-orange-200/70 hover:border-orange-300"
                       }`}
                     >
                       {chip.label}
@@ -756,9 +757,9 @@ export function MenuSection({
                 </div>
               </div>
 
-              <div className="flex flex-wrap items-center justify-between gap-3 pt-2.5 border-t border-stone-200">
+              <div className="flex flex-wrap items-center justify-between gap-3 pt-2.5 border-t border-orange-200/60">
                 <div className="flex flex-wrap items-center gap-1.5">
-                  <span className="text-stone-500 font-medium mr-1">
+                  <span className="text-stone-500 font-semibold mr-1">
                     {t("Аллергенсіз:")}
                   </span>
                   {ALLERGEN_FILTER_RULES.map((rule) => {
@@ -769,10 +770,10 @@ export function MenuSection({
                         type="button"
                         aria-pressed={active}
                         onClick={() => toggleAllergen(rule.key)}
-                        className={`px-3 py-1 font-semibold rounded-full border transition-colors cursor-pointer ${
+                        className={`px-3 py-1 font-bold rounded-full border transition-colors cursor-pointer ${
                           active
-                            ? "bg-[#181416] text-white border-[#181416]"
-                            : "bg-white text-stone-700 border-stone-200 hover:border-stone-300"
+                            ? "bg-[#231815] text-white border-[#231815]"
+                            : "bg-[#FFF6EC] text-stone-700 border-orange-200/70 hover:border-orange-300"
                         }`}
                       >
                         {t(rule.label)}
@@ -785,7 +786,7 @@ export function MenuSection({
                   <button
                     type="button"
                     onClick={resetFilters}
-                    className="text-[#6B1D2F] font-semibold hover:underline cursor-pointer"
+                    className="text-[#F05A28] font-bold hover:underline cursor-pointer"
                   >
                     {t("Сүзгілерді тазалау")}
                   </button>
@@ -801,12 +802,12 @@ export function MenuSection({
         {/* 4 Brand Cards Strip */}
         <div className="flex items-center justify-between gap-2 mb-3">
           <div className="flex items-center gap-2">
-            <h2 className="font-display text-sm sm:text-base font-bold text-[#181416]">
+            <h2 className="font-display text-sm sm:text-base font-extrabold text-[#231815]">
               {t("Нүктені таңдаңыз")}
             </h2>
             {(activeVenue === "Барлығы" || activeVenue === "CANTEEN") && (
-              <span className="hidden sm:inline-flex items-center gap-1 text-[11px] font-medium text-stone-600 bg-white border border-stone-200 rounded-full px-2.5 py-0.5">
-                <Flame className="w-3 h-3 text-[#6B1D2F]" />
+              <span className="hidden sm:inline-flex items-center gap-1 text-[11px] font-semibold text-amber-900 bg-amber-100/80 border border-amber-200 rounded-full px-2.5 py-0.5">
+                <Flame className="w-3 h-3 text-[#F05A28]" />
                 {t("2 микротолқын · тегін жылыту")}
               </span>
             )}
@@ -815,7 +816,7 @@ export function MenuSection({
             <button
               type="button"
               onClick={() => handleVenueSelect("Барлығы")}
-              className="text-xs font-semibold text-[#6B1D2F] hover:underline cursor-pointer"
+              className="text-xs font-bold text-[#F05A28] hover:underline cursor-pointer"
             >
               {t("Барлық нүктелер ({n})", { n: items.length })}
             </button>
@@ -826,13 +827,14 @@ export function MenuSection({
           {VENUE_CARDS.map((card) => {
             const isSelected = activeVenue === card.id;
             const count = venueCounts[card.id] ?? 0;
+            const vTheme = getVenueTheme(card.id);
             return (
               <div
                 key={card.id}
-                className={`group bg-white rounded-2xl border overflow-hidden transition-all flex flex-col justify-between ${
+                className={`group bg-white rounded-3xl border overflow-hidden food-card food-card-hover flex flex-col justify-between ${
                   isSelected
-                    ? "border-[#6B1D2F] ring-2 ring-[#6B1D2F]/20 shadow-sm"
-                    : "border-stone-200 hover:border-stone-300"
+                    ? vTheme.cardSelectedClass
+                    : "border-orange-200/70 hover:border-orange-300"
                 }`}
               >
                 <button
@@ -842,43 +844,47 @@ export function MenuSection({
                   }
                   className="text-left cursor-pointer w-full"
                 >
-                  <div className="relative aspect-[16/9] bg-stone-200 overflow-hidden">
+                  <div className="relative aspect-[16/9] bg-[#FFF3E6] overflow-hidden">
                     <SafeImage
                       src={card.image}
                       alt={card.title}
                       fallbackTitle={card.title}
-                      className="w-full h-full object-cover group-hover:scale-[1.03] transition-transform duration-300"
+                      className="w-full h-full object-cover group-hover:scale-[1.04] transition-transform duration-300"
                     />
-                    <div className="absolute inset-0 bg-gradient-to-t from-black/75 via-black/20 to-transparent" />
-                    <span className="absolute top-2 right-2 px-2 py-0.5 rounded-full text-[10px] font-mono font-semibold bg-black/55 text-white backdrop-blur-xs">
+                    <div
+                      className={`absolute inset-0 bg-gradient-to-t ${vTheme.overlayGradient}`}
+                    />
+                    <span
+                      className={`absolute top-2.5 right-2.5 px-2.5 py-0.5 rounded-full text-[10px] font-mono font-bold shadow-xs ${vTheme.tagBg}`}
+                    >
                       {t(card.floor)}
                     </span>
                     <div className="absolute inset-x-3 bottom-2.5 text-white">
-                      <p className="font-display text-sm sm:text-base font-bold leading-tight">
+                      <p className="font-display text-sm sm:text-base font-extrabold leading-tight">
                         {card.title}
                       </p>
-                      <p className="text-[11px] text-white/85 truncate mt-0.5">
+                      <p className="text-[11px] text-white/90 truncate mt-0.5">
                         {t(card.subtitle)}
                       </p>
                     </div>
                   </div>
                 </button>
-                <div className="px-3 py-2 flex items-center justify-between gap-2 text-[11px] bg-white">
-                  <span className="font-mono tabular-nums font-semibold text-stone-600">
+                <div className="px-3.5 py-2.5 flex items-center justify-between gap-2 text-[11px] bg-white">
+                  <span className="font-mono tabular-nums font-bold text-stone-600">
                     {t("{n} өнім", { n: count })}
                   </span>
                   {card.boardKey ? (
                     <button
                       type="button"
                       onClick={() => setShowBoardPhoto(card.boardKey ?? null)}
-                      className="font-semibold text-[#6B1D2F] hover:underline cursor-pointer"
+                      className="font-bold text-[#F05A28] hover:underline cursor-pointer"
                     >
                       {t("Баға тақтасы")}
                     </button>
                   ) : (
                     <span
-                      className={`font-semibold ${
-                        isSelected ? "text-[#6B1D2F]" : "text-stone-400"
+                      className={`font-bold ${
+                        isSelected ? "text-[#F05A28]" : "text-stone-400"
                       }`}
                     >
                       {isSelected ? t("Таңдалды") : t("Таңдау")}
@@ -893,10 +899,10 @@ export function MenuSection({
         {/* 3-card Student WOW Features Launch Strip */}
         <div className="mb-7">
           <div className="flex items-center justify-between gap-2 mb-2.5">
-            <h2 className="font-display text-sm sm:text-base font-bold text-[#181416]">
+            <h2 className="font-display text-sm sm:text-base font-extrabold text-[#231815]">
               {t("Студенттік фишкалар")}
             </h2>
-            <span className="text-[11px] font-semibold text-[#6B1D2F]">
+            <span className="text-[11px] font-bold text-[#F05A28]">
               {t("2D конструктор · Рулетка · Факультеттер")}
             </span>
           </div>
@@ -904,21 +910,21 @@ export function MenuSection({
             <button
               type="button"
               onClick={() => onOpenDrinkBuilder?.()}
-              className="group text-left rounded-2xl border border-[#6B1D2F]/20 bg-white hover:border-[#6B1D2F] hover:shadow-sm p-3.5 sm:p-4 flex items-start gap-3 transition-all cursor-pointer"
+              className="group text-left rounded-3xl border border-pink-200/80 bg-gradient-to-br from-pink-50 via-rose-50/70 to-white food-card food-card-hover p-3.5 sm:p-4 flex items-start gap-3 cursor-pointer"
             >
-              <div className="w-10 h-10 rounded-xl bg-[#6B1D2F]/10 text-[#6B1D2F] group-hover:bg-[#6B1D2F] group-hover:text-white flex items-center justify-center shrink-0 transition-colors">
+              <div className="w-10 h-10 rounded-2xl bg-[#E11D74] text-white shadow-sm shadow-pink-500/25 flex items-center justify-center shrink-0 transition-transform group-hover:scale-105">
                 <CupSoda className="w-5 h-5" />
               </div>
               <div className="min-w-0 flex-1">
                 <div className="flex items-center justify-between gap-2">
-                  <p className="font-display text-sm font-bold text-[#181416]">
+                  <p className="font-display text-sm font-extrabold text-[#231815]">
                     {t("Авторлық сусын")}
                   </p>
-                  <span className="text-[11px] font-semibold text-[#6B1D2F] shrink-0">
+                  <span className="text-[11px] font-bold text-[#E11D74] shrink-0">
                     {t("Құрастыру →")}
                   </span>
                 </div>
-                <p className="text-xs text-stone-500 mt-1 leading-snug">
+                <p className="text-xs text-stone-600 mt-1 leading-snug">
                   {t("2D стақан · сироп, боба және өз атауыңыз")}
                 </p>
               </div>
@@ -927,17 +933,17 @@ export function MenuSection({
             <button
               type="button"
               onClick={() => onOpenRoulette?.()}
-              className="group text-left rounded-2xl border border-amber-300/60 bg-amber-50/50 hover:border-[#6B1D2F] hover:bg-white hover:shadow-sm p-3.5 sm:p-4 flex items-start gap-3 transition-all cursor-pointer"
+              className="group text-left rounded-3xl border border-amber-200/80 bg-gradient-to-br from-amber-50 via-orange-50/70 to-white food-card food-card-hover p-3.5 sm:p-4 flex items-start gap-3 cursor-pointer"
             >
-              <div className="w-10 h-10 rounded-xl bg-amber-500 text-white group-hover:bg-[#6B1D2F] flex items-center justify-center shrink-0 transition-colors">
+              <div className="w-10 h-10 rounded-2xl bg-[#F59E0B] text-white shadow-sm shadow-amber-500/25 flex items-center justify-center shrink-0 transition-transform group-hover:scale-105">
                 <Dices className="w-5 h-5" />
               </div>
               <div className="min-w-0 flex-1">
                 <div className="flex items-center justify-between gap-2">
-                  <p className="font-display text-sm font-bold text-[#181416]">
+                  <p className="font-display text-sm font-extrabold text-[#231815]">
                     {t("Үзіліс рулеткасы")}
                   </p>
-                  <span className="text-[11px] font-semibold text-[#6B1D2F] shrink-0">
+                  <span className="text-[11px] font-bold text-[#D94618] shrink-0">
                     {t("Айналдыру →")}
                   </span>
                 </div>
@@ -950,32 +956,32 @@ export function MenuSection({
             <button
               type="button"
               onClick={() => onOpenProfile?.()}
-              className="group text-left rounded-2xl border border-stone-200 bg-[#181416] text-white hover:border-[#6B1D2F] p-3.5 sm:p-4 flex items-start gap-3 transition-all cursor-pointer"
+              className="group text-left rounded-3xl bg-gradient-to-br from-[#F05A28] via-[#E84545] to-[#D92D6B] text-white shadow-lg shadow-orange-500/20 food-card-hover p-3.5 sm:p-4 flex items-start gap-3 cursor-pointer"
             >
-              <div className="w-10 h-10 rounded-xl bg-white/10 text-amber-300 flex items-center justify-center shrink-0">
+              <div className="w-10 h-10 rounded-2xl bg-white/20 border border-white/25 text-amber-200 flex items-center justify-center shrink-0">
                 <Award className="w-5 h-5" />
               </div>
               <div className="min-w-0 flex-1">
                 <div className="flex items-center justify-between gap-2">
-                  <p className="font-display text-sm font-bold truncate">
+                  <p className="font-display text-sm font-extrabold truncate">
                     {gamificationSummary
                       ? `Lv.${gamificationSummary.rank.level} · ${t(gamificationSummary.rank.title)}`
                       : t("Кампус деңгейі")}
                   </p>
                   {gamificationSummary && (
-                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-amber-400/20 text-amber-300 text-[10px] font-mono font-bold shrink-0">
+                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-white/20 text-amber-100 text-[10px] font-mono font-bold shrink-0">
                       <Flame className="w-3 h-3" />
                       {gamificationSummary.state.streakDays} {t("күн")}
                     </span>
                   )}
                 </div>
-                <p className="text-xs text-stone-300 mt-1 flex items-center justify-between gap-2">
+                <p className="text-xs text-white/85 mt-1 flex items-center justify-between gap-2">
                   <span className="font-mono tabular-nums">
                     {gamificationSummary
                       ? `${gamificationSummary.xp} XP · ${gamificationSummary.unlockedCount}/${gamificationSummary.totalAchievements}`
                       : t("Бейдждер мен XP")}
                   </span>
-                  <span className="text-[11px] font-semibold text-[#F4B8C4] shrink-0">
+                  <span className="text-[11px] font-bold text-amber-200 shrink-0">
                     {t("Факультеттер рейтингі →")}
                   </span>
                 </p>
@@ -988,9 +994,9 @@ export function MenuSection({
         {!filtersActive && (
           <div className="mb-7 space-y-5">
             {dailySpecials.length > 0 && (
-              <div className="rounded-2xl border border-[#6B1D2F]/20 bg-[#6B1D2F]/[0.04] p-4">
+              <div className="rounded-3xl border border-orange-200/80 bg-gradient-to-r from-[#FFF3E0] via-[#FFF9EE] to-[#FFF1F5] p-4 sm:p-5 food-card">
                 <div className="flex items-center justify-between gap-2 mb-3">
-                  <h2 className="font-display text-sm sm:text-base font-bold text-[#6B1D2F]">
+                  <h2 className="font-display text-sm sm:text-base font-extrabold text-[#D94618]">
                     {t("Күн ұсынысы")}
                   </h2>
                 </div>
@@ -1001,26 +1007,26 @@ export function MenuSection({
                       <div
                         key={item.id}
                         onClick={() => onSelectDish(item)}
-                        className="shrink-0 flex items-center gap-3 bg-white border border-stone-200 rounded-xl pl-2 pr-3 py-2 cursor-pointer hover:border-[#6B1D2F]/40 transition-colors"
+                        className="shrink-0 flex items-center gap-3 bg-white border border-orange-200/70 rounded-2xl pl-2 pr-3 py-2 cursor-pointer hover:border-[#F05A28] shadow-xs transition-colors"
                       >
                         <SafeImage
                           src={item.image}
                           alt={t(item.name)}
                           fallbackTitle={t(item.name)}
-                          className="w-11 h-11 rounded-lg object-cover"
+                          className="w-11 h-11 rounded-xl object-cover"
                         />
                         <div className="min-w-0">
-                          <p className="text-xs sm:text-sm font-semibold text-[#181416] truncate max-w-[11rem]">
+                          <p className="text-xs sm:text-sm font-bold text-[#231815] truncate max-w-[11rem]">
                             {t(item.name)}
                           </p>
                           <p className="text-xs tabular-nums">
-                            <span className="font-semibold text-[#6B1D2F]">
+                            <span className="font-extrabold text-[#F05A28]">
                               {pr.price.toLocaleString("ru-RU")} ₸
                             </span>{" "}
                             <span className="line-through text-stone-400">
                               {pr.basePrice.toLocaleString("ru-RU")} ₸
                             </span>{" "}
-                            <span className="text-[#6B1D2F]">
+                            <span className="font-bold text-[#E11D74]">
                               −{item.dailyDiscountPercent}%
                             </span>
                           </p>
@@ -1029,7 +1035,7 @@ export function MenuSection({
                           type="button"
                           onClick={(e) => handleQuickAdd(e, item)}
                           aria-label={t("Себетке")}
-                          className="ml-1 p-2 rounded-lg bg-[#6B1D2F] text-white hover:bg-[#521422] cursor-pointer"
+                          className="btn-juicy ml-1 p-2 rounded-full text-white cursor-pointer"
                         >
                           <Plus className="w-3.5 h-3.5" />
                         </button>
@@ -1042,10 +1048,10 @@ export function MenuSection({
 
             <div>
               <div className="flex items-center justify-between gap-2 mb-3">
-                <h2 className="font-display text-sm sm:text-base font-bold text-[#181416]">
+                <h2 className="font-display text-sm sm:text-base font-extrabold text-[#231815]">
                   {t("Студенттік комболар")}
                 </h2>
-                <span className="text-[11px] sm:text-xs text-stone-500">
+                <span className="text-[11px] sm:text-xs font-medium text-stone-500">
                   {t("Себетте автоматты түрде есептеледі")}
                 </span>
               </div>
@@ -1080,18 +1086,18 @@ export function MenuSection({
                   return (
                     <article
                       key={combo.id}
-                      className="min-w-[260px] sm:min-w-[280px] md:min-w-0 snap-start bg-white border border-stone-200 rounded-2xl p-4 flex flex-col justify-between gap-3"
+                      className="min-w-[260px] sm:min-w-[280px] md:min-w-0 snap-start bg-white border border-orange-200/70 rounded-3xl food-card food-card-hover p-4 flex flex-col justify-between gap-3"
                     >
                       <div>
                         <div className="flex items-center justify-between gap-2">
-                          <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-[#6B1D2F]/10 text-[#6B1D2F]">
+                          <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-orange-100 text-[#D94618]">
                             {t(combo.badge)}
                           </span>
-                          <span className="px-2 py-0.5 rounded-full text-[11px] font-mono font-bold bg-emerald-100 text-emerald-800">
+                          <span className="px-2.5 py-0.5 rounded-full text-[11px] font-mono font-bold bg-emerald-100 text-emerald-800">
                             −{combo.discount} ₸
                           </span>
                         </div>
-                        <h3 className="mt-2 font-display text-sm font-bold text-[#181416]">
+                        <h3 className="mt-2 font-display text-sm font-extrabold text-[#231815]">
                           {t(combo.name)}
                         </h3>
                         <div className="mt-2 flex items-center -space-x-2">
@@ -1103,7 +1109,7 @@ export function MenuSection({
                                   src={r.dish.image}
                                   alt={t(r.dish.name)}
                                   fallbackTitle={t(r.dish.name)}
-                                  className="w-8 h-8 rounded-lg object-cover border-2 border-white shadow-xs"
+                                  className="w-8 h-8 rounded-xl object-cover border-2 border-white shadow-xs"
                                 />
                               )
                           )}
@@ -1117,9 +1123,9 @@ export function MenuSection({
                         </div>
                       </div>
 
-                      <div className="pt-2.5 border-t border-stone-100 flex items-center justify-between gap-2">
+                      <div className="pt-2.5 border-t border-orange-100 flex items-center justify-between gap-2">
                         <div className="flex items-baseline gap-1.5">
-                          <span className="font-mono tabular-nums text-sm sm:text-base font-bold text-[#181416]">
+                          <span className="font-mono tabular-nums text-sm sm:text-base font-extrabold text-[#231815]">
                             {comboPrice.toLocaleString("ru-RU")} ₸
                           </span>
                           <span className="font-mono tabular-nums text-[11px] text-stone-400 line-through">
@@ -1130,10 +1136,10 @@ export function MenuSection({
                           type="button"
                           disabled={!comboAvailable}
                           onClick={() => handleQuickAddCombo(combo)}
-                          className={`inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-semibold rounded-xl transition-colors whitespace-nowrap shrink-0 cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed ${
+                          className={`inline-flex items-center gap-1 px-3 py-1.5 text-xs font-bold rounded-full transition-all whitespace-nowrap shrink-0 cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed ${
                             isAdded
-                              ? "bg-emerald-700 text-white"
-                              : "bg-[#6B1D2F] hover:bg-[#521422] text-white"
+                              ? "bg-emerald-600 text-white"
+                              : "btn-juicy text-white"
                           }`}
                         >
                           {!comboAvailable ? (
@@ -1159,8 +1165,8 @@ export function MenuSection({
           </div>
         )}
 
-        {/* Full-Width Sticky Category Pill Rail (separate from venue cards!) */}
-        <div className="sticky top-16 z-20 -mx-3 px-3 sm:mx-0 sm:px-0 py-2.5 mb-5 bg-[#F7F5F4]/95 backdrop-blur-md border-y border-stone-200/70">
+        {/* Full-Width Sticky Category Pill Rail */}
+        <div className="sticky top-16 z-20 -mx-3 px-3 sm:mx-0 sm:px-0 py-2.5 mb-5 bg-[#FFFBF5]/95 backdrop-blur-md border-y border-orange-200/60">
           <div
             role="tablist"
             aria-label={t("Мәзір санаттары")}
@@ -1176,16 +1182,16 @@ export function MenuSection({
                   aria-selected={isActive}
                   type="button"
                   onClick={() => setActiveCategory(category)}
-                  className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-semibold rounded-full border transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                  className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-bold rounded-full border transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                     isActive
-                      ? "bg-[#181416] text-white border-[#181416]"
-                      : "bg-white text-stone-700 border-stone-200 hover:border-stone-300"
+                      ? "bg-[#F05A28] text-white border-[#F05A28] shadow-xs"
+                      : "bg-white text-stone-700 border-orange-200/70 hover:border-orange-300"
                   }`}
                 >
                   <span>{t(category)}</span>
                   <span
                     className={`font-mono tabular-nums text-[10px] ${
-                      isActive ? "text-stone-300" : "text-stone-400"
+                      isActive ? "text-orange-100" : "text-stone-400"
                     }`}
                   >
                     {cnt}
@@ -1198,7 +1204,7 @@ export function MenuSection({
 
         {/* Active Filter Summary Header */}
         <div className="flex flex-wrap items-center justify-between gap-2 mb-4 text-xs">
-          <span className="text-stone-500 font-medium tabular-nums">
+          <span className="text-stone-500 font-semibold tabular-nums">
             {t("Көрсетілгені: {shown} / {total}", {
               shown: displayedItems.length,
               total: filtered.length,
@@ -1208,7 +1214,7 @@ export function MenuSection({
             <button
               type="button"
               onClick={resetFilters}
-              className="text-[#6B1D2F] font-semibold hover:underline cursor-pointer"
+              className="text-[#F05A28] font-bold hover:underline cursor-pointer"
             >
               {t("Сүзгілерді тазалау")}
             </button>
@@ -1217,8 +1223,8 @@ export function MenuSection({
 
         {/* Product Grid */}
         {filtered.length === 0 ? (
-          <div className="bg-white border border-stone-200 rounded-2xl py-14 px-6 text-center">
-            <p className="text-base font-semibold text-[#181416]">
+          <div className="bg-white border border-orange-200/70 rounded-3xl food-card py-14 px-6 text-center">
+            <p className="text-base font-bold text-[#231815]">
               {t("Сұранысыңыз бойынша өнім табылмады")}
             </p>
             <p className="mt-1 text-sm text-stone-500">
@@ -1227,7 +1233,7 @@ export function MenuSection({
             <button
               type="button"
               onClick={resetFilters}
-              className="mt-5 px-4 py-2 text-sm font-semibold text-white bg-[#6B1D2F] rounded-xl hover:bg-[#521422] transition-colors cursor-pointer"
+              className="btn-juicy mt-5 px-5 py-2.5 text-sm font-bold text-white rounded-full cursor-pointer"
             >
               {t("Барлық мәзірді көрсету")}
             </button>
@@ -1250,6 +1256,7 @@ export function MenuSection({
                 const qtyInCart = cart
                   .filter((e) => e.dish.id === item.id)
                   .reduce((sum, e) => sum + e.quantity, 0);
+                const venueTheme = getVenueTheme(item.venue);
 
                 const unavailable =
                   item.available === false ||
@@ -1274,14 +1281,14 @@ export function MenuSection({
                   <article
                     key={item.id}
                     onClick={() => onSelectDish(item)}
-                    className={`group bg-white border rounded-2xl overflow-hidden flex flex-col justify-between transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md cursor-pointer ${
+                    className={`group bg-white border rounded-3xl overflow-hidden flex flex-col justify-between food-card food-card-hover cursor-pointer ${
                       qtyInCart > 0
-                        ? "border-[#6B1D2F]/45 ring-1 ring-[#6B1D2F]/15"
-                        : "border-stone-200"
+                        ? "border-[#F05A28]/70 ring-2 ring-[#F05A28]/20"
+                        : "border-orange-200/60"
                     }`}
                   >
                     <div>
-                      <div className="relative aspect-square sm:aspect-[4/3] w-full overflow-hidden bg-stone-100">
+                      <div className="relative aspect-square sm:aspect-[4/3] w-full overflow-hidden bg-[#FFF6EC]">
                         <button
                           type="button"
                           aria-pressed={isFav}
@@ -1294,26 +1301,26 @@ export function MenuSection({
                             e.stopPropagation();
                             onToggleFavorite(item.id);
                           }}
-                          className="absolute top-2.5 right-2.5 z-10 w-8 h-8 inline-flex items-center justify-center rounded-full bg-white/90 hover:bg-white shadow-xs cursor-pointer"
+                          className="absolute top-2.5 right-2.5 z-10 w-8 h-8 inline-flex items-center justify-center rounded-full bg-white/95 hover:bg-white shadow-sm cursor-pointer"
                         >
                           <Heart
                             className={`w-4 h-4 ${
                               isFav
-                                ? "fill-[#6B1D2F] text-[#6B1D2F]"
-                                : "text-stone-500"
+                                ? "fill-[#E11D74] text-[#E11D74]"
+                                : "text-stone-400"
                             }`}
                           />
                         </button>
 
                         {topBadge && (
-                          <span className="absolute top-2.5 left-2.5 z-10 px-2 py-0.5 text-[10px] font-bold bg-[#6B1D2F] text-white rounded-full shadow-xs">
+                          <span className="absolute top-2.5 left-2.5 z-10 px-2.5 py-0.5 text-[10px] font-bold bg-[#F05A28] text-white rounded-full shadow-sm">
                             {topBadge}
                           </span>
                         )}
 
                         {unavailable && (
-                          <div className="absolute inset-0 z-[5] bg-white/75 flex items-center justify-center">
-                            <span className="px-2.5 py-1 text-xs font-semibold bg-[#181416] text-white rounded-lg">
+                          <div className="absolute inset-0 z-[5] bg-white/80 flex items-center justify-center">
+                            <span className="px-3 py-1 text-xs font-bold bg-[#231815] text-white rounded-full">
                               {t("Жоқ")}
                             </span>
                           </div>
@@ -1323,30 +1330,31 @@ export function MenuSection({
                           src={item.image}
                           alt={t(item.name)}
                           fallbackTitle={t(item.name)}
-                          className="w-full h-full object-cover group-hover:scale-[1.03] transition-transform duration-300"
+                          className="w-full h-full object-cover group-hover:scale-[1.04] transition-transform duration-300"
                         />
                       </div>
 
                       <div className="p-3 sm:p-4 pb-2 space-y-1.5">
                         <div className="flex items-center gap-1.5 text-[11px] text-stone-500 min-w-0">
-                          <span className="font-semibold text-[#6B1D2F] truncate">
+                          <span
+                            className={`px-2 py-0.5 rounded-full text-[10px] font-bold border truncate ${venueTheme.pillClass}`}
+                          >
                             {item.venue}
                           </span>
-                          <span aria-hidden="true">·</span>
-                          <span className="tabular-nums shrink-0">
+                          <span className="tabular-nums shrink-0 text-[10px] font-medium">
                             {item.nutrition.calories} {t("ккал")}
                           </span>
                           {item.rating && (
                             <span className="hidden sm:inline-flex items-center gap-1 ml-auto shrink-0">
                               <Stars value={item.rating.avg} />
-                              <span className="font-semibold tabular-nums">
+                              <span className="font-bold tabular-nums text-[#231815]">
                                 {item.rating.avg}
                               </span>
                             </span>
                           )}
                         </div>
 
-                        <h3 className="font-display text-[13px] sm:text-[15px] font-semibold text-[#181416] leading-snug line-clamp-2 min-h-[2.35rem]">
+                        <h3 className="font-display text-[13px] sm:text-[15px] font-extrabold text-[#231815] leading-snug line-clamp-2 min-h-[2.35rem]">
                           {t(item.name)}
                         </h3>
 
@@ -1354,14 +1362,14 @@ export function MenuSection({
                           <span className="truncate">{getOptionSummary(item)}</span>
                           {item.canMicrowave && (
                             <Flame
-                              className="w-3 h-3 text-[#6B1D2F] shrink-0"
+                              className="w-3 h-3 text-[#F05A28] shrink-0"
                               aria-label={t("Микротолқында жылытуға болады")}
                             />
                           )}
                           {!item.isMadeToOrder &&
                             pricing.isDiscounted &&
                             !pricing.isDailySpecial && (
-                              <span className="inline-flex items-center gap-0.5 text-[#6B1D2F] font-mono shrink-0 ml-auto">
+                              <span className="inline-flex items-center gap-0.5 text-[#D94618] font-mono font-semibold shrink-0 ml-auto">
                                 <Clock className="w-3 h-3" />
                                 {pricing.remainingMinutes}м
                               </span>
@@ -1372,7 +1380,7 @@ export function MenuSection({
 
                     <div className="px-3 sm:px-4 pb-3 sm:pb-4 pt-1 flex items-center justify-between gap-2">
                       <div className="flex flex-col leading-tight">
-                        <span className="font-mono tabular-nums text-sm sm:text-base font-bold text-[#181416]">
+                        <span className="font-mono tabular-nums text-sm sm:text-base font-extrabold text-[#231815]">
                           {pricing.price.toLocaleString("ru-RU")} ₸
                         </span>
                         {pricing.isDiscounted && (
@@ -1383,13 +1391,13 @@ export function MenuSection({
                       </div>
 
                       {unavailable ? (
-                        <span className="px-2.5 py-1.5 text-[11px] font-semibold rounded-xl bg-stone-100 text-stone-400">
+                        <span className="px-2.5 py-1.5 text-[11px] font-bold rounded-full bg-[#FFF3E6] text-stone-400">
                           {t("Жоқ")}
                         </span>
                       ) : qtyInCart > 0 && !hasMultiOptions ? (
                         <div
                           onClick={(e) => e.stopPropagation()}
-                          className="inline-flex items-center rounded-xl bg-[#6B1D2F] text-white overflow-hidden shadow-xs"
+                          className="inline-flex items-center rounded-full bg-[#F05A28] text-white overflow-hidden shadow-xs"
                         >
                           <button
                             type="button"
@@ -1397,7 +1405,7 @@ export function MenuSection({
                               onUpdateCartQuantity(defaultEntryKey, -1)
                             }
                             aria-label={t("Санын азайту")}
-                            className="w-7 h-8 sm:w-8 flex items-center justify-center hover:bg-[#521422] transition-colors cursor-pointer"
+                            className="w-7 h-8 sm:w-8 flex items-center justify-center hover:bg-[#D94618] transition-colors cursor-pointer"
                           >
                             <Minus className="w-3.5 h-3.5" />
                           </button>
@@ -1410,7 +1418,7 @@ export function MenuSection({
                               onUpdateCartQuantity(defaultEntryKey, 1)
                             }
                             aria-label={t("Санын көбейту")}
-                            className="w-7 h-8 sm:w-8 flex items-center justify-center hover:bg-[#521422] transition-colors cursor-pointer"
+                            className="w-7 h-8 sm:w-8 flex items-center justify-center hover:bg-[#D94618] transition-colors cursor-pointer"
                           >
                             <Plus className="w-3.5 h-3.5" />
                           </button>
@@ -1422,7 +1430,7 @@ export function MenuSection({
                             e.stopPropagation();
                             onSelectDish(item);
                           }}
-                          className="inline-flex items-center gap-1 px-2.5 h-8 rounded-xl bg-[#6B1D2F] hover:bg-[#521422] text-white text-xs font-bold transition-colors cursor-pointer"
+                          className="inline-flex items-center gap-1 px-2.5 h-8 rounded-full bg-[#F05A28] hover:bg-[#D94618] text-white text-xs font-bold transition-colors cursor-pointer"
                         >
                           <span className="font-mono tabular-nums">
                             {qtyInCart}
@@ -1439,7 +1447,7 @@ export function MenuSection({
                           aria-label={t("{name} нұсқасын таңдау", {
                             name: t(item.name),
                           })}
-                          className="inline-flex items-center gap-1 px-2.5 h-8 sm:h-9 rounded-xl bg-[#F7F5F4] hover:bg-[#6B1D2F] hover:text-white text-[#181416] text-xs font-semibold border border-stone-200/80 transition-colors cursor-pointer"
+                          className="inline-flex items-center gap-1 px-3 h-8 sm:h-9 rounded-full bg-[#FFF1E3] hover:bg-[#F05A28] hover:text-white text-[#D94618] text-xs font-bold border border-orange-200/80 transition-colors cursor-pointer"
                         >
                           <Plus className="w-3.5 h-3.5" />
                           <span className="hidden sm:inline">{t("Таңдау")}</span>
@@ -1451,10 +1459,10 @@ export function MenuSection({
                           aria-label={t("{name} себетке қосу", {
                             name: t(item.name),
                           })}
-                          className={`inline-flex items-center justify-center w-9 h-8 sm:h-9 rounded-xl transition-colors cursor-pointer ${
+                          className={`inline-flex items-center justify-center w-9 h-8 sm:h-9 rounded-full transition-colors cursor-pointer ${
                             isAdded
-                              ? "bg-[#6B1D2F] text-white"
-                              : "bg-[#F7F5F4] hover:bg-[#6B1D2F] hover:text-white text-[#181416] border border-stone-200/80"
+                              ? "bg-emerald-600 text-white"
+                              : "bg-[#FFF1E3] hover:bg-[#F05A28] hover:text-white text-[#D94618] border border-orange-200/80"
                           }`}
                         >
                           {isAdded ? (
@@ -1477,7 +1485,7 @@ export function MenuSection({
                   onClick={() =>
                     setVisibleCount((prev) => prev + PAGE_SIZE)
                   }
-                  className="px-5 py-2.5 rounded-xl bg-white border border-stone-300 hover:border-[#6B1D2F] text-sm font-semibold text-[#181416] hover:text-[#6B1D2F] transition-colors cursor-pointer"
+                  className="px-6 py-2.5 rounded-full bg-white border border-orange-200 hover:border-[#F05A28] text-sm font-bold text-[#231815] hover:text-[#F05A28] shadow-xs transition-colors cursor-pointer"
                 >
                   {t("Тағы көрсету ({n})", {
                     n: Math.min(PAGE_SIZE, remainingCount),
@@ -1486,7 +1494,7 @@ export function MenuSection({
                 <button
                   type="button"
                   onClick={() => setVisibleCount(filtered.length)}
-                  className="px-4 py-2.5 rounded-xl text-xs font-semibold text-stone-600 hover:text-[#6B1D2F] cursor-pointer"
+                  className="px-4 py-2.5 rounded-full text-xs font-bold text-stone-600 hover:text-[#F05A28] cursor-pointer"
                 >
                   {t("Барлығын көрсету")} ({filtered.length})
                 </button>
@@ -1499,17 +1507,17 @@ export function MenuSection({
       {/* Menu Board Photo Modal */}
       {showBoardPhoto && (
         <div
-          className="fixed inset-0 z-50 bg-[#181416]/75 backdrop-blur-xs flex items-center justify-center p-4"
+          className="fixed inset-0 z-50 bg-[#231815]/75 backdrop-blur-xs flex items-center justify-center p-4"
           onClick={() => setShowBoardPhoto(null)}
           role="dialog"
           aria-modal="true"
         >
           <div
-            className="bg-white rounded-2xl max-w-2xl w-full p-4 sm:p-5 shadow-2xl space-y-3"
+            className="bg-white border border-orange-200/80 rounded-3xl max-w-2xl w-full p-4 sm:p-5 shadow-2xl space-y-3"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-center justify-between gap-3">
-              <h3 className="font-display text-base sm:text-lg font-bold text-[#181416]">
+              <h3 className="font-display text-base sm:text-lg font-extrabold text-[#231815]">
                 {showBoardPhoto === "urbo"
                   ? t("URBO Coffee — 2-қабат ресми баға мәзірі")
                   : t("YoGood — Балмұздақ, Йогурт және Жеміс шайы мәзірі")}
@@ -1518,12 +1526,12 @@ export function MenuSection({
                 type="button"
                 onClick={() => setShowBoardPhoto(null)}
                 aria-label={t("Жабу")}
-                className="p-2 rounded-lg text-stone-500 hover:text-[#181416] hover:bg-stone-100 cursor-pointer"
+                className="p-2 rounded-full text-stone-500 hover:text-[#231815] hover:bg-[#FFF3E6] cursor-pointer"
               >
                 <X className="w-5 h-5" />
               </button>
             </div>
-            <div className="max-h-[75vh] overflow-y-auto rounded-xl border border-stone-200 bg-stone-100">
+            <div className="max-h-[75vh] overflow-y-auto rounded-2xl border border-orange-200/70 bg-[#FFF6EC]">
               <SafeImage
                 src={
                   showBoardPhoto === "urbo"

@@ -50,12 +50,12 @@ export interface RouletteSlice {
 }
 
 const SLICE_COLORS: ReadonlyArray<string> = [
-  "#6B1D2F",
-  "#181416",
-  "#8E2941",
-  "#3B2A30",
-  "#A1354F",
-  "#2B2226",
+  "#F05A28",
+  "#F59E0B",
+  "#E11D74",
+  "#0D9488",
+  "#EA580C",
+  "#10B981",
 ];
 
 function isAllergenSafe(

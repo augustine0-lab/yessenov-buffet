@@ -107,7 +107,7 @@ function QrCodeSvg({ value }: { value: string }) {
   return (
     <svg
       viewBox={`0 0 ${size + 2} ${size + 2}`}
-      className="w-48 h-48 mx-auto rounded-lg bg-white p-2 border border-stone-200 shadow-xs"
+      className="w-48 h-48 mx-auto rounded-2xl bg-white p-2 border border-orange-200/80 shadow-xs"
       role="img"
       aria-label="Kaspi QR"
     >
@@ -121,7 +121,7 @@ function QrCodeSvg({ value }: { value: string }) {
               y={r + 1}
               width={1}
               height={1}
-              fill="#181416"
+              fill="#231815"
             />
           ) : null
         )
@@ -235,14 +235,14 @@ export function KaspiQrModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-[#181416]/60 backdrop-blur-[2px] p-4"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-[#231815]/60 backdrop-blur-[2px] p-4"
       onClick={onClose}
       role="dialog"
       aria-modal="true"
       aria-label={t("Kaspi QR арқылы төлеу")}
     >
       <div
-        className="bg-white w-full max-w-md rounded-2xl border border-stone-200 shadow-2xl overflow-hidden"
+        className="bg-white w-full max-w-md rounded-3xl border border-orange-200/80 shadow-2xl overflow-hidden"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="bg-[#F14635] text-white px-6 py-4 flex items-center justify-between">
@@ -261,7 +261,7 @@ export function KaspiQrModal({
             type="button"
             onClick={onClose}
             aria-label={t("Жабу")}
-            className="w-8 h-8 rounded-lg hover:bg-white/20 flex items-center justify-center cursor-pointer"
+            className="w-8 h-8 rounded-full hover:bg-white/20 flex items-center justify-center cursor-pointer"
           >
             <X className="w-5 h-5" />
           </button>
@@ -279,7 +279,7 @@ export function KaspiQrModal({
                 <CheckCircle2 className="w-8 h-8" />
               </div>
               <div>
-                <h3 className="font-display text-lg font-bold text-[#181416]">
+                <h3 className="font-display text-lg font-extrabold text-[#231815]">
                   {t("Төлем сәтті расталды!")}
                 </h3>
                 <p className="mt-1 text-sm text-stone-600">
@@ -294,7 +294,7 @@ export function KaspiQrModal({
               <button
                 type="button"
                 onClick={onClose}
-                className="w-full py-2.5 px-4 rounded-xl bg-[#6B1D2F] hover:bg-[#521422] text-white text-sm font-semibold cursor-pointer"
+                className="w-full py-2.5 px-4 rounded-full btn-juicy text-white text-sm font-extrabold cursor-pointer"
               >
                 {t("Тапсырысқа оралу")}
               </button>
@@ -303,17 +303,17 @@ export function KaspiQrModal({
             <>
               <div>
                 <p className="text-xs text-stone-500">{t("Төлем сомасы")}</p>
-                <p className="font-mono tabular-nums text-3xl font-extrabold text-[#181416] mt-0.5">
+                <p className="font-mono tabular-nums text-3xl font-extrabold text-[#231815] mt-0.5">
                   {(qrInfo?.amount ?? order.total).toLocaleString("ru-RU")} ₸
                 </p>
               </div>
 
               {qrInfo && <QrCodeSvg value={qrInfo.payUrl} />}
 
-              <div className="bg-[#F7F5F4] border border-stone-200 rounded-xl px-4 py-3 text-xs space-y-1">
+              <div className="bg-[#FFF6EC] border border-orange-200/80 rounded-2xl px-4 py-3 text-xs space-y-1">
                 <div className="flex items-center justify-between text-stone-600">
                   <span>{t("Төлем коды:")}</span>
-                  <span className="font-mono font-semibold text-[#181416]">
+                  <span className="font-mono font-bold text-[#231815]">
                     {qrInfo?.kaspiRef}
                   </span>
                 </div>
@@ -322,7 +322,7 @@ export function KaspiQrModal({
                     <Clock className="w-3.5 h-3.5 text-[#F14635]" />
                     <span>{t("QR жарамдылығы:")}</span>
                   </span>
-                  <span className="font-mono tabular-nums font-semibold text-[#181416]">
+                  <span className="font-mono tabular-nums font-bold text-[#231815]">
                     {String(mins).padStart(2, "0")}:
                     {String(secs).padStart(2, "0")}
                   </span>
@@ -342,7 +342,7 @@ export function KaspiQrModal({
               )}
 
               {error && (
-                <p className="text-xs text-red-700 bg-red-50 border border-red-200 rounded-lg px-3 py-2">
+                <p className="text-xs text-red-700 bg-red-50 border border-red-200 rounded-2xl px-3 py-2">
                   {error}
                 </p>
               )}
@@ -352,7 +352,7 @@ export function KaspiQrModal({
                   type="button"
                   disabled={confirming || !qrInfo}
                   onClick={() => void handleConfirmPayment()}
-                  className="w-full inline-flex items-center justify-center gap-2 py-3 px-4 rounded-xl bg-emerald-700 hover:bg-emerald-800 disabled:opacity-50 text-white text-sm font-semibold cursor-pointer"
+                  className="w-full inline-flex items-center justify-center gap-2 py-3 px-4 rounded-full bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-white text-sm font-bold cursor-pointer transition-colors"
                 >
                   {confirming ? (
                     <Loader2 className="w-4 h-4 animate-spin" />
@@ -364,7 +364,7 @@ export function KaspiQrModal({
                 <button
                   type="button"
                   onClick={onClose}
-                  className="w-full py-2 px-4 rounded-xl border border-stone-200 text-xs font-semibold text-stone-600 hover:bg-stone-50 cursor-pointer"
+                  className="w-full py-2 px-4 rounded-full border border-orange-200/80 text-xs font-bold text-[#231815] hover:bg-[#FFF6EC] cursor-pointer transition-colors"
                 >
                   {t("Кейінірек төлеймін")}
                 </button>

@@ -250,12 +250,12 @@ export function PickupBoard() {
     null;
 
   return (
-    <div className="min-h-screen bg-[#120F11] text-white flex flex-col">
+    <div className="min-h-screen bg-[#1B120F] text-white flex flex-col">
       {/* Top Bar */}
-      <header className="border-b border-white/10 bg-[#181416] sticky top-0 z-30">
+      <header className="border-b border-orange-200/15 bg-[#231815] sticky top-0 z-30">
         <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 py-3 flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
-            <div className="bg-white rounded-lg px-2 py-1 shrink-0">
+            <div className="bg-white rounded-xl px-2 py-1 shrink-0">
               <img
                 src={resolveAssetUrl("/assets/aistudio/i_7ab7c0b3.webp")}
                 alt="Yessenov University"
@@ -263,10 +263,10 @@ export function PickupBoard() {
               />
             </div>
             <div className="min-w-0">
-              <h1 className="font-display text-sm sm:text-xl font-bold tracking-tight truncate">
+              <h1 className="font-display text-sm sm:text-xl font-extrabold tracking-tight truncate">
                 {t("2-қабат · Беру таблосы")}
               </h1>
-              <p className="text-[11px] sm:text-xs text-stone-400 truncate">
+              <p className="text-[11px] sm:text-xs text-orange-200/70 truncate">
                 CANTEEN · URBO coffee · YoGood · WeDrink
               </p>
             </div>
@@ -290,8 +290,8 @@ export function PickupBoard() {
               </span>
             </span>
 
-            <span className="inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-1 rounded-lg bg-white/5 border border-white/10 font-mono tabular-nums text-xs sm:text-base font-semibold text-white">
-              <Clock className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-[#F4B8C4]" />
+            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/5 border border-white/15 font-mono tabular-nums text-xs sm:text-base font-bold text-white">
+              <Clock className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-[#FBBF24]" />
               {clock}
             </span>
 
@@ -303,10 +303,10 @@ export function PickupBoard() {
                 if (next) playReadyChime();
               }}
               aria-label={soundEnabled ? t("Дыбыс қосулы") : t("Дыбысты қосу")}
-              className={`inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-lg text-xs font-semibold border transition-colors cursor-pointer ${
+              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-bold border transition-colors cursor-pointer ${
                 soundEnabled
-                  ? "bg-[#6B1D2F] border-[#8f2940] text-white"
-                  : "bg-white/5 border-white/10 text-stone-300 hover:text-white"
+                  ? "bg-[#F05A28] border-[#F05A28] text-white"
+                  : "bg-white/5 border-white/15 text-stone-300 hover:text-white"
               }`}
             >
               {soundEnabled ? (
@@ -326,7 +326,7 @@ export function PickupBoard() {
                 isFullscreen ? t("Толық экраннан шығу") : t("Толық экран")
               }
               title={isFullscreen ? t("Толық экраннан шығу") : t("Толық экран")}
-              className="hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-white/5 border border-white/10 text-stone-300 hover:text-white transition-colors cursor-pointer"
+              className="hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold bg-white/5 border border-white/15 text-stone-300 hover:text-white transition-colors cursor-pointer"
             >
               {isFullscreen ? (
                 <Minimize2 className="w-3.5 h-3.5" />
@@ -335,16 +335,16 @@ export function PickupBoard() {
               )}
             </button>
 
-            <div className="inline-flex rounded-lg border border-white/15 overflow-hidden text-xs font-semibold">
+            <div className="inline-flex rounded-full border border-white/15 bg-white/5 p-0.5 text-xs font-bold">
               {(["kk", "ru"] as const).map((l) => (
                 <button
                   key={l}
                   type="button"
                   onClick={() => setLang(l)}
-                  className={`px-2 sm:px-2.5 py-1.5 cursor-pointer ${
+                  className={`px-2.5 py-1 rounded-full cursor-pointer transition-colors ${
                     lang === l
-                      ? "bg-[#6B1D2F] text-white"
-                      : "bg-transparent text-stone-300 hover:bg-white/10"
+                      ? "bg-[#F05A28] text-white"
+                      : "bg-transparent text-stone-300 hover:text-white"
                   }`}
                 >
                   {l === "kk" ? "ҚАЗ" : "РУС"}
@@ -358,7 +358,7 @@ export function PickupBoard() {
                 window.location.hash = "";
               }}
               aria-label={t("Сайтқа оралу")}
-              className="inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-lg bg-white/5 border border-white/10 text-xs font-semibold text-stone-200 hover:text-white hover:bg-white/10"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white/5 border border-white/15 text-xs font-semibold text-stone-200 hover:text-white hover:bg-white/10"
             >
               <ArrowLeft className="w-3.5 h-3.5" />
               <span className="hidden sm:inline">{t("Сайтқа оралу")}</span>
@@ -376,14 +376,14 @@ export function PickupBoard() {
                 key={v}
                 type="button"
                 onClick={() => setVenueFilter(v)}
-                className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold border whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
+                className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-bold border whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
                   active
-                    ? "bg-[#6B1D2F] text-white border-[#8f2940]"
-                    : "bg-white/5 text-stone-300 border-white/10 hover:text-white hover:bg-white/10"
+                    ? "bg-[#F05A28] text-white border-[#F05A28]"
+                    : "bg-white/5 text-stone-300 border-white/15 hover:text-white hover:bg-white/10"
                 }`}
               >
                 <span>{v === "Барлығы" ? t("Барлығы") : v}</span>
-                <span className="px-1.5 py-0.5 rounded bg-black/25 text-[10px] font-mono tabular-nums">
+                <span className="px-1.5 py-0.5 rounded-full bg-black/25 text-[10px] font-mono tabular-nums">
                   {count}
                 </span>
               </button>
@@ -395,28 +395,28 @@ export function PickupBoard() {
       {/* Main Split Board */}
       <main className="flex-1 max-w-7xl w-full mx-auto px-3 sm:px-6 lg:px-8 py-5 sm:py-6 grid grid-cols-1 lg:grid-cols-2 gap-5 sm:gap-6">
         {/* Left: Preparing */}
-        <section className="bg-[#181416] border border-white/10 rounded-2xl p-4 sm:p-6 flex flex-col">
-          <div className="flex items-center justify-between gap-3 pb-4 border-b border-white/10">
+        <section className="bg-[#2A1C18] border border-orange-200/15 rounded-3xl p-4 sm:p-6 flex flex-col">
+          <div className="flex items-center justify-between gap-3 pb-4 border-b border-orange-200/15">
             <div className="flex items-center gap-2.5">
-              <div className="w-9 h-9 rounded-xl bg-amber-500/15 border border-amber-500/30 flex items-center justify-center text-amber-300 shrink-0">
+              <div className="w-10 h-10 rounded-2xl bg-amber-500/15 border border-amber-400/35 flex items-center justify-center text-[#FBBF24] shrink-0">
                 <ChefHat className="w-5 h-5" />
               </div>
               <div>
-                <h2 className="font-display text-lg sm:text-2xl font-bold text-white">
+                <h2 className="font-display text-lg sm:text-2xl font-extrabold text-white">
                   {t("Дайындалуда")}
                 </h2>
-                <p className="text-xs text-stone-400">
+                <p className="text-xs text-orange-200/70">
                   {t("Тапсырыс жинақталуда")}
                 </p>
               </div>
             </div>
-            <span className="font-mono tabular-nums text-lg font-bold px-3 py-1 rounded-lg bg-white/5 text-amber-300">
+            <span className="font-mono tabular-nums text-lg font-extrabold px-3.5 py-1 rounded-full bg-white/10 text-[#FBBF24]">
               {preparingOrders.length}
             </span>
           </div>
 
           {preparingOrders.length === 0 ? (
-            <div className="flex-1 flex items-center justify-center py-16 text-center text-stone-400 text-sm">
+            <div className="flex-1 flex items-center justify-center py-16 text-center text-orange-200/60 text-sm">
               {t("Қазір дайындалып жатқан тапсырыстар жоқ")}
             </div>
           ) : (
@@ -424,32 +424,32 @@ export function PickupBoard() {
               {preparingOrders.map((order) => (
                 <div
                   key={order.id}
-                  className="bg-white/[0.04] border border-white/10 rounded-xl p-4 flex flex-col justify-between gap-3"
+                  className="bg-white/[0.05] border border-orange-200/15 rounded-2xl p-4 flex flex-col justify-between gap-3"
                 >
                   <div className="flex items-start justify-between gap-2">
-                    <span className="font-mono tabular-nums text-xl sm:text-2xl xl:text-3xl font-bold text-white tracking-tight whitespace-nowrap">
+                    <span className="font-mono tabular-nums text-xl sm:text-2xl xl:text-3xl font-extrabold text-white tracking-tight whitespace-nowrap">
                       #{order.id}
                     </span>
-                    <span className="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-amber-500/15 text-amber-300 border border-amber-500/25 shrink-0">
+                    <span className="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-amber-500/20 text-[#FBBF24] border border-amber-400/30 shrink-0">
                       {order.status === "received"
                         ? t("Қабылданды")
                         : t("Әзірленуде")}
                     </span>
                   </div>
                   <div className="flex flex-wrap items-center gap-1.5">
-                    <span className="px-2 py-0.5 rounded bg-white/10 text-[11px] font-semibold text-stone-300">
+                    <span className="px-2.5 py-0.5 rounded-full bg-white/10 text-[11px] font-semibold text-orange-100">
                       {serviceModeBadge(order.serviceMode)}
                     </span>
                     {order.venues.map((v) => (
                       <span
                         key={v}
-                        className="px-2 py-0.5 rounded bg-white/10 text-[11px] font-medium text-stone-200"
+                        className="px-2.5 py-0.5 rounded-full bg-white/10 text-[11px] font-medium text-stone-200"
                       >
                         {v}
                       </span>
                     ))}
                     {order.pickupSlot && (
-                      <span className="px-2 py-0.5 rounded bg-[#6B1D2F] text-[11px] font-semibold text-white">
+                      <span className="px-2.5 py-0.5 rounded-full bg-[#F05A28] text-[11px] font-bold text-white">
                         {t("Үзіліске: {slot}", { slot: order.pickupSlot })}
                       </span>
                     )}
@@ -461,14 +461,14 @@ export function PickupBoard() {
         </section>
 
         {/* Right: Ready for pickup */}
-        <section className="bg-emerald-950/30 border border-emerald-500/35 rounded-2xl p-4 sm:p-6 flex flex-col">
+        <section className="bg-emerald-950/35 border border-emerald-400/40 rounded-3xl p-4 sm:p-6 flex flex-col">
           <div className="flex items-center justify-between gap-3 pb-4 border-b border-emerald-500/25">
             <div className="flex items-center gap-2.5">
-              <div className="w-9 h-9 rounded-xl bg-emerald-500/20 border border-emerald-400/40 flex items-center justify-center text-emerald-300 shrink-0">
+              <div className="w-10 h-10 rounded-2xl bg-emerald-500/20 border border-emerald-400/40 flex items-center justify-center text-emerald-300 shrink-0">
                 <CheckCircle2 className="w-5 h-5" />
               </div>
               <div>
-                <h2 className="font-display text-lg sm:text-2xl font-bold text-emerald-200">
+                <h2 className="font-display text-lg sm:text-2xl font-extrabold text-emerald-200">
                   {t("Алуға дайын!")}
                 </h2>
                 <p className="text-xs text-emerald-300/75">
@@ -476,7 +476,7 @@ export function PickupBoard() {
                 </p>
               </div>
             </div>
-            <span className="font-mono tabular-nums text-lg font-bold px-3 py-1 rounded-lg bg-emerald-500/20 text-emerald-200">
+            <span className="font-mono tabular-nums text-lg font-extrabold px-3.5 py-1 rounded-full bg-emerald-500/20 text-emerald-200">
               {readyOrders.length}
             </span>
           </div>
@@ -492,7 +492,7 @@ export function PickupBoard() {
                 return (
                   <div
                     key={order.id}
-                    className={`rounded-xl p-4 sm:p-5 border transition-all duration-300 flex flex-col justify-between gap-3 ${
+                    className={`rounded-2xl p-4 sm:p-5 border transition-all duration-300 flex flex-col justify-between gap-3 ${
                       isHighlighted
                         ? "bg-emerald-500/25 border-emerald-300 ring-2 ring-emerald-400 shadow-lg shadow-emerald-900/40"
                         : "bg-emerald-500/10 border-emerald-500/35"
@@ -504,11 +504,11 @@ export function PickupBoard() {
                       </span>
                       <div className="flex flex-col items-end gap-1">
                         {isHighlighted && (
-                          <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-white text-emerald-900 animate-pulse">
+                          <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-white text-emerald-900 animate-pulse">
                             {t("Жаңа дайын!")}
                           </span>
                         )}
-                        <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold bg-emerald-400 text-[#120F11]">
+                        <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-bold bg-emerald-400 text-[#1B120F]">
                           <BellRing className="w-3 h-3" />
                           {getReadyBadge(order)}
                         </span>
@@ -518,13 +518,13 @@ export function PickupBoard() {
                       {order.venues.map((v) => (
                         <span
                           key={v}
-                          className="px-2 py-0.5 rounded bg-black/30 text-xs font-medium text-emerald-100"
+                          className="px-2.5 py-0.5 rounded-full bg-black/30 text-xs font-medium text-emerald-100"
                         >
                           {v}
                         </span>
                       ))}
                       {order.pickupSlot && (
-                        <span className="px-2 py-0.5 rounded bg-white/15 text-xs font-semibold text-white">
+                        <span className="px-2.5 py-0.5 rounded-full bg-white/15 text-xs font-semibold text-white">
                           {t("Үзіліске: {slot}", { slot: order.pickupSlot })}
                         </span>
                       )}
@@ -538,7 +538,7 @@ export function PickupBoard() {
       </main>
 
       {/* Bottom Live Ticker & Hall Occupancy */}
-      <footer className="border-t border-white/10 bg-[#181416]">
+      <footer className="border-t border-orange-200/15 bg-[#231815]">
         <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 py-3.5 flex flex-col md:flex-row md:items-center justify-between gap-3 text-xs sm:text-sm">
           <div className="flex flex-wrap items-center gap-3 sm:gap-4">
             <OpenBadge onDark />
@@ -560,7 +560,7 @@ export function PickupBoard() {
           </div>
 
           {activeAlert && (
-            <div className="inline-flex items-center gap-2 text-[#F4B8C4] font-medium min-w-0">
+            <div className="inline-flex items-center gap-2 text-[#FBBF24] font-semibold min-w-0">
               <Sparkles className="w-4 h-4 shrink-0" />
               <span className="truncate">
                 {t(

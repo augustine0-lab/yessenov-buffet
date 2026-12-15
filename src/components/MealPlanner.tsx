@@ -95,15 +95,15 @@ export function MealPlanner({ onAddMealPlan }: MealPlannerProps) {
   return (
     <section
       id="planner"
-      className="py-6 sm:py-8 bg-white animate-fade-in"
+      className="py-6 sm:py-8 bg-[#FFFBF5] animate-fade-in"
     >
       <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8">
         <div className="max-w-2xl mb-6">
-          <div className="inline-flex items-center gap-2 text-xs font-semibold text-[#6B1D2F] mb-2">
+          <div className="inline-flex items-center gap-2 text-xs font-bold text-[#F05A28] mb-2">
             <Sparkles className="w-4 h-4" />
             <span>{t("Студентке арналған ақылды көмекші")}</span>
           </div>
-          <h2 className="font-display text-2xl sm:text-3xl font-bold text-[#181416] tracking-tight text-balance">
+          <h2 className="font-display text-2xl sm:text-3xl font-extrabold text-[#231815] tracking-tight text-balance">
             {t("Бюджет пен калория бойынша ақылды таңдау")}
           </h2>
           <p className="mt-2 text-sm sm:text-base text-stone-600">
@@ -113,7 +113,7 @@ export function MealPlanner({ onAddMealPlan }: MealPlannerProps) {
 
         <form
           onSubmit={handleGenerate}
-          className="bg-[#F7F5F4] border border-stone-200 rounded-2xl p-5 sm:p-6 space-y-5"
+          className="food-card rounded-3xl p-5 sm:p-6 space-y-5"
         >
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
             {/* Budget */}
@@ -122,7 +122,7 @@ export function MealPlanner({ onAddMealPlan }: MealPlannerProps) {
                 <span className="text-xs font-semibold text-stone-700">
                   {t("Бюджет")}
                 </span>
-                <span className="font-mono tabular-nums text-base font-bold text-[#6B1D2F]">
+                <span className="font-mono tabular-nums text-base font-extrabold text-[#F05A28]">
                   {budget.toLocaleString("ru-RU")} ₸
                 </span>
               </div>
@@ -135,7 +135,7 @@ export function MealPlanner({ onAddMealPlan }: MealPlannerProps) {
                 value={budget}
                 onChange={(e) => setBudget(Number(e.target.value))}
                 aria-label={t("Бюджет")}
-                className="w-full accent-[#6B1D2F] cursor-pointer"
+                className="w-full accent-[#F05A28] cursor-pointer"
               />
 
               <div className="flex flex-wrap gap-2">
@@ -144,10 +144,10 @@ export function MealPlanner({ onAddMealPlan }: MealPlannerProps) {
                     key={preset}
                     type="button"
                     onClick={() => setBudget(preset)}
-                    className={`px-3 py-1 rounded-lg text-xs font-mono font-semibold border transition-colors cursor-pointer ${
+                    className={`px-3 py-1 rounded-full text-xs font-mono font-bold border transition-colors cursor-pointer ${
                       budget === preset
-                        ? "bg-[#6B1D2F] text-white border-[#6B1D2F]"
-                        : "bg-white text-stone-700 border-stone-200 hover:border-stone-300"
+                        ? "bg-[#F05A28] text-white border-[#F05A28]"
+                        : "bg-[#FFF6EC] text-[#231815] border-orange-200/80 hover:border-orange-300"
                     }`}
                   >
                     {preset.toLocaleString("ru-RU")} ₸
@@ -168,10 +168,10 @@ export function MealPlanner({ onAddMealPlan }: MealPlannerProps) {
                       key={opt.id}
                       type="button"
                       onClick={() => setGoal(opt.id)}
-                      className={`px-3.5 py-1.5 rounded-full text-xs font-semibold border transition-colors cursor-pointer ${
+                      className={`px-3.5 py-1.5 rounded-full text-xs font-bold border transition-colors cursor-pointer ${
                         goal === opt.id
-                          ? "bg-[#6B1D2F] text-white border-[#6B1D2F]"
-                          : "bg-white text-stone-700 border-stone-200 hover:border-stone-300"
+                          ? "bg-[#F05A28] text-white border-[#F05A28]"
+                          : "bg-[#FFF6EC] text-[#231815] border-orange-200/80 hover:border-orange-300"
                       }`}
                     >
                       {t(opt.label)}
@@ -190,10 +190,10 @@ export function MealPlanner({ onAddMealPlan }: MealPlannerProps) {
                       key={String(cap.value)}
                       type="button"
                       onClick={() => setMaxCalories(cap.value)}
-                      className={`px-2.5 py-1 rounded-full text-xs font-semibold border cursor-pointer ${
+                      className={`px-3 py-1 rounded-full text-xs font-bold border cursor-pointer ${
                         maxCalories === cap.value
-                          ? "bg-[#181416] text-white border-[#181416]"
-                          : "bg-white text-stone-700 border-stone-200 hover:border-stone-300"
+                          ? "bg-[#231815] text-white border-[#231815]"
+                          : "bg-[#FFF6EC] text-[#231815] border-orange-200/80 hover:border-orange-300"
                       }`}
                     >
                       {t(cap.label)}
@@ -204,7 +204,7 @@ export function MealPlanner({ onAddMealPlan }: MealPlannerProps) {
             </div>
           </div>
 
-          <div className="pt-4 border-t border-stone-200 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+          <div className="pt-4 border-t border-orange-100 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
             <div className="flex flex-wrap items-center gap-2">
               <span className="text-xs font-semibold text-stone-600">
                 {t("Аллергенсіз:")}
@@ -217,10 +217,10 @@ export function MealPlanner({ onAddMealPlan }: MealPlannerProps) {
                     type="button"
                     aria-pressed={active}
                     onClick={() => toggleAllergen(rule.key)}
-                    className={`px-2.5 py-1 rounded-full text-xs font-semibold border transition-colors cursor-pointer ${
+                    className={`px-3 py-1 rounded-full text-xs font-bold border transition-colors cursor-pointer ${
                       active
-                        ? "bg-[#181416] text-white border-[#181416]"
-                        : "bg-white text-stone-700 border-stone-200 hover:border-stone-300"
+                        ? "bg-[#231815] text-white border-[#231815]"
+                        : "bg-[#FFF6EC] text-[#231815] border-orange-200/80 hover:border-orange-300"
                     }`}
                   >
                     {t(rule.label)}
@@ -236,12 +236,12 @@ export function MealPlanner({ onAddMealPlan }: MealPlannerProps) {
                 onChange={(e) => setNote(e.target.value)}
                 placeholder={t("Тілегіңіз (мыс: кофе мен тәтті)")}
                 aria-label={t("Қосымша тілек")}
-                className="px-3.5 py-2 text-sm bg-white border border-stone-200 rounded-lg focus:outline-none focus:border-[#6B1D2F] sm:w-64"
+                className="px-3.5 py-2 text-sm bg-[#FFF6EC] border border-orange-200/80 rounded-full focus:outline-none focus:bg-white focus:border-[#F05A28] sm:w-64"
               />
               <button
                 type="submit"
                 disabled={loading}
-                className="inline-flex items-center justify-center gap-2 px-5 py-2.5 text-sm font-semibold text-white bg-[#6B1D2F] hover:bg-[#521422] disabled:opacity-60 rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                className="inline-flex items-center justify-center gap-2 px-5 py-2.5 text-sm font-extrabold text-white btn-juicy disabled:opacity-60 rounded-full whitespace-nowrap shrink-0 cursor-pointer"
               >
                 {loading ? (
                   <>
@@ -260,7 +260,7 @@ export function MealPlanner({ onAddMealPlan }: MealPlannerProps) {
         </form>
 
         {error && (
-          <p className="mt-4 text-sm text-red-700 bg-red-50 border border-red-200 rounded-xl px-4 py-3">
+          <p className="mt-4 text-sm text-red-700 bg-red-50 border border-red-200 rounded-2xl px-4 py-3">
             {error}
           </p>
         )}
@@ -271,7 +271,7 @@ export function MealPlanner({ onAddMealPlan }: MealPlannerProps) {
               <p className="text-xs font-semibold text-stone-500">
                 {t("Таңдалған жиынтықтар:")} {result.suggestions.length}
               </p>
-              <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-[#6B1D2F]/10 text-[#6B1D2F]">
+              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-[#FFF1E3] text-[#F05A28]">
                 <Sparkles className="w-3.5 h-3.5" />
                 {result.source === "gemini"
                   ? "Gemini AI"
@@ -280,7 +280,7 @@ export function MealPlanner({ onAddMealPlan }: MealPlannerProps) {
             </div>
 
             {result.suggestions.length === 0 ? (
-              <div className="bg-[#F7F5F4] border border-stone-200 rounded-xl p-6 text-center text-sm text-stone-600">
+              <div className="food-card rounded-3xl p-6 text-center text-sm text-stone-600">
                 {t("Бұл бюджет пен шектеулерге сай жиынтық табылмады. Бюджетті немесе калория шегін көбейтіп көріңіз.")}
               </div>
             ) : (
@@ -290,15 +290,15 @@ export function MealPlanner({ onAddMealPlan }: MealPlannerProps) {
                   return (
                     <article
                       key={plan.id}
-                      className="bg-[#F7F5F4] border border-stone-200 rounded-xl p-5 flex flex-col justify-between gap-4"
+                      className="food-card food-card-hover rounded-3xl p-5 flex flex-col justify-between gap-4"
                     >
                       <div className="space-y-3">
                         <div className="flex items-start justify-between gap-2">
-                          <h3 className="font-display text-base font-semibold text-[#181416] leading-snug">
+                          <h3 className="font-display text-base font-extrabold text-[#231815] leading-snug">
                             {t(plan.title)}
                           </h3>
                           {plan.comboDiscount > 0 && (
-                            <span className="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-100 text-emerald-800 shrink-0">
+                            <span className="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-emerald-100 text-emerald-800 shrink-0">
                               −{plan.comboDiscount} ₸
                             </span>
                           )}
@@ -309,20 +309,20 @@ export function MealPlanner({ onAddMealPlan }: MealPlannerProps) {
                           </p>
                         )}
 
-                        <div className="space-y-2 pt-2 border-t border-stone-200">
+                        <div className="space-y-2 pt-2 border-t border-orange-100">
                           {plan.items.map((it) => (
                             <div
                               key={`${it.dishId}-${it.optionLabel ?? ""}`}
-                              className="flex items-center gap-2.5 bg-white border border-stone-200 rounded-lg p-2"
+                              className="flex items-center gap-2.5 bg-[#FFF9F2] border border-orange-200/70 rounded-2xl p-2"
                             >
                               <SafeImage
                                 src={it.image}
                                 alt={t(it.name)}
                                 fallbackTitle={t(it.name)}
-                                className="w-10 h-10 rounded object-cover shrink-0"
+                                className="w-10 h-10 rounded-xl object-cover shrink-0"
                               />
                               <div className="min-w-0 flex-1">
-                                <p className="text-xs font-semibold text-[#181416] truncate">
+                                <p className="text-xs font-bold text-[#231815] truncate">
                                   {t(it.name)}
                                 </p>
                                 <p className="text-[11px] text-stone-500 truncate">
@@ -333,7 +333,7 @@ export function MealPlanner({ onAddMealPlan }: MealPlannerProps) {
                                   · ×{it.quantity}
                                 </p>
                               </div>
-                              <span className="font-mono tabular-nums text-xs font-semibold text-[#6B1D2F] shrink-0">
+                              <span className="font-mono tabular-nums text-xs font-bold text-[#F05A28] shrink-0">
                                 {(it.price * it.quantity).toLocaleString(
                                   "ru-RU"
                                 )}{" "}
@@ -344,7 +344,7 @@ export function MealPlanner({ onAddMealPlan }: MealPlannerProps) {
                         </div>
                       </div>
 
-                      <div className="space-y-3 pt-2 border-t border-stone-200">
+                      <div className="space-y-3 pt-2 border-t border-orange-100">
                         <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] font-mono tabular-nums text-stone-600">
                           <span>
                             {plan.nutrition.calories} {t("ккал")}
@@ -360,7 +360,7 @@ export function MealPlanner({ onAddMealPlan }: MealPlannerProps) {
 
                         <div className="flex items-center justify-between gap-3">
                           <div className="flex items-baseline gap-2">
-                            <span className="font-mono tabular-nums text-lg font-bold text-[#181416]">
+                            <span className="font-mono tabular-nums text-lg font-extrabold text-[#231815]">
                               {plan.totalPrice.toLocaleString("ru-RU")} ₸
                             </span>
                             {plan.comboDiscount > 0 && (
@@ -373,10 +373,10 @@ export function MealPlanner({ onAddMealPlan }: MealPlannerProps) {
                           <button
                             type="button"
                             onClick={() => handleAddPlan(plan)}
-                            className={`inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold rounded-lg transition-colors cursor-pointer ${
+                            className={`inline-flex items-center gap-1.5 px-4 py-2 text-xs font-extrabold rounded-full transition-colors cursor-pointer ${
                               isAdded
-                                ? "bg-emerald-700 text-white"
-                                : "bg-[#6B1D2F] hover:bg-[#521422] text-white"
+                                ? "bg-emerald-600 text-white"
+                                : "btn-juicy text-white"
                             }`}
                           >
                             {isAdded ? (

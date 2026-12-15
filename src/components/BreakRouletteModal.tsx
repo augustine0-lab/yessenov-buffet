@@ -75,7 +75,7 @@ const CONFETTI_PIECES = [
   {
     left: "14%",
     delay: "0ms",
-    color: "#6B1D2F",
+    color: "#F05A28",
     tx: "-26px",
     ty: "-36px",
     rot: "-140deg",
@@ -99,7 +99,7 @@ const CONFETTI_PIECES = [
   {
     left: "60%",
     delay: "90ms",
-    color: "#6B1D2F",
+    color: "#E11D74",
     tx: "12px",
     ty: "-42px",
     rot: "-170deg",
@@ -262,7 +262,7 @@ export function BreakRouletteModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-[#181416]/55 backdrop-blur-[2px]"
+      className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-[#231815]/55 backdrop-blur-[2px]"
       onClick={() => {
         if (!isSpinning) onClose();
       }}
@@ -271,19 +271,19 @@ export function BreakRouletteModal({
         role="dialog"
         aria-modal="true"
         aria-label={t("Үзіліс рулеткасы")}
-        className="relative w-full max-w-4xl max-h-[92vh] overflow-y-auto bg-white border border-stone-200 rounded-2xl shadow-2xl p-4 sm:p-6 animate-fade-in"
+        className="relative w-full max-w-4xl max-h-[92vh] overflow-y-auto bg-white border border-orange-200/80 rounded-3xl shadow-2xl p-4 sm:p-6 animate-fade-in"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Header */}
-        <div className="flex items-start justify-between gap-3 pb-4 border-b border-stone-200">
+        <div className="flex items-start justify-between gap-3 pb-4 border-b border-orange-100">
           <div>
-            <p className="inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wide text-[#6B1D2F]">
+            <p className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wide text-[#F05A28]">
               <Dices className="w-3.5 h-3.5" />
               <span>
                 {t("Сәттілік дөңгелегі")} · {ROULETTE_PROMO_CODE} (−5%)
               </span>
             </p>
-            <h2 className="font-display text-lg sm:text-xl font-bold text-[#181416] mt-0.5">
+            <h2 className="font-display text-lg sm:text-xl font-extrabold text-[#231815] mt-0.5">
               {t("Үзіліс рулеткасы: не жеуді дөңгелек таңдайды")}
             </h2>
           </div>
@@ -292,7 +292,7 @@ export function BreakRouletteModal({
               type="button"
               onClick={() => setSoundEnabled((v) => !v)}
               aria-label={soundEnabled ? t("Дыбысты өшіру") : t("Дыбысты қосу")}
-              className="p-2 rounded-xl text-stone-500 hover:bg-stone-100 hover:text-[#181416] cursor-pointer"
+              className="p-2 rounded-full text-stone-500 hover:bg-[#FFF1E3] hover:text-[#231815] cursor-pointer transition-colors"
             >
               {soundEnabled ? (
                 <Volume2 className="w-4 h-4" />
@@ -306,7 +306,7 @@ export function BreakRouletteModal({
                 if (!isSpinning) onClose();
               }}
               aria-label={t("Жабу")}
-              className="p-2 rounded-xl text-stone-500 hover:bg-stone-100 hover:text-[#181416] cursor-pointer disabled:opacity-40"
+              className="p-2 rounded-full text-stone-500 hover:bg-[#FFF1E3] hover:text-[#231815] cursor-pointer disabled:opacity-40 transition-colors"
               disabled={isSpinning}
             >
               <X className="w-5 h-5" />
@@ -317,7 +317,7 @@ export function BreakRouletteModal({
         {/* Body */}
         <div className="grid grid-cols-1 md:grid-cols-12 gap-5 pt-5 items-center">
           {/* Left: Spinning SVG Wheel */}
-          <div className="md:col-span-6 bg-[#F7F5F4] border border-stone-200 rounded-2xl p-4 sm:p-5 flex flex-col items-center justify-center gap-4">
+          <div className="md:col-span-6 bg-[#FFF6EC] border border-orange-200/80 rounded-3xl p-4 sm:p-5 flex flex-col items-center justify-center gap-4">
             <div className="relative w-64 h-64 sm:w-72 sm:h-72 flex items-center justify-center">
               {/* Fixed Pointer */}
               <div
@@ -351,7 +351,7 @@ export function BreakRouletteModal({
                   cy={CY}
                   r={RADIUS + 5}
                   fill="#FFFFFF"
-                  stroke="#E7E5E4"
+                  stroke="#FED7AA"
                   strokeWidth="3"
                 />
                 {slices.map((slice, idx) => {
@@ -365,7 +365,7 @@ export function BreakRouletteModal({
                       <path
                         d={describeSlicePath(startDeg, endDeg)}
                         fill={slice.color}
-                        stroke="#FAF8F7"
+                        stroke="#FFF9F2"
                         strokeWidth="2"
                       />
                       <g
@@ -385,7 +385,7 @@ export function BreakRouletteModal({
                           x="0"
                           y="10"
                           textAnchor="middle"
-                          fill="#FDE68A"
+                          fill="#FEF08A"
                           fontSize="8.5"
                           fontWeight="700"
                         >
@@ -400,14 +400,14 @@ export function BreakRouletteModal({
                   cy={CY}
                   r="24"
                   fill="#FFFFFF"
-                  stroke="#6B1D2F"
+                  stroke="#F05A28"
                   strokeWidth="4"
                 />
                 <text
                   x={CX}
                   y={CY + 4}
                   textAnchor="middle"
-                  fill="#6B1D2F"
+                  fill="#F05A28"
                   fontSize="11"
                   fontWeight="800"
                 >
@@ -420,7 +420,7 @@ export function BreakRouletteModal({
               type="button"
               onClick={handleSpin}
               disabled={isSpinning || slices.length === 0}
-              className="w-full py-3 rounded-xl bg-[#6B1D2F] hover:bg-[#521422] text-white text-sm font-semibold inline-flex items-center justify-center gap-2 transition-colors cursor-pointer disabled:opacity-60"
+              className="w-full py-3 rounded-full btn-juicy text-white text-sm font-extrabold inline-flex items-center justify-center gap-2 cursor-pointer disabled:opacity-60"
             >
               <Dices className={`w-4 h-4 ${isSpinning ? "animate-spin" : ""}`} />
               <span>
@@ -449,10 +449,10 @@ export function BreakRouletteModal({
                       type="button"
                       disabled={isSpinning}
                       onClick={() => handleSelectMood(m.id)}
-                      className={`text-left px-3 py-2 rounded-xl border transition-colors cursor-pointer disabled:opacity-60 ${
+                      className={`text-left px-3.5 py-2.5 rounded-2xl border transition-colors cursor-pointer disabled:opacity-60 ${
                         active
-                          ? "bg-[#6B1D2F]/8 border-[#6B1D2F] text-[#6B1D2F]"
-                          : "bg-[#F7F5F4] border-stone-200 text-stone-700 hover:border-stone-300"
+                          ? "bg-[#FFF1E3] border-[#F05A28] text-[#D94618] shadow-sm"
+                          : "bg-[#FFF9F2] border-orange-200/70 text-[#231815] hover:border-orange-300"
                       }`}
                     >
                       <p className="text-xs font-bold">{t(m.label)}</p>
@@ -479,10 +479,10 @@ export function BreakRouletteModal({
                       type="button"
                       disabled={isSpinning}
                       onClick={() => handleSelectBudget(amt)}
-                      className={`py-2 rounded-xl border text-xs font-mono font-bold transition-colors cursor-pointer disabled:opacity-60 ${
+                      className={`py-2 rounded-2xl border text-xs font-mono font-bold transition-colors cursor-pointer disabled:opacity-60 ${
                         active
-                          ? "bg-[#181416] text-white border-[#181416]"
-                          : "bg-[#F7F5F4] text-stone-700 border-stone-200 hover:border-stone-300"
+                          ? "bg-[#F05A28] text-white border-[#F05A28] shadow-sm"
+                          : "bg-[#FFF9F2] text-[#231815] border-orange-200/70 hover:border-orange-300"
                       }`}
                     >
                       ≤ {amt} ₸
@@ -494,7 +494,7 @@ export function BreakRouletteModal({
 
             {/* Winner Card or Hint */}
             {winnerSlice ? (
-              <div className="relative overflow-hidden rounded-2xl border-2 border-[#6B1D2F]/35 bg-[#FAF5F6] p-4 space-y-3 animate-fade-in">
+              <div className="relative overflow-hidden rounded-3xl border-2 border-[#F05A28]/40 bg-gradient-to-br from-[#FFF3E6] via-white to-[#FFF0F5] p-4 space-y-3 animate-fade-in shadow-sm">
                 {/* Confetti celebration */}
                 <div
                   aria-hidden="true"
@@ -519,7 +519,7 @@ export function BreakRouletteModal({
                 </div>
 
                 <div className="flex items-center justify-between gap-2 relative z-10">
-                  <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-[#6B1D2F] text-white text-[11px] font-bold">
+                  <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-gradient-to-r from-[#F05A28] to-[#E11D74] text-white text-[11px] font-bold">
                     <Sparkles className="w-3 h-3" />
                     <span>{t("Сіздің ұтысыңыз!")}</span>
                   </span>
@@ -535,19 +535,19 @@ export function BreakRouletteModal({
                         key={item.id}
                         src={item.image}
                         alt={t(item.name)}
-                        className="w-14 h-14 rounded-xl object-cover border-2 border-white shadow-sm"
+                        className="w-14 h-14 rounded-2xl object-cover border-2 border-white shadow-sm"
                       />
                     ))}
                   </div>
                   <div className="min-w-0 flex-1">
-                    <p className="text-sm font-bold text-[#181416] leading-snug">
+                    <p className="text-sm font-bold text-[#231815] leading-snug">
                       {formatSliceTitle(winnerSlice)}
                     </p>
                     <p className="text-xs text-stone-500 mt-0.5">
                       {winnerSlice.subtitle}
                     </p>
                     <div className="mt-1 flex items-baseline gap-2">
-                      <span className="text-sm font-mono font-extrabold text-[#6B1D2F] tabular-nums">
+                      <span className="text-sm font-mono font-extrabold text-[#F05A28] tabular-nums">
                         {discountedTotal.toLocaleString("ru-RU")} ₸
                       </span>
                       <span className="text-xs font-mono text-stone-400 line-through tabular-nums">
@@ -561,7 +561,7 @@ export function BreakRouletteModal({
                   <button
                     type="button"
                     onClick={handleSpin}
-                    className="sm:col-span-4 py-2.5 px-3 rounded-xl border border-stone-300 bg-white hover:bg-stone-50 text-xs font-semibold text-stone-700 inline-flex items-center justify-center gap-1.5 cursor-pointer"
+                    className="sm:col-span-4 py-2.5 px-3 rounded-full border border-orange-200 bg-white hover:bg-[#FFF6EC] text-xs font-bold text-[#231815] inline-flex items-center justify-center gap-1.5 cursor-pointer transition-colors"
                   >
                     <RotateCcw className="w-3.5 h-3.5" />
                     <span>{t("Қайта айналдыру")}</span>
@@ -569,15 +569,15 @@ export function BreakRouletteModal({
                   <button
                     type="button"
                     onClick={handleApplyWin}
-                    className="sm:col-span-8 py-2.5 px-3 rounded-xl bg-[#6B1D2F] hover:bg-[#521422] text-white text-xs sm:text-sm font-semibold transition-colors cursor-pointer"
+                    className="sm:col-span-8 py-2.5 px-3 rounded-full btn-juicy text-white text-xs sm:text-sm font-extrabold cursor-pointer"
                   >
                     {t("Себетке салу + LUCKY5 (−5%)")}
                   </button>
                 </div>
               </div>
             ) : (
-              <div className="rounded-2xl border border-dashed border-stone-300 bg-[#F7F5F4] p-4 space-y-2">
-                <p className="text-xs font-semibold text-[#181416]">
+              <div className="rounded-3xl border border-dashed border-orange-300 bg-[#FFF6EC] p-4 space-y-2">
+                <p className="text-xs font-bold text-[#231815]">
                   {t("Дөңгелектегі нұсқалар ({count})", {
                     count: slices.length,
                   })}
@@ -586,7 +586,7 @@ export function BreakRouletteModal({
                   {slices.map((s) => (
                     <span
                       key={s.id}
-                      className="px-2 py-1 rounded-lg bg-white border border-stone-200 text-[11px] text-stone-700"
+                      className="px-2.5 py-1 rounded-full bg-white border border-orange-200/80 text-[11px] text-[#231815]"
                     >
                       {formatSliceTitle(s)} ·{" "}
                       <strong className="font-mono">

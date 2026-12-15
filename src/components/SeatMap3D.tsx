@@ -33,7 +33,7 @@ const STATUS_LABEL: Record<SeatStatus, string> = {
 };
 
 const ZONE_COLOR: Record<SeatZone, number> = {
-  "URBO диван аймағы": 0xe9d9dc,
+  "URBO диван аймағы": 0xfde8d7,
   "Атриум балюстрадасы": 0xe4e8ee,
   "Терезе & микротолқын": 0xe6eadb,
   "YoGood аймағы": 0xf3e3d6,
@@ -176,7 +176,7 @@ export function SeatMap3D({
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-    renderer.setClearColor(0xf1eeec);
+    renderer.setClearColor(0xfff6ec);
     renderer.domElement.style.display = "block";
     renderer.domElement.style.width = "100%";
     renderer.domElement.style.height = "100%";
@@ -188,7 +188,7 @@ export function SeatMap3D({
     mount.appendChild(renderer.domElement);
 
     const scene = new THREE.Scene();
-    scene.fog = new THREE.Fog(0xf1eeec, 40, 70);
+    scene.fog = new THREE.Fog(0xfff6ec, 40, 70);
 
     const camera = new THREE.PerspectiveCamera(42, 1, 0.1, 120);
     const HOME_DIR = new THREE.Vector3(0, 17, 19);
@@ -315,8 +315,8 @@ export function SeatMap3D({
     for (let i = -5; i <= 5; i++) box(0.08, 1.05, 0.08, frameMat, i * 2, 0.52, railZ);
 
     // URBO counter (back-left)
-    const counterMat = std(0x6b1d2f);
-    const topMat = std(0xf3efec);
+    const counterMat = std(0xf05a28);
+    const topMat = std(0xfff6ec);
     box(7.4, 1.0, 1.1, counterMat, -6.6, 0.5, -FLOOR_D / 2 + 1.1);
     box(7.6, 0.08, 1.3, topMat, -6.6, 1.04, -FLOOR_D / 2 + 1.1);
     box(1.0, 0.5, 0.5, std(0x2b2527), -8.6, 1.33, -FLOOR_D / 2 + 1.1); // espresso machine
@@ -349,12 +349,12 @@ export function SeatMap3D({
         x: number,
         z: number,
         w: number,
-        color = "#6b1d2f"
+        color = "#f05a28"
       ) => {
         const tex = makeTextTexture(text, {
           w: 320,
           h: 56,
-          font: '700 26px "Inter", system-ui, sans-serif',
+          font: '700 26px "Nunito", "Manrope", system-ui, sans-serif',
           color,
         });
         labelTextures.push(tex);
@@ -375,7 +375,7 @@ export function SeatMap3D({
         const tex = makeTextTexture(text, {
           w: 200,
           h: 52,
-          font: '700 24px "Inter", system-ui, sans-serif',
+          font: '700 24px "Nunito", "Manrope", system-ui, sans-serif',
           color: "#ffffff",
           bg,
           radius: 10,
@@ -388,8 +388,8 @@ export function SeatMap3D({
         sp.position.set(x, y, z);
         labelGroup.add(sp);
       };
-      signLabel("URBO coffee", -6.6, 2.2, -FLOOR_D / 2 + 1.1, "#6b1d2f", 2.8);
-      signLabel("YoGood", -FLOOR_W / 2 + 1.1, 2.2, 4.2, "#e8742a", 2.2);
+      signLabel("URBO coffee", -6.6, 2.2, -FLOOR_D / 2 + 1.1, "#f05a28", 2.8);
+      signLabel("YoGood", -FLOOR_W / 2 + 1.1, 2.2, 4.2, "#10b981", 2.2);
       signLabel(t("Микротолқын"), 9.4, 2.0, 3.9, "#4b4346", 2.6);
     };
     buildStaticLabels();
@@ -527,7 +527,7 @@ export function SeatMap3D({
       // selection ring
       const ringMat = track(
         new THREE.MeshBasicMaterial({
-          color: 0x6b1d2f,
+          color: 0xf05a28,
           transparent: true,
           opacity: 0,
           side: THREE.DoubleSide,
@@ -547,9 +547,9 @@ export function SeatMap3D({
       const labelTex = makeTextTexture(`№${num.padStart(2, "0")}`, {
         w: 120,
         h: 48,
-        font: '700 26px "Inter", system-ui, sans-serif',
-        color: "#181416",
-        bg: "rgba(255,255,255,0.92)",
+        font: '700 26px "Nunito", "Manrope", system-ui, sans-serif',
+        color: "#231815",
+        bg: "rgba(255,251,245,0.95)",
         radius: 12,
       });
       const labelMat = new THREE.SpriteMaterial({
@@ -810,7 +810,7 @@ export function SeatMap3D({
   const hoverSeat = hover ? seats.find((s) => s.id === hover.id) : null;
 
   return (
-    <div className="relative rounded-lg overflow-hidden border border-stone-200 bg-[#F1EEEC]">
+    <div className="relative rounded-2xl overflow-hidden border border-orange-200/80 bg-[#FFF6EC]">
       <div
         ref={mountRef}
         className="w-full h-[360px] sm:h-[460px] lg:h-[520px]"
@@ -820,13 +820,13 @@ export function SeatMap3D({
       <button
         type="button"
         onClick={() => apiRef.current?.resetView()}
-        className="absolute top-3 right-3 inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-stone-700 bg-white/90 hover:bg-white border border-stone-200 rounded-lg shadow-xs cursor-pointer"
+        className="absolute top-3 right-3 inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-bold text-[#231815] bg-white/95 hover:bg-white border border-orange-200/80 rounded-full shadow-xs cursor-pointer"
       >
-        <RotateCcw className="w-3.5 h-3.5" />
+        <RotateCcw className="w-3.5 h-3.5 text-[#F05A28]" />
         <span>{t("Көрініс қалпына")}</span>
       </button>
 
-      <div className="absolute left-3 bottom-3 flex flex-wrap items-center gap-x-3 gap-y-1 px-3 py-1.5 text-[11px] text-stone-700 bg-white/90 border border-stone-200 rounded-lg">
+      <div className="absolute left-3 bottom-3 flex flex-wrap items-center gap-x-3 gap-y-1 px-3.5 py-1.5 text-[11px] font-semibold text-[#231815] bg-white/95 border border-orange-200/80 rounded-full">
         {(["free", "occupied", "leaving"] as SeatStatus[]).map((st) => (
           <span key={st} className="inline-flex items-center gap-1.5">
             <span
@@ -838,17 +838,17 @@ export function SeatMap3D({
         ))}
       </div>
 
-      <p className="pointer-events-none absolute left-3 top-3 hidden sm:block max-w-[60%] text-[11px] text-stone-500 bg-white/80 rounded-md px-2 py-1">
+      <p className="pointer-events-none absolute left-3 top-3 hidden sm:block max-w-[60%] text-[11px] font-medium text-[#231815]/80 bg-white/90 border border-orange-200/60 rounded-full px-3 py-1">
         {t("Айналдыру — тінтуірді басып сүйреңіз · Жақындату — дөңгелек · Үстелді басыңыз")}
       </p>
 
       {hover && hoverSeat && (
         <div
-          className="pointer-events-none absolute z-10 -translate-x-1/2 -translate-y-full px-3 py-2 text-xs bg-[#181416] text-white rounded-lg shadow-lg whitespace-nowrap"
+          className="pointer-events-none absolute z-10 -translate-x-1/2 -translate-y-full px-3.5 py-2 text-xs bg-[#231815] text-white rounded-xl shadow-lg whitespace-nowrap"
           style={{ left: hover.x, top: hover.y - 14 }}
         >
-          <p className="font-semibold">{t(hoverSeat.label)}</p>
-          <p className="text-stone-300 mt-0.5">
+          <p className="font-bold">{t(hoverSeat.label)}</p>
+          <p className="text-orange-200/85 mt-0.5">
             {t(STATUS_LABEL[hoverSeat.status])} · {hoverSeat.capacity} {t("орын")}
           </p>
         </div>
