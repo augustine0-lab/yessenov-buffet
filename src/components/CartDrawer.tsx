@@ -77,6 +77,16 @@ export function getCartEntryKey(
     : base;
 }
 
+export interface CheckoutPrefill {
+  serviceMode?: ServiceMode;
+  buildingId?: CampusBuildingId;
+  floor?: number;
+  room?: string;
+  dropoffMode?: ClassroomDropoffMode;
+  comment?: string;
+  promoCode?: string;
+}
+
 interface CartDrawerProps {
   isOpen: boolean;
   items: CartEntry[];
@@ -85,8 +95,10 @@ interface CartDrawerProps {
   initialSeatId?: string | null;
   profile: StudentProfile;
   initialPromoCode?: string | null;
+  checkoutPrefill?: CheckoutPrefill | null;
   panicModeActive?: boolean;
   onConsumeInitialPromo?: () => void;
+  onConsumeCheckoutPrefill?: () => void;
   onClose: () => void;
   onUpdateQuantity: (entryKey: string, delta: number) => void;
   onRemoveItem: (entryKey: string) => void;
@@ -105,8 +117,10 @@ export function CartDrawer({
   initialSeatId,
   profile,
   initialPromoCode,
+  checkoutPrefill,
   panicModeActive = false,
   onConsumeInitialPromo,
+  onConsumeCheckoutPrefill,
   onClose,
   onUpdateQuantity,
   onRemoveItem,
@@ -235,6 +249,34 @@ export function CartDrawer({
     onConsumeInitialPromo?.();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isOpen, initialPromoCode, subtotal]);
+
+  useEffect(() => {
+    if (!isOpen || !checkoutPrefill) return;
+    if (checkoutPrefill.serviceMode) {
+      setServiceMode(checkoutPrefill.serviceMode);
+    }
+    if (checkoutPrefill.buildingId) {
+      setBuildingId(checkoutPrefill.buildingId);
+    }
+    if (typeof checkoutPrefill.floor === "number") {
+      setFloor(checkoutPrefill.floor);
+    }
+    if (typeof checkoutPrefill.room === "string") {
+      setRoom(checkoutPrefill.room);
+    }
+    if (checkoutPrefill.dropoffMode) {
+      setDropoffMode(checkoutPrefill.dropoffMode);
+    }
+    if (typeof checkoutPrefill.comment === "string") {
+      setComment(checkoutPrefill.comment);
+    }
+    if (checkoutPrefill.promoCode && subtotal > 0) {
+      setPromoInput(checkoutPrefill.promoCode);
+      void validatePromo(checkoutPrefill.promoCode);
+    }
+    onConsumeCheckoutPrefill?.();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isOpen, checkoutPrefill]);
 
   // Re-check the applied promo when the cart total changes
   useEffect(() => {

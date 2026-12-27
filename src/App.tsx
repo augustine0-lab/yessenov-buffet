@@ -38,7 +38,7 @@ import { DishDetailModal } from "./components/DishDetailModal";
 import { DrinkBuilderModal } from "./components/DrinkBuilderModal";
 import { BreakRouletteModal } from "./components/BreakRouletteModal";
 import { CartDrawer, getCartEntryKey } from "./components/CartDrawer";
-import type { CartEntry } from "./components/CartDrawer";
+import type { CartEntry, CheckoutPrefill } from "./components/CartDrawer";
 import { DeliveryTracker } from "./components/DeliveryTracker";
 import { CampusDiningSection } from "./components/CampusDiningSection";
 import { StudentProfileSection } from "./components/StudentProfileSection";
@@ -48,6 +48,11 @@ import { SwipeMenuModal } from "./components/SwipeMenuModal";
 import { FortuneCookieModal } from "./components/FortuneCookieModal";
 import { StoryReceiptModal } from "./components/StoryReceiptModal";
 import { SecretMenuModal } from "./components/SecretMenuModal";
+import { YusikArcadeModal } from "./components/YusikArcadeModal";
+import { GiftCoffeeModal } from "./components/GiftCoffeeModal";
+import { GroupOrderModal } from "./components/GroupOrderModal";
+import { VoiceBaristaModal } from "./components/VoiceBaristaModal";
+import { TasteBattleModal } from "./components/TasteBattleModal";
 import { YusikFloatingCompanion } from "./components/YusikMascot";
 import { subscribeLiveEvents } from "./lib/sse";
 import { resolveAssetUrl } from "./lib/assets";
@@ -87,6 +92,9 @@ import type { YusikAccessoryId, YusikState } from "./lib/yusikPet";
 import { PANIC_DURATION_SECONDS, PANIC_EXPRESS_COMBO_IDS } from "./lib/panicMode";
 import { SECRET_LOGO_TAPS_REQUIRED } from "./lib/secretMenu";
 import type { ResolvedSecretRecipe } from "./lib/secretMenu";
+import { decodeGroupShareParam, saveGroupRoom } from "./lib/groupOrder";
+import type { GroupOrderRoom } from "./lib/groupOrder";
+import type { VoiceParseResult } from "./lib/voiceBarista";
 
 const DEMO_ORDER_ID = "YU-1042";
 
@@ -163,6 +171,17 @@ export default function App() {
   const [isRouletteOpen, setIsRouletteOpen] = useState(false);
   const [isSwipeOpen, setIsSwipeOpen] = useState(false);
   const [isSecretMenuOpen, setIsSecretMenuOpen] = useState(false);
+  const [isArcadeOpen, setIsArcadeOpen] = useState(false);
+  const [isGiftCoffeeOpen, setIsGiftCoffeeOpen] = useState(false);
+  const [isGroupOrderOpen, setIsGroupOrderOpen] = useState(false);
+  const [isVoiceBaristaOpen, setIsVoiceBaristaOpen] = useState(false);
+  const [isTasteBattleOpen, setIsTasteBattleOpen] = useState(false);
+  const [checkoutPrefill, setCheckoutPrefill] =
+    useState<CheckoutPrefill | null>(null);
+  const [sharedGroupRoom, setSharedGroupRoom] = useState<GroupOrderRoom | null>(
+    null
+  );
+  const groupParamLoadedRef = useRef(false);
   const [fortuneModalTarget, setFortuneModalTarget] = useState<
     { mode: "order"; order: Order } | { mode: "profile" } | null
   >(null);
@@ -229,6 +248,29 @@ export default function App() {
     const timer = setTimeout(() => setWowToast(null), 3600);
     return () => clearTimeout(timer);
   }, [wowToast]);
+
+  useEffect(() => {
+    if (groupParamLoadedRef.current || menuItems.length === 0) return;
+    try {
+      const encoded = new URLSearchParams(window.location.search).get("group");
+      if (!encoded) {
+        groupParamLoadedRef.current = true;
+        return;
+      }
+      const decoded = decodeGroupShareParam(encoded, menuItems);
+      groupParamLoadedRef.current = true;
+      if (decoded) {
+        saveGroupRoom(decoded);
+        setSharedGroupRoom(decoded);
+        setIsGroupOrderOpen(true);
+        const cleanUrl = new URL(window.location.href);
+        cleanUrl.searchParams.delete("group");
+        window.history.replaceState({}, "", cleanUrl.toString());
+      }
+    } catch {
+      groupParamLoadedRef.current = true;
+    }
+  }, [menuItems]);
 
   function rememberOrder(id: string) {
     setMyOrderIds((prev) => {
@@ -828,6 +870,84 @@ export default function App() {
     setYusikState((prev) => applyYusikAction(prev, "pet"));
   }
 
+  function handleArcadeWinPromo(code: string, _score: number) {
+    setPendingPromoCode(code);
+    setGamification((prev) => applyGamificationEvent(prev, "arcade_win"));
+    setYusikState((prev) => applyYusikAction(prev, "arcade_win"));
+    playSound("fanfare");
+    setWowToast(
+      t("🎮 Жеңіс! {code} (−7%) промокоды қолдануға дайын!", { code })
+    );
+    if (cart.length > 0) {
+      setIsCartOpen(true);
+    } else {
+      openTabAndScroll("menu");
+    }
+  }
+
+  function handleSendGiftToCheckout(dish: MenuItem, prefill: CheckoutPrefill) {
+    addToCart(dish, 1, undefined, undefined, true);
+    setCheckoutPrefill(prefill);
+    setGamification((prev) => applyGamificationEvent(prev, "gift_sent"));
+    setYusikState((prev) => applyYusikAction(prev, "gift_sent"));
+    playSound("fanfare");
+    setWowToast(t("🎁 Сыйлық себетке қосылды! Аудиторияға жіберіңіз."));
+    setIsCartOpen(true);
+  }
+
+  function handleCheckoutGroupOrder(
+    groupItems: Array<{ dish: MenuItem; quantity: number; option?: MenuOption }>,
+    prefill: CheckoutPrefill
+  ) {
+    for (const entry of groupItems) {
+      addToCart(entry.dish, entry.quantity, entry.option, undefined, true);
+    }
+    setCheckoutPrefill(prefill);
+    setGamification((prev) => applyGamificationEvent(prev, "group_order"));
+    setYusikState((prev) => applyYusikAction(prev, "group_order"));
+    playSound("fanfare");
+    setWowToast(t("👥 Топтық тапсырыс себетке біріктірілді!"));
+    setIsCartOpen(true);
+  }
+
+  function handleApplyVoiceOrder(result: VoiceParseResult) {
+    for (const it of result.items) {
+      addToCart(it.dish, it.quantity, it.option, undefined, true);
+    }
+    setGamification((prev) => applyGamificationEvent(prev, "voice_order"));
+    setYusikState((prev) => applyYusikAction(prev, "voice_order"));
+    playSound("pop");
+    if (result.classroom) {
+      setCheckoutPrefill({
+        serviceMode: "delivery",
+        buildingId: result.classroom.buildingId,
+        floor: result.classroom.floor,
+        room: result.classroom.room,
+        dropoffMode: result.classroom.dropoffMode,
+        comment: t("🎙️ Дауыстық бариста арқылы тапсырыс"),
+      });
+      setIsCartOpen(true);
+    } else {
+      setWowToast(
+        t("🎙️ Дауыстық тапсырыс себетке қосылды ({n} өнім)!", {
+          n: result.items.length,
+        })
+      );
+    }
+  }
+
+  function handleSelectBattleChampion(champion: MenuItem) {
+    addToCart(champion, 1, undefined, undefined, true);
+    setGamification((prev) => applyGamificationEvent(prev, "battle_win"));
+    setYusikState((prev) => applyYusikAction(prev, "battle_win"));
+    playSound("fanfare");
+    setWowToast(
+      t("🏆 «{name}» — Дәм шайқасының чемпионы себетке қосылды!", {
+        name: t(champion.name),
+      })
+    );
+  }
+
   function handleEquipYusikAccessory(id: YusikAccessoryId) {
     playSound("pop");
     setYusikState((prev) =>
@@ -1087,12 +1207,18 @@ export default function App() {
             secretMenuUnlocked={yusikState.secretMenuUnlocked}
             onOpenSecretMenu={() => setIsSecretMenuOpen(true)}
             yusikState={yusikState}
+            onOpenArcade={() => setIsArcadeOpen(true)}
+            onOpenGiftCoffee={() => setIsGiftCoffeeOpen(true)}
+            onOpenGroupOrder={() => setIsGroupOrderOpen(true)}
+            onOpenVoiceBarista={() => setIsVoiceBaristaOpen(true)}
+            onOpenTasteBattle={() => setIsTasteBattleOpen(true)}
           />
         )}
 
         {activeTab === "seats" && (
           <SeatBookingSection
             seats={seats}
+            orders={orders}
             selectedSeatId={selectedSeatId}
             qrSeatId={
               qrSeatParam && seats.some((s) => s.id === qrSeatParam)
@@ -1140,6 +1266,7 @@ export default function App() {
             onOpenStoryReceipt={(order) =>
               setStoryModalPayload({ order, fortuneText: lastFortuneText })
             }
+            onOpenArcade={() => setIsArcadeOpen(true)}
           />
         )}
 
@@ -1446,8 +1573,10 @@ export default function App() {
         initialSeatId={cartSeatId}
         profile={studentProfile}
         initialPromoCode={pendingPromoCode}
+        checkoutPrefill={checkoutPrefill}
         panicModeActive={panicModeActive}
         onConsumeInitialPromo={() => setPendingPromoCode(null)}
+        onConsumeCheckoutPrefill={() => setCheckoutPrefill(null)}
         onClose={() => setIsCartOpen(false)}
         onUpdateQuantity={updateCartQuantity}
         onRemoveItem={removeCartItem}
@@ -1548,6 +1677,51 @@ export default function App() {
         menuItems={menuItems}
         onClose={() => setIsSecretMenuOpen(false)}
         onOrderSecretRecipe={handleOrderSecretRecipe}
+        onPlaySound={playSound}
+      />
+
+      <YusikArcadeModal
+        isOpen={isArcadeOpen}
+        onClose={() => setIsArcadeOpen(false)}
+        onWinPromo={handleArcadeWinPromo}
+        onPlaySound={playSound}
+      />
+
+      <GiftCoffeeModal
+        isOpen={isGiftCoffeeOpen}
+        menuItems={menuItems}
+        defaultSenderName={studentProfile.name}
+        defaultAddress={studentProfile.defaultAddress}
+        onClose={() => setIsGiftCoffeeOpen(false)}
+        onSendGiftToCheckout={handleSendGiftToCheckout}
+        onPlaySound={playSound}
+      />
+
+      <GroupOrderModal
+        isOpen={isGroupOrderOpen}
+        menuItems={menuItems}
+        studentName={studentProfile.name}
+        defaultAddress={studentProfile.defaultAddress}
+        initialRoom={sharedGroupRoom}
+        onClose={() => setIsGroupOrderOpen(false)}
+        onCheckoutGroupOrder={handleCheckoutGroupOrder}
+        onPlaySound={playSound}
+      />
+
+      <VoiceBaristaModal
+        isOpen={isVoiceBaristaOpen}
+        menuItems={menuItems}
+        onClose={() => setIsVoiceBaristaOpen(false)}
+        onApplyVoiceOrder={handleApplyVoiceOrder}
+        onPlaySound={playSound}
+      />
+
+      <TasteBattleModal
+        isOpen={isTasteBattleOpen}
+        menuItems={menuItems}
+        excludedAllergens={studentProfile.excludedAllergens}
+        onClose={() => setIsTasteBattleOpen(false)}
+        onSelectChampion={handleSelectBattleChampion}
         onPlaySound={playSound}
       />
     </div>

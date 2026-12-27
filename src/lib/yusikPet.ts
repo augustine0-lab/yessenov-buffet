@@ -30,7 +30,12 @@ export type YusikAction =
   | "panic_on"
   | "cookie_cracked"
   | "secret_unlock"
-  | "order_placed";
+  | "order_placed"
+  | "arcade_win"
+  | "gift_sent"
+  | "group_order"
+  | "battle_win"
+  | "voice_order";
 
 export interface YusikAccessoryDef {
   id: YusikAccessoryId;
@@ -326,6 +331,36 @@ export function applyYusikAction(
       next.examLuck = clampMeter(next.examLuck + 10, 70);
       next.mood = "excited";
       next.lastSpeech = "Тапсырыс рәсімделді! Ас болсын, Yessenov батыры!";
+      break;
+    case "arcade_win":
+      next.satiety = clampMeter(next.satiety + 12, 65);
+      next.examLuck = clampMeter(next.examLuck + 9, 70);
+      next.mood = "excited";
+      next.lastSpeech = "Аркадада чемпион болдың! YUSIK7 (−7%) сенікі!";
+      break;
+    case "gift_sent":
+      next.caffeine = clampMeter(next.caffeine + 6, 55);
+      next.examLuck = clampMeter(next.examLuck + 10, 70);
+      next.mood = "coffee_sip";
+      next.lastSpeech = "Қандай жылы сыйлық! Досыңның көңіл-күйі көтеріледі ❤️";
+      break;
+    case "group_order":
+      next.satiety = clampMeter(next.satiety + 15, 65);
+      next.examLuck = clampMeter(next.examLuck + 7, 70);
+      next.mood = "nom";
+      next.lastSpeech = "Бүкіл топпен бірге — арзанырақ әрі қызығырақ!";
+      break;
+    case "battle_win":
+      next.satiety = clampMeter(next.satiety + 8, 65);
+      next.examLuck = clampMeter(next.examLuck + 6, 70);
+      next.mood = "excited";
+      next.lastSpeech = "Дәм шайқасының жеңімпазы таңдалды! Керемет талғам!";
+      break;
+    case "voice_order":
+      next.caffeine = clampMeter(next.caffeine + 5, 55);
+      next.examLuck = clampMeter(next.examLuck + 5, 70);
+      next.mood = "happy";
+      next.lastSpeech = "Дауысыңды бірден түсіндім! Міне, себетің дайын!";
       break;
   }
 

@@ -1,9 +1,12 @@
 import { useEffect, useRef, useState } from "react";
 import * as THREE from "three";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
-import { RotateCcw } from "lucide-react";
+import { Eye, Moon, RotateCcw, Sun, Sunrise } from "lucide-react";
 import { getLang, t, useLang } from "../i18n";
 import type { DiningSeat, SeatStatus, SeatZone } from "../data/menu";
+
+type HallLightPreset = "morning" | "sunset" | "evening";
+type CameraViewMode = "overview" | "pov";
 
 /**
  * Interactive 3D floor plan of the 2nd-floor dining hall.
@@ -145,6 +148,8 @@ export function SeatMap3D({
 }: SeatMap3DProps) {
   const lang = useLang();
   const mountRef = useRef<HTMLDivElement | null>(null);
+  const [lightPreset, setLightPreset] = useState<HallLightPreset>("morning");
+  const [cameraMode, setCameraMode] = useState<CameraViewMode>("overview");
   const [hover, setHover] = useState<{
     id: string;
     x: number;
@@ -152,13 +157,27 @@ export function SeatMap3D({
   } | null>(null);
 
   // live data accessible from the render loop without rebuilding the scene
-  const live = useRef({ seats, selectedSeatId, visibleSeatIds, onSelectSeat });
-  live.current = { seats, selectedSeatId, visibleSeatIds, onSelectSeat };
+  const live = useRef({
+    seats,
+    selectedSeatId,
+    visibleSeatIds,
+    onSelectSeat,
+    cameraMode,
+  });
+  live.current = {
+    seats,
+    selectedSeatId,
+    visibleSeatIds,
+    onSelectSeat,
+    cameraMode,
+  };
 
   const apiRef = useRef<{
     sync: () => void;
     rebuildLabels: () => void;
     resetView: () => void;
+    setLightPreset: (preset: HallLightPreset) => void;
+    setCameraMode: (mode: CameraViewMode) => void;
   } | null>(null);
 
   // build the scene once
@@ -208,7 +227,8 @@ export function SeatMap3D({
     controls.target.set(0, 0, 0);
 
     // lights
-    scene.add(new THREE.HemisphereLight(0xffffff, 0xcfc6c0, 0.85));
+    const hemi = new THREE.HemisphereLight(0xffffff, 0xcfc6c0, 0.85);
+    scene.add(hemi);
     const sun = new THREE.DirectionalLight(0xffffff, 1.05);
     sun.position.set(-8, 18, 10);
     sun.castShadow = true;
@@ -227,6 +247,24 @@ export function SeatMap3D({
       disposables.push(o);
       return o;
     };
+
+    // Cozy warm pendant lamps for sunset / evening presets
+    const cozyLights: THREE.PointLight[] = [];
+    const lampBulbMats: THREE.MeshBasicMaterial[] = [];
+    const lampGeo = track(new THREE.SphereGeometry(0.24, 14, 12));
+    (Object.values(ZONE_CENTER) as Array<[number, number]>).forEach(([lx, lz]) => {
+      const pt = new THREE.PointLight(0xffae52, 0, 14, 1.4);
+      pt.position.set(lx, 3.6, lz);
+      scene.add(pt);
+      cozyLights.push(pt);
+      const bulbMat = track(
+        new THREE.MeshBasicMaterial({ color: 0xffd08a, transparent: true, opacity: 0.25 })
+      );
+      const bulb = new THREE.Mesh(lampGeo, bulbMat);
+      bulb.position.set(lx, 3.75, lz);
+      scene.add(bulb);
+      lampBulbMats.push(bulbMat);
+    });
     const std = (color: number, extra?: THREE.MeshStandardMaterialParameters) =>
       track(
         new THREE.MeshStandardMaterial({ color, roughness: 0.75, ...extra })
@@ -599,8 +637,84 @@ export function SeatMap3D({
 
     // ---- sync data -> visuals ----
     let targetFocus = new THREE.Vector3(0, 0, 0);
+    let cameraGoalPos: THREE.Vector3 | null = null;
+    const onControlStart = () => {
+      cameraGoalPos = null;
+    };
+    controls.addEventListener("start", onControlStart);
+
+    const applyLightPreset = (preset: HallLightPreset) => {
+      if (preset === "morning") {
+        renderer.setClearColor(0xfff6ec);
+        scene.fog = new THREE.Fog(0xfff6ec, 40, 70);
+        hemi.color.setHex(0xffffff);
+        hemi.groundColor.setHex(0xcfc6c0);
+        hemi.intensity = 0.85;
+        sun.color.setHex(0xffffff);
+        sun.intensity = 1.05;
+        sun.position.set(-8, 18, 10);
+        cozyLights.forEach((pt) => (pt.intensity = 0));
+        lampBulbMats.forEach((m) => (m.opacity = 0.22));
+      } else if (preset === "sunset") {
+        renderer.setClearColor(0xfde6d2);
+        scene.fog = new THREE.Fog(0xfde6d2, 36, 68);
+        hemi.color.setHex(0xffd4ad);
+        hemi.groundColor.setHex(0x9e6a52);
+        hemi.intensity = 0.78;
+        sun.color.setHex(0xff8a3d);
+        sun.intensity = 1.15;
+        sun.position.set(-16, 7, 12);
+        cozyLights.forEach((pt) => (pt.intensity = 0.75));
+        lampBulbMats.forEach((m) => (m.opacity = 0.72));
+      } else {
+        renderer.setClearColor(0x1c141a);
+        scene.fog = new THREE.Fog(0x1c141a, 34, 65);
+        hemi.color.setHex(0x7c6fa0);
+        hemi.groundColor.setHex(0x2a1c17);
+        hemi.intensity = 0.55;
+        sun.color.setHex(0x8ca6db);
+        sun.intensity = 0.42;
+        sun.position.set(10, 16, -8);
+        cozyLights.forEach((pt) => (pt.intensity = 2.4));
+        lampBulbMats.forEach((m) => (m.opacity = 0.98));
+      }
+    };
+
+    const applyCameraMode = (mode: CameraViewMode) => {
+      const selNode = seatNodes.get(live.current.selectedSeatId);
+      if (mode === "pov" && selNode) {
+        const outDir = new THREE.Vector3(
+          selNode.position.x,
+          0,
+          selNode.position.z
+        );
+        if (outDir.lengthSq() < 0.01) outDir.set(0, 0, 1);
+        outDir.normalize();
+        cameraGoalPos = new THREE.Vector3(
+          selNode.position.x + outDir.x * 2.1,
+          1.85,
+          selNode.position.z + outDir.z * 2.1
+        );
+        targetFocus = new THREE.Vector3(
+          selNode.position.x * 0.15,
+          1.2,
+          selNode.position.z * 0.15
+        );
+        controls.minDistance = 1.2;
+        controls.maxPolarAngle = Math.PI * 0.56;
+      } else {
+        cameraGoalPos = homePos();
+        targetFocus = selNode
+          ? new THREE.Vector3(selNode.position.x * 0.45, 0, selNode.position.z * 0.45)
+          : new THREE.Vector3(0, 0, 0);
+        controls.minDistance = 9;
+        controls.maxPolarAngle = Math.PI * 0.44;
+      }
+    };
+
     const sync = () => {
-      const { seats: list, selectedSeatId: sel, visibleSeatIds: vis } = live.current;
+      const { seats: list, selectedSeatId: sel, visibleSeatIds: vis, cameraMode: mode } =
+        live.current;
       for (const seat of list) {
         let node = seatNodes.get(seat.id);
         if (!node) node = buildSeat(seat);
@@ -622,10 +736,14 @@ export function SeatMap3D({
         node.ringMat.opacity = seat.id === sel ? 0.95 : 0;
         node.group.userData.visible = visible;
       }
-      const selNode = seatNodes.get(sel);
-      targetFocus = selNode
-        ? new THREE.Vector3(selNode.position.x * 0.45, 0, selNode.position.z * 0.45)
-        : new THREE.Vector3(0, 0, 0);
+      if (mode === "pov") {
+        applyCameraMode("pov");
+      } else {
+        const selNode = seatNodes.get(sel);
+        targetFocus = selNode
+          ? new THREE.Vector3(selNode.position.x * 0.45, 0, selNode.position.z * 0.45)
+          : new THREE.Vector3(0, 0, 0);
+      }
     };
     sync();
 
@@ -718,7 +836,13 @@ export function SeatMap3D({
       raf = 0;
       if (!running || !onScreen) return;
       const time = clock.getElapsedTime();
-      controls.target.lerp(targetFocus, 0.06);
+      if (cameraGoalPos) {
+        camera.position.lerp(cameraGoalPos, reduceMotion ? 1 : 0.08);
+        if (camera.position.distanceTo(cameraGoalPos) < 0.08) {
+          cameraGoalPos = null;
+        }
+      }
+      controls.target.lerp(targetFocus, reduceMotion ? 1 : 0.06);
       controls.update();
       for (const node of seatNodes.values()) {
         const selected = node.id === live.current.selectedSeatId;
@@ -766,10 +890,19 @@ export function SeatMap3D({
         kick();
       },
       resetView: () => {
-        camera.position.copy(homePos());
+        controls.minDistance = 9;
+        controls.maxPolarAngle = Math.PI * 0.44;
+        cameraGoalPos = homePos();
         targetFocus = new THREE.Vector3(0, 0, 0);
-        controls.target.copy(targetFocus);
-        controls.update();
+        setCameraMode("overview");
+        kick();
+      },
+      setLightPreset: (preset: HallLightPreset) => {
+        applyLightPreset(preset);
+        kick();
+      },
+      setCameraMode: (mode: CameraViewMode) => {
+        applyCameraMode(mode);
         kick();
       },
     };
@@ -779,6 +912,7 @@ export function SeatMap3D({
       running = false;
       if (raf) cancelAnimationFrame(raf);
       document.removeEventListener("visibilitychange", onVisibility);
+      controls.removeEventListener("start", onControlStart);
       io.disconnect();
       ro.disconnect();
       el.removeEventListener("pointerdown", onDown);
@@ -807,24 +941,96 @@ export function SeatMap3D({
     apiRef.current?.rebuildLabels();
   }, [lang]);
 
+  useEffect(() => {
+    apiRef.current?.setLightPreset(lightPreset);
+  }, [lightPreset]);
+
+  const handleTogglePov = () => {
+    const next: CameraViewMode = cameraMode === "pov" ? "overview" : "pov";
+    setCameraMode(next);
+    apiRef.current?.setCameraMode(next);
+  };
+
   const hoverSeat = hover ? seats.find((s) => s.id === hover.id) : null;
 
   return (
-    <div className="relative rounded-2xl overflow-hidden border border-orange-200/80 bg-[#FFF6EC]">
+    <div
+      className={`relative rounded-2xl overflow-hidden border border-orange-200/80 ${
+        lightPreset === "evening"
+          ? "bg-[#1C141A]"
+          : lightPreset === "sunset"
+            ? "bg-[#FDE6D2]"
+            : "bg-[#FFF6EC]"
+      }`}
+    >
       <div
         ref={mountRef}
         className="w-full h-[360px] sm:h-[460px] lg:h-[520px]"
         data-lang={getLang()}
       />
 
-      <button
-        type="button"
-        onClick={() => apiRef.current?.resetView()}
-        className="absolute top-3 right-3 inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-bold text-[#231815] bg-white/95 hover:bg-white border border-orange-200/80 rounded-full shadow-xs cursor-pointer"
-      >
-        <RotateCcw className="w-3.5 h-3.5 text-[#F05A28]" />
-        <span>{t("Көрініс қалпына")}</span>
-      </button>
+      {/* Lighting presets + POV + Reset controls */}
+      <div className="absolute top-3 right-3 flex flex-wrap items-center justify-end gap-1.5 max-w-[92%] sm:max-w-[68%]">
+        <div
+          role="group"
+          aria-label={t("Зал жарығы")}
+          className="inline-flex items-center gap-0.5 p-0.5 bg-white/95 border border-orange-200/80 rounded-full shadow-xs"
+        >
+          {(
+            [
+              { id: "morning", label: t("Таң"), icon: Sun },
+              { id: "sunset", label: t("Кешкі арай"), icon: Sunrise },
+              { id: "evening", label: t("Түнгі уют"), icon: Moon },
+            ] as const
+          ).map((preset) => {
+            const Icon = preset.icon;
+            const active = lightPreset === preset.id;
+            return (
+              <button
+                key={preset.id}
+                type="button"
+                aria-pressed={active}
+                onClick={() => setLightPreset(preset.id)}
+                className={`inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-bold rounded-full transition-colors cursor-pointer whitespace-nowrap ${
+                  active
+                    ? "bg-[#F05A28] text-white"
+                    : "text-[#231815] hover:bg-orange-50"
+                }`}
+              >
+                <Icon className="w-3 h-3" />
+                <span className="hidden sm:inline">{preset.label}</span>
+              </button>
+            );
+          })}
+        </div>
+
+        <button
+          type="button"
+          onClick={handleTogglePov}
+          aria-pressed={cameraMode === "pov"}
+          className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-[11px] font-bold border rounded-full shadow-xs cursor-pointer whitespace-nowrap ${
+            cameraMode === "pov"
+              ? "bg-[#231815] text-amber-200 border-[#231815]"
+              : "bg-white/95 hover:bg-white text-[#231815] border-orange-200/80"
+          }`}
+        >
+          <Eye className="w-3.5 h-3.5 text-[#F05A28]" />
+          <span>
+            {cameraMode === "pov"
+              ? t("Жалпы көрініс")
+              : t("Үстелден көрініс")}
+          </span>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => apiRef.current?.resetView()}
+          className="inline-flex items-center gap-1.5 px-3 py-1.5 text-[11px] font-bold text-[#231815] bg-white/95 hover:bg-white border border-orange-200/80 rounded-full shadow-xs cursor-pointer whitespace-nowrap"
+        >
+          <RotateCcw className="w-3.5 h-3.5 text-[#F05A28]" />
+          <span className="hidden sm:inline">{t("Көрініс қалпына")}</span>
+        </button>
+      </div>
 
       <div className="absolute left-3 bottom-3 flex flex-wrap items-center gap-x-3 gap-y-1 px-3.5 py-1.5 text-[11px] font-semibold text-[#231815] bg-white/95 border border-orange-200/80 rounded-full">
         {(["free", "occupied", "leaving"] as SeatStatus[]).map((st) => (
@@ -838,7 +1044,7 @@ export function SeatMap3D({
         ))}
       </div>
 
-      <p className="pointer-events-none absolute left-3 top-3 hidden sm:block max-w-[60%] text-[11px] font-medium text-[#231815]/80 bg-white/90 border border-orange-200/60 rounded-full px-3 py-1">
+      <p className="pointer-events-none absolute right-3 bottom-3 hidden lg:block max-w-[52%] text-[11px] font-medium text-[#231815]/80 bg-white/90 border border-orange-200/60 rounded-full px-3 py-1 truncate">
         {t("Айналдыру — тінтуірді басып сүйреңіз · Жақындату — дөңгелек · Үстелді басыңыз")}
       </p>
 

@@ -10,7 +10,9 @@ export type SoundFxName =
   | "fanfare"
   | "pet"
   | "alarm"
-  | "ding";
+  | "ding"
+  | "coin"
+  | "hit";
 
 type AudioContextCtor = typeof AudioContext;
 
@@ -232,6 +234,32 @@ export function playSound(name: SoundFxName): void {
           freqStart: 880,
           freqEnd: 1320,
           type: "sine",
+          peakGain: 0.07,
+        });
+        break;
+      case "coin":
+        scheduleTone(ctx, {
+          startOffsetSec: 0,
+          durationSec: 0.06,
+          freqStart: 987.77,
+          type: "triangle",
+          peakGain: 0.07,
+        });
+        scheduleTone(ctx, {
+          startOffsetSec: 0.055,
+          durationSec: 0.14,
+          freqStart: 1318.51,
+          type: "triangle",
+          peakGain: 0.08,
+        });
+        break;
+      case "hit":
+        scheduleTone(ctx, {
+          startOffsetSec: 0,
+          durationSec: 0.14,
+          freqStart: 190,
+          freqEnd: 75,
+          type: "sawtooth",
           peakGain: 0.07,
         });
         break;

@@ -28,7 +28,8 @@ import {
   VENUE_URBO_IMAGE,
   VENUE_YOGOOD_IMAGE,
 } from "../data/menu";
-import type { DiningSeat, SeatZone } from "../data/menu";
+import type { DiningSeat, Order, SeatZone } from "../data/menu";
+import { getVenueQueueRadar } from "../lib/queueRadar";
 import { SafeImage } from "./SafeImage";
 import { SeatMap3D } from "./SeatMap3D";
 
@@ -63,6 +64,7 @@ class SeatMapErrorBoundary extends Component<
 
 interface SeatBookingSectionProps {
   seats: DiningSeat[];
+  orders?: Order[];
   selectedSeatId: string;
   qrSeatId?: string | null;
   defaultBookedBy?: string;
@@ -139,6 +141,7 @@ function formatClock(iso: string | null): string {
 
 export function SeatBookingSection({
   seats,
+  orders = [],
   selectedSeatId,
   qrSeatId,
   defaultBookedBy,
@@ -412,6 +415,87 @@ export function SeatBookingSection({
               </button>
             );
           })}
+        </div>
+
+        {/* Live Queue Radar · 4 Venues */}
+        <div className="mt-5 rounded-3xl bg-white border border-orange-200/80 p-4 shadow-xs">
+          <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
+            <div className="flex items-center gap-2">
+              <span className="inline-flex w-7 h-7 rounded-full bg-orange-100 text-[#F05A28] items-center justify-center">
+                <Radio className="w-3.5 h-3.5" />
+              </span>
+              <h3 className="font-display text-sm font-extrabold text-[#231815]">
+                {t("Кезек радары · 4 нүкте")}
+              </h3>
+            </div>
+            <span className="text-[11px] font-semibold text-stone-500">
+              {t("Үзіліс ағыны мен белсенді тапсырыстар бойынша болжам")}
+            </span>
+          </div>
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+            {getVenueQueueRadar(new Date(nowMs), orders, seats).map((row) => {
+              const barColor =
+                row.loadLevel === "busy"
+                  ? "bg-rose-500"
+                  : row.loadLevel === "moderate"
+                    ? "bg-amber-500"
+                    : "bg-emerald-500";
+              const pillClass =
+                row.loadLevel === "busy"
+                  ? "bg-rose-50 text-rose-700 border-rose-200"
+                  : row.loadLevel === "moderate"
+                    ? "bg-amber-50 text-amber-800 border-amber-200"
+                    : "bg-emerald-50 text-emerald-700 border-emerald-200";
+              const statusText =
+                row.loadLevel === "busy"
+                  ? t("Қарбалас")
+                  : row.loadLevel === "moderate"
+                    ? t("Қалыпты")
+                    : t("Бос");
+              return (
+                <div
+                  key={row.venue}
+                  className="rounded-2xl bg-[#FFFBF5] border border-orange-200/70 p-3 flex flex-col justify-between gap-2"
+                >
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="min-w-0">
+                      <p className="text-xs font-extrabold text-[#231815] truncate">
+                        {row.venue}
+                      </p>
+                      <p className="text-[10px] text-stone-500">
+                        {t(row.floorLabel)}
+                        {row.activeOrders > 0
+                          ? ` · ${row.activeOrders} ${t("белсенді")}`
+                          : ""}
+                      </p>
+                    </div>
+                    <span
+                      className={`px-2 py-0.5 rounded-full text-[10px] font-bold border shrink-0 ${pillClass}`}
+                    >
+                      {statusText}
+                    </span>
+                  </div>
+                  <div>
+                    <div className="flex items-center justify-between text-[11px] font-mono mb-1">
+                      <span className="font-bold text-[#231815]">
+                        ~{row.waitMinutes} {t("мин")}
+                      </span>
+                      <span className="text-stone-500">{row.loadPercent}%</span>
+                    </div>
+                    <div className="h-1.5 rounded-full bg-orange-100 overflow-hidden">
+                      <div
+                        className={`h-full rounded-full transition-all duration-500 ${barColor}`}
+                        style={{ width: `${row.loadPercent}%` }}
+                      />
+                    </div>
+                  </div>
+                  <p className="text-[10px] text-stone-500 leading-snug">
+                    {t(row.tip)}
+                  </p>
+                </div>
+              );
+            })}
+          </div>
         </div>
 
         {/* Filter Controls */}

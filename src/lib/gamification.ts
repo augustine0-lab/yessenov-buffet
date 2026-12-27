@@ -59,6 +59,11 @@ export interface GamificationState {
   courierCheers: number;
   streakDays: number;
   lastActiveDay: string;
+  arcadeWins?: number;
+  giftsSent?: number;
+  groupOrders?: number;
+  battlesWon?: number;
+  voiceOrders?: number;
 }
 
 export interface GamificationSummary {
@@ -178,6 +183,11 @@ export const DEFAULT_GAMIFICATION_STATE: GamificationState = {
   courierCheers: 0,
   streakDays: 1,
   lastActiveDay: "",
+  arcadeWins: 0,
+  giftsSent: 0,
+  groupOrders: 0,
+  battlesWon: 0,
+  voiceOrders: 0,
 };
 
 const VALID_FACULTIES: ReadonlySet<FacultyId> = new Set([
@@ -221,6 +231,11 @@ export function normalizeGamificationState(raw: unknown): GamificationState {
     streakDays: Math.max(1, numOr(obj.streakDays, 1)),
     lastActiveDay:
       typeof obj.lastActiveDay === "string" ? obj.lastActiveDay : "",
+    arcadeWins: numOr(obj.arcadeWins),
+    giftsSent: numOr(obj.giftsSent),
+    groupOrders: numOr(obj.groupOrders),
+    battlesWon: numOr(obj.battlesWon),
+    voiceOrders: numOr(obj.voiceOrders),
   };
 }
 
@@ -259,7 +274,16 @@ function getDayString(now: Date): string {
 
 export function applyGamificationEvent(
   current: GamificationState,
-  event: "custom_drink" | "roulette_spin" | "courier_cheer" | "visit",
+  event:
+    | "custom_drink"
+    | "roulette_spin"
+    | "courier_cheer"
+    | "visit"
+    | "arcade_win"
+    | "gift_sent"
+    | "group_order"
+    | "battle_win"
+    | "voice_order",
   now: Date = new Date()
 ): GamificationState {
   const next = { ...current };
@@ -279,6 +303,11 @@ export function applyGamificationEvent(
   if (event === "custom_drink") next.customDrinksCreated += 1;
   if (event === "roulette_spin") next.rouletteSpins += 1;
   if (event === "courier_cheer") next.courierCheers += 1;
+  if (event === "arcade_win") next.arcadeWins = (next.arcadeWins ?? 0) + 1;
+  if (event === "gift_sent") next.giftsSent = (next.giftsSent ?? 0) + 1;
+  if (event === "group_order") next.groupOrders = (next.groupOrders ?? 0) + 1;
+  if (event === "battle_win") next.battlesWon = (next.battlesWon ?? 0) + 1;
+  if (event === "voice_order") next.voiceOrders = (next.voiceOrders ?? 0) + 1;
   return next;
 }
 
@@ -327,7 +356,12 @@ export function computeGamificationSummary(
     orders.length * 40 +
     state.customDrinksCreated * 20 +
     state.rouletteSpins * 15 +
-    state.courierCheers * 15;
+    state.courierCheers * 15 +
+    (state.arcadeWins ?? 0) * 25 +
+    (state.giftsSent ?? 0) * 20 +
+    (state.groupOrders ?? 0) * 20 +
+    (state.battlesWon ?? 0) * 20 +
+    (state.voiceOrders ?? 0) * 15;
 
   const achievements: UnlockedAchievement[] = CAMPUS_ACHIEVEMENTS.map((def) => {
     const unlocked = unlockedMap[def.id];

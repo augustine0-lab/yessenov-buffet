@@ -131,6 +131,7 @@ const SEED_PROMOS: PromoCode[] = [
   { code: "STUDENT10", percent: 10, amount: null, minTotal: 0, active: true },
   { code: "WELCOME", percent: null, amount: 300, minTotal: 1500, active: true },
   { code: "LUCKY5", percent: 5, amount: null, minTotal: 0, active: true },
+  { code: "YUSIK7", percent: 7, amount: null, minTotal: 0, active: true },
 ];
 
 export function isStandaloneMode(): boolean {
@@ -682,20 +683,22 @@ export function createStandaloneHandler(
 
         let mergedPromos = base.promos;
         if (Array.isArray(parsed.promos)) {
-          const hasLucky5 = parsed.promos.some(
-            (promo) =>
-              promo &&
-              typeof promo.code === "string" &&
-              promo.code.toUpperCase() === "LUCKY5"
+          const existingCodes = new Set(
+            parsed.promos
+              .filter(
+                (promo): promo is PromoCode =>
+                  Boolean(promo) && typeof promo.code === "string"
+              )
+              .map((promo) => promo.code.toUpperCase())
           );
-          if (hasLucky5) {
+          const missingPromos = SEED_PROMOS.filter(
+            (seed) => !existingCodes.has(seed.code.toUpperCase())
+          );
+          if (missingPromos.length === 0) {
             mergedPromos = parsed.promos;
           } else {
             changed = true;
-            mergedPromos = [
-              ...parsed.promos,
-              { code: "LUCKY5", percent: 5, amount: null, minTotal: 0, active: true },
-            ];
+            mergedPromos = [...parsed.promos, ...missingPromos];
           }
         }
 

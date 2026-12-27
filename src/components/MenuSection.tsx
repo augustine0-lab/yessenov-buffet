@@ -10,15 +10,20 @@ import {
   CupSoda,
   Dices,
   Flame,
+  Gamepad2,
+  Gift,
   Heart,
   KeyRound,
+  Mic,
   Minus,
   Plus,
   Search,
   ShieldAlert,
   SlidersHorizontal,
   Sparkles,
+  Trophy,
   User,
+  Users,
   Wand2,
   X,
   Zap,
@@ -89,6 +94,11 @@ interface MenuSectionProps {
   secretMenuUnlocked?: boolean;
   onOpenSecretMenu?: () => void;
   yusikState?: YusikState;
+  onOpenArcade?: () => void;
+  onOpenGiftCoffee?: () => void;
+  onOpenGroupOrder?: () => void;
+  onOpenVoiceBarista?: () => void;
+  onOpenTasteBattle?: () => void;
 }
 
 const PAGE_SIZE = 24;
@@ -187,6 +197,11 @@ export function MenuSection({
   secretMenuUnlocked = false,
   onOpenSecretMenu,
   yusikState,
+  onOpenArcade,
+  onOpenGiftCoffee,
+  onOpenGroupOrder,
+  onOpenVoiceBarista,
+  onOpenTasteBattle,
 }: MenuSectionProps) {
   const [localVenue, setLocalVenue] = useState<"Барлығы" | VenueName>(
     "Барлығы"
@@ -618,7 +633,7 @@ export function MenuSection({
               </p>
             </div>
 
-            {/* Search + Filters Drawer Toggle + Fresh-Bake Bell */}
+            {/* Search + Voice Barista + Filters Drawer Toggle + Fresh-Bake Bell */}
             <div className="flex items-center gap-2 w-full lg:w-auto">
               <div className="relative flex-1 lg:w-72">
                 <Search
@@ -634,6 +649,16 @@ export function MenuSection({
                   className="w-full pl-10 pr-4 py-2.5 text-sm bg-white border border-orange-200/80 rounded-2xl text-[#231815] placeholder:text-stone-400 focus:outline-none focus:border-[#F05A28] shadow-xs transition-colors"
                 />
               </div>
+
+              <button
+                type="button"
+                onClick={() => onOpenVoiceBarista?.()}
+                aria-label={t("Дауыстық бариста")}
+                title={t("Дауыстық бариста")}
+                className="inline-flex items-center justify-center w-10 h-10 rounded-2xl bg-gradient-to-br from-[#F05A28] to-[#E11D74] text-white shadow-sm shadow-orange-500/25 hover:scale-105 transition-transform shrink-0 cursor-pointer"
+              >
+                <Mic className="w-4 h-4" />
+              </button>
 
               <button
                 type="button"
@@ -1000,14 +1025,14 @@ export function MenuSection({
           })}
         </div>
 
-        {/* 4-card Student WOW Features Launch Strip */}
+        {/* 8-card Student WOW Features Launch Strip */}
         <div className="mb-7">
           <div className="flex flex-wrap items-center justify-between gap-2 mb-2.5">
             <h2 className="font-display text-sm sm:text-base font-extrabold text-[#231815]">
               {t("Студенттік фишкалар")}
             </h2>
             <span className="text-[11px] font-bold text-[#F05A28]">
-              {t("2D конструктор · Свайп · Рулетка · Юсик")}
+              {t("Конструктор · Свайп · Аркада · Сыйлық · Топтық тапсырыс · Дәм шайқасы")}
             </span>
           </div>
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
@@ -1115,6 +1140,98 @@ export function MenuSection({
                   <span className="text-[11px] font-bold text-amber-200 shrink-0">
                     {t("Юсик & рейтинг →")}
                   </span>
+                </p>
+              </div>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => onOpenArcade?.()}
+              className="group text-left rounded-3xl border border-indigo-200/80 bg-gradient-to-br from-indigo-50 via-violet-50/70 to-white food-card food-card-hover p-3.5 sm:p-4 flex items-start gap-3 cursor-pointer"
+            >
+              <div className="w-10 h-10 rounded-2xl bg-[#4F46E5] text-white shadow-sm shadow-indigo-500/25 flex items-center justify-center shrink-0 transition-transform group-hover:scale-105">
+                <Gamepad2 className="w-5 h-5" />
+              </div>
+              <div className="min-w-0 flex-1">
+                <div className="flex items-center justify-between gap-2">
+                  <p className="font-display text-sm font-extrabold text-[#231815]">
+                    {t("Юсик аркадасы")}
+                  </p>
+                  <span className="text-[11px] font-bold text-[#4F46E5] shrink-0">
+                    {t("Ойнау →")}
+                  </span>
+                </div>
+                <p className="text-xs text-stone-600 mt-1 leading-snug">
+                  {t("Самса аулап, YUSIK7 (−7%) промокодын ұтып ал!")}
+                </p>
+              </div>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => onOpenGiftCoffee?.()}
+              className="group text-left rounded-3xl border border-rose-200/80 bg-gradient-to-br from-rose-50 via-pink-50/70 to-white food-card food-card-hover p-3.5 sm:p-4 flex items-start gap-3 cursor-pointer"
+            >
+              <div className="w-10 h-10 rounded-2xl bg-[#EC4899] text-white shadow-sm shadow-pink-500/25 flex items-center justify-center shrink-0 transition-transform group-hover:scale-105">
+                <Gift className="w-5 h-5" />
+              </div>
+              <div className="min-w-0 flex-1">
+                <div className="flex items-center justify-between gap-2">
+                  <p className="font-display text-sm font-extrabold text-[#231815]">
+                    {t("Досыңа кофе сыйла")}
+                  </p>
+                  <span className="text-[11px] font-bold text-[#DB2777] shrink-0">
+                    {t("Сыйлау →")}
+                  </span>
+                </div>
+                <p className="text-xs text-stone-600 mt-1 leading-snug">
+                  {t("Аудиторияға құпия не атыңнан + PNG открытка")}
+                </p>
+              </div>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => onOpenGroupOrder?.()}
+              className="group text-left rounded-3xl border border-teal-200/80 bg-gradient-to-br from-teal-50 via-sky-50/70 to-white food-card food-card-hover p-3.5 sm:p-4 flex items-start gap-3 cursor-pointer"
+            >
+              <div className="w-10 h-10 rounded-2xl bg-[#0D9488] text-white shadow-sm shadow-teal-500/25 flex items-center justify-center shrink-0 transition-transform group-hover:scale-105">
+                <Users className="w-5 h-5" />
+              </div>
+              <div className="min-w-0 flex-1">
+                <div className="flex items-center justify-between gap-2">
+                  <p className="font-display text-sm font-extrabold text-[#231815]">
+                    {t("Топтық тапсырыс")}
+                  </p>
+                  <span className="text-[11px] font-bold text-[#0D9488] shrink-0">
+                    {t("Бірігу →")}
+                  </span>
+                </div>
+                <p className="text-xs text-stone-600 mt-1 leading-snug">
+                  {t("3 000 ₸ — тегін жеткізу + Kaspi Split Bill")}
+                </p>
+              </div>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => onOpenTasteBattle?.()}
+              className="group text-left rounded-3xl border border-red-200/80 bg-gradient-to-br from-amber-50 via-red-50/60 to-white food-card food-card-hover p-3.5 sm:p-4 flex items-start gap-3 cursor-pointer"
+            >
+              <div className="w-10 h-10 rounded-2xl bg-[#DC2626] text-white shadow-sm shadow-red-500/25 flex items-center justify-center shrink-0 transition-transform group-hover:scale-105">
+                <Trophy className="w-5 h-5" />
+              </div>
+              <div className="min-w-0 flex-1">
+                <div className="flex items-center justify-between gap-2">
+                  <p className="font-display text-sm font-extrabold text-[#231815]">
+                    {t("Дәм шайқасы")}
+                  </p>
+                  <span className="text-[11px] font-bold text-[#DC2626] shrink-0">
+                    {t("Турнир →")}
+                  </span>
+                </div>
+                <p className="text-xs text-stone-600 mt-1 leading-snug">
+                  {t("8 тағам 1v1 — бүгінгі үзіліс чемпионын тап!")}
                 </p>
               </div>
             </button>

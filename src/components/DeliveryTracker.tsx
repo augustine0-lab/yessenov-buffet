@@ -7,6 +7,7 @@ import {
   ChefHat,
   Clock,
   Cookie,
+  Gamepad2,
   KeyRound,
   Monitor,
   Navigation,
@@ -42,6 +43,7 @@ interface DeliveryTrackerProps {
   onCheerCourier?: () => void;
   onOpenFortuneCookie?: (order: Order) => void;
   onOpenStoryReceipt?: (order: Order) => void;
+  onOpenArcade?: () => void;
 }
 
 const STEP_ICONS: Record<DeliveryStatus, typeof Clock> = {
@@ -66,6 +68,7 @@ export function DeliveryTracker({
   onCheerCourier,
   onOpenFortuneCookie,
   onOpenStoryReceipt,
+  onOpenArcade,
 }: DeliveryTrackerProps) {
   const [searchId, setSearchId] = useState("");
   const [lookupError, setLookupError] = useState<string | null>(null);
@@ -536,12 +539,22 @@ export function DeliveryTracker({
               </div>
 
               {activeOrder.status !== "delivered" && (
-                <div className="mt-8 pt-5 border-t border-orange-100 flex items-center justify-end">
+                <div className="mt-8 pt-5 border-t border-orange-100 flex flex-wrap items-center justify-between gap-2.5">
+                  {onOpenArcade && (
+                    <button
+                      type="button"
+                      onClick={onOpenArcade}
+                      className="inline-flex items-center gap-2 px-4 py-2 text-xs font-extrabold text-white bg-gradient-to-r from-[#4F46E5] to-[#7C3AED] hover:opacity-95 rounded-full shadow-xs transition-opacity cursor-pointer whitespace-nowrap shrink-0"
+                    >
+                      <Gamepad2 className="w-3.5 h-3.5" />
+                      <span>{t("Юсик аркадасы (−7%)")}</span>
+                    </button>
+                  )}
                   <button
                     type="button"
                     onClick={() => void handleAdvance()}
                     disabled={advancing}
-                    className="inline-flex items-center gap-2 px-4 py-2 text-xs font-bold text-[#231815] bg-[#FFF6EC] border border-orange-200/80 hover:border-[#F05A28] hover:text-[#F05A28] rounded-full transition-colors cursor-pointer disabled:opacity-50 whitespace-nowrap shrink-0"
+                    className="inline-flex items-center gap-2 px-4 py-2 text-xs font-bold text-[#231815] bg-[#FFF6EC] border border-orange-200/80 hover:border-[#F05A28] hover:text-[#F05A28] rounded-full transition-colors cursor-pointer disabled:opacity-50 whitespace-nowrap shrink-0 ml-auto"
                   >
                     <span>{t("Келесі кезең (демо)")}</span>
                     <ArrowRight className="w-3.5 h-3.5" />

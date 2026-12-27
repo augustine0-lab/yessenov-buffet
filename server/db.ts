@@ -22,6 +22,7 @@ export const SEED_PROMOS: PromoCode[] = [
   { code: "STUDENT10", percent: 10, amount: null, minTotal: 0, active: true },
   { code: "WELCOME", percent: null, amount: 300, minTotal: 1500, active: true },
   { code: "LUCKY5", percent: 5, amount: null, minTotal: 0, active: true },
+  { code: "YUSIK7", percent: 7, amount: null, minTotal: 0, active: true },
 ];
 
 export function buildSeedMenuItems(nowMs: number = Date.now()): {
