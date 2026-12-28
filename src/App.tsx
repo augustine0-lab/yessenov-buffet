@@ -95,6 +95,13 @@ import type { ResolvedSecretRecipe } from "./lib/secretMenu";
 import { decodeGroupShareParam, saveGroupRoom } from "./lib/groupOrder";
 import type { GroupOrderRoom } from "./lib/groupOrder";
 import type { VoiceParseResult } from "./lib/voiceBarista";
+import {
+  DEFENSE_EVENT_NAME,
+  buildDemoClassroomOrderPayload,
+  buildVipDemoBundle,
+  consumePendingDefenseAction,
+} from "./lib/defenseDemo";
+import type { DemoActionPayload } from "./lib/defenseDemo";
 
 const DEMO_ORDER_ID = "YU-1042";
 
@@ -947,6 +954,234 @@ export default function App() {
       })
     );
   }
+
+  function closeAllModals() {
+    setIsCartOpen(false);
+    setSelectedDish(null);
+    setIsDrinkBuilderOpen(false);
+    setIsRouletteOpen(false);
+    setIsSwipeOpen(false);
+    setIsSecretMenuOpen(false);
+    setIsArcadeOpen(false);
+    setIsGiftCoffeeOpen(false);
+    setIsGroupOrderOpen(false);
+    setIsVoiceBaristaOpen(false);
+    setIsTasteBattleOpen(false);
+    setFortuneModalTarget(null);
+    setStoryModalPayload(null);
+    setKaspiModalOrder(null);
+  }
+
+  const defenseActionRef = useRef<(action: DemoActionPayload) => void>(() => {});
+  const pendingDefenseHandledRef = useRef(false);
+
+  defenseActionRef.current = (action: DemoActionPayload) => {
+    const scrollTarget = (target?: "top" | "wow" | "3d") => {
+      window.setTimeout(() => {
+        if (!target || target === "top") {
+          window.scrollTo({ top: 0, behavior: "smooth" });
+          return;
+        }
+        const id = target === "3d" ? "hall-3d-anchor" : "wow-strip-anchor";
+        const el = document.getElementById(id);
+        if (el) {
+          el.scrollIntoView({ behavior: "smooth", block: "start" });
+        } else {
+          window.scrollTo({ top: 0, behavior: "smooth" });
+        }
+      }, 90);
+    };
+
+    const seedClassroomOrder = async (ensureOnly?: boolean) => {
+      if (ensureOnly) {
+        const existing = orders.find(
+          (o) =>
+            Boolean(o.classroomDelivery) &&
+            o.status !== "delivered"
+        );
+        if (existing) {
+          rememberOrder(existing.id);
+          setActiveOrderId(existing.id);
+          setActiveTab("orders");
+          scrollTarget("top");
+          return;
+        }
+      }
+      try {
+        const payload = buildDemoClassroomOrderPayload(menuItems);
+        const res = await fetch("/api/orders", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload),
+        });
+        const data = (await res.json()) as { order?: Order };
+        if (res.ok && data.order) {
+          const created = data.order;
+          rememberOrder(created.id);
+          setOrders((prev) => [
+            created,
+            ...prev.filter((o) => o.id !== created.id),
+          ]);
+          setActiveOrderId(created.id);
+          handleMergeProfile({
+            name: payload.customerName,
+            phone: payload.phone,
+            defaultAddress: payload.address,
+            telegramHandle: payload.telegramHandle,
+            defaultServiceMode: "delivery",
+          });
+          setActiveTab("orders");
+          scrollTarget("top");
+          playSound("fanfare");
+          setWowToast(
+            t("⚡ 314-аудиторияға демо-тапсырыс #{id} құрылды!", {
+              id: created.id,
+            })
+          );
+        }
+      } catch {
+        setActiveTab("orders");
+        scrollTarget("top");
+      }
+    };
+
+    if (action.type === "navigate_tab") {
+      closeAllModals();
+      setActiveTab(action.tab);
+      if (action.campusSubTab) setCampusSubTab(action.campusSubTab);
+      scrollTarget(action.scrollTo);
+      return;
+    }
+
+    if (action.type === "toggle_panic") {
+      closeAllModals();
+      setActiveTab("menu");
+      handleTogglePanicMode();
+      scrollTarget("top");
+      return;
+    }
+
+    if (action.type === "seed_demo_order") {
+      closeAllModals();
+      void seedClassroomOrder(action.ensureOnly);
+      return;
+    }
+
+    if (action.type === "boost_vip_profile") {
+      closeAllModals();
+      const bundle = buildVipDemoBundle();
+      setStudentProfile(saveStudentProfile(bundle.profile));
+      setGamification(saveGamificationState(bundle.gamification));
+      setYusikState(saveYusikState(bundle.yusik));
+      if (favorites.length < 2) {
+        const favIds = menuItems.slice(0, 4).map((m) => m.id);
+        setFavorites(favIds);
+        writeStoredList("silo-favorites", favIds);
+      }
+      playSound("fanfare");
+      setWowToast(t("🏆 VIP-профиль, 5 күн стрик және Юсик VIP режимі қосылды!"));
+      if (action.openProfile) {
+        setActiveTab("profile");
+        scrollTarget("top");
+      }
+      return;
+    }
+
+    if (action.type === "open_modal") {
+      closeAllModals();
+      switch (action.modal) {
+        case "voice":
+          setIsVoiceBaristaOpen(true);
+          break;
+        case "drink_builder":
+          setIsDrinkBuilderOpen(true);
+          break;
+        case "swipe":
+          setIsSwipeOpen(true);
+          break;
+        case "roulette":
+          setIsRouletteOpen(true);
+          break;
+        case "arcade":
+          setIsArcadeOpen(true);
+          break;
+        case "gift":
+          setIsGiftCoffeeOpen(true);
+          break;
+        case "group":
+          setIsGroupOrderOpen(true);
+          break;
+        case "battle":
+          setIsTasteBattleOpen(true);
+          break;
+        case "secret":
+          setYusikState((prev) => applyYusikAction(prev, "secret_unlock"));
+          setIsSecretMenuOpen(true);
+          break;
+        case "fortune": {
+          const latest = orders[0];
+          setFortuneModalTarget(
+            latest ? { mode: "order", order: latest } : { mode: "profile" }
+          );
+          break;
+        }
+        case "story": {
+          const latest = orders[0];
+          if (latest) {
+            setStoryModalPayload({
+              order: latest,
+              fortuneText: lastFortuneText,
+            });
+          } else {
+            void seedClassroomOrder(true);
+          }
+          break;
+        }
+        case "kaspi": {
+          const target =
+            orders.find((o) => o.paymentMethod === "online") ?? orders[0];
+          if (target) {
+            setKaspiModalOrder(target);
+          } else {
+            void seedClassroomOrder(false);
+          }
+          break;
+        }
+        case "cart": {
+          if (cart.length === 0) {
+            const samsa = menuItems.find((m) => /самса/i.test(m.name));
+            const latte = menuItems.find(
+              (m) => m.venue === "URBO coffee" && /айс.*латте|латте/i.test(m.name)
+            );
+            if (samsa) addToCart(samsa, 2, undefined, undefined, true);
+            if (latte) addToCart(latte, 1, undefined, undefined, true);
+          }
+          setIsCartOpen(true);
+          break;
+        }
+      }
+    }
+  };
+
+  useEffect(() => {
+    const onDefenseEvent = (ev: Event) => {
+      const custom = ev as CustomEvent<DemoActionPayload>;
+      if (custom.detail) {
+        defenseActionRef.current(custom.detail);
+      }
+    };
+    window.addEventListener(DEFENSE_EVENT_NAME, onDefenseEvent);
+    return () => window.removeEventListener(DEFENSE_EVENT_NAME, onDefenseEvent);
+  }, []);
+
+  useEffect(() => {
+    if (pendingDefenseHandledRef.current || menuItems.length === 0) return;
+    pendingDefenseHandledRef.current = true;
+    const pending = consumePendingDefenseAction();
+    if (pending) {
+      window.setTimeout(() => defenseActionRef.current(pending), 120);
+    }
+  }, [menuItems]);
 
   function handleEquipYusikAccessory(id: YusikAccessoryId) {
     playSound("pop");

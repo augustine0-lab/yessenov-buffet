@@ -230,6 +230,13 @@ export function AdminPanel() {
     setMenuVisibleCount(MENU_PAGE_SIZE);
   }, [menuQuery, menuVenue, menuStockFilter]);
 
+  useEffect(() => {
+    const onTokenUpdated = () => setToken(readToken());
+    window.addEventListener("yu:staff-token-updated", onTokenUpdated);
+    return () =>
+      window.removeEventListener("yu:staff-token-updated", onTokenUpdated);
+  }, []);
+
   async function submitLogin(pw: string) {
     setLoginError(null);
     setLoggingIn(true);

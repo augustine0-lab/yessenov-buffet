@@ -418,7 +418,10 @@ export function SeatBookingSection({
         </div>
 
         {/* Live Queue Radar · 4 Venues */}
-        <div className="mt-5 rounded-3xl bg-white border border-orange-200/80 p-4 shadow-xs">
+        <div
+          id="hall-3d-anchor"
+          className="mt-5 rounded-3xl bg-white border border-orange-200/80 p-4 shadow-xs scroll-mt-20"
+        >
           <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
             <div className="flex items-center gap-2">
               <span className="inline-flex w-7 h-7 rounded-full bg-orange-100 text-[#F05A28] items-center justify-center">

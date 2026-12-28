@@ -3,6 +3,7 @@ import { createRoot } from "react-dom/client";
 import App from "./App";
 import { AdminPanel } from "./components/AdminPanel";
 import { CourierPanel } from "./components/CourierPanel";
+import { DefenseDirector } from "./components/DefenseDirector";
 import { KitchenDisplay } from "./components/KitchenDisplay";
 import { PickupBoard } from "./components/PickupBoard";
 import { registerServiceWorker } from "./lib/pwa";
@@ -22,11 +23,23 @@ function Root() {
     window.addEventListener("hashchange", onChange);
     return () => window.removeEventListener("hashchange", onChange);
   }, []);
-  if (hash.startsWith("#/admin")) return <AdminPanel />;
-  if (hash.startsWith("#/board")) return <PickupBoard />;
-  if (hash.startsWith("#/kitchen")) return <KitchenDisplay />;
-  if (hash.startsWith("#/courier")) return <CourierPanel />;
-  return <App />;
+  const view = hash.startsWith("#/admin") ? (
+    <AdminPanel />
+  ) : hash.startsWith("#/board") ? (
+    <PickupBoard />
+  ) : hash.startsWith("#/kitchen") ? (
+    <KitchenDisplay />
+  ) : hash.startsWith("#/courier") ? (
+    <CourierPanel />
+  ) : (
+    <App />
+  );
+  return (
+    <>
+      {view}
+      <DefenseDirector />
+    </>
+  );
 }
 
 createRoot(document.getElementById("root")!).render(

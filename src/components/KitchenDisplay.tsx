@@ -184,6 +184,13 @@ export function KitchenDisplay() {
   }, []);
 
   useEffect(() => {
+    const onTokenUpdated = () => setToken(readToken());
+    window.addEventListener("yu:staff-token-updated", onTokenUpdated);
+    return () =>
+      window.removeEventListener("yu:staff-token-updated", onTokenUpdated);
+  }, []);
+
+  useEffect(() => {
     if (!token) return;
     void loadData();
 

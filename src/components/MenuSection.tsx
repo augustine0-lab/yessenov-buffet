@@ -1026,7 +1026,7 @@ export function MenuSection({
         </div>
 
         {/* 8-card Student WOW Features Launch Strip */}
-        <div className="mb-7">
+        <div id="wow-strip-anchor" className="mb-7 scroll-mt-20">
           <div className="flex flex-wrap items-center justify-between gap-2 mb-2.5">
             <h2 className="font-display text-sm sm:text-base font-extrabold text-[#231815]">
               {t("Студенттік фишкалар")}
